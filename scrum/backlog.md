@@ -72,6 +72,10 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-049 | Support language selection in mdb init              | SPR-2026-27 |
 | B-050 | Fix local template packaging inside Python package  | SPR-2026-28 |
 | B-051 | Link instructions/LLM.md in template constitutions  | SPR-2026-29 |
+| B-052 | Template conformity command and default template constitution cleanup | SPR-2026-30 |
+
+| ID    | Title                                               | PO Priority | Risk    | Status | Detailed File |
+|-------|-----------------------------------------------------|-------------|---------|--------|---------------|
 
 ### Obsolete
 

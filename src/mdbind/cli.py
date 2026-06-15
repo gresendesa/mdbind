@@ -1814,6 +1814,153 @@ def next_id_cmd(
         typer.echo(f"Error computing next ID: {exc}", err=True)
         raise typer.Exit(code=1)
 
+
+@app.command("validate-template")
+def validate_template(
+    root: Path = typer.Option(
+        Path("."), "--root", "-r",
+        help="Root directory of the workspace/template to validate.",
+    ),
+    json_output: bool = typer.Option(
+        False, "--json",
+        help="Export validation result as JSON.",
+    ),
+) -> None:
+    """
+    Validates a template workspace against the four rules of minimum template conformity.
+
+    Checks:
+      Rule 1: CONSTITUTION.md exists at root or memory root.
+      Rule 2: All Markdown (.md) files are reachable from CONSTITUTION.md.
+      Rule 3: instructions/LLM.md exists and is reachable.
+      Rule 4: mdb.md exists and is reachable.
+
+    Exit code: 0 if all rules pass, 1 if any rule fails.
+    """
+    import os
+    import json
+    import yaml
+    from mdbind.index import index_repository
+
+    repo_root = root.resolve()
+    memory_root = None
+    config_path = repo_root / ".mdb" / "config.yaml"
+    if config_path.exists():
+        try:
+            config = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+            memory_root = config.get("memory_root")
+        except Exception:
+            pass
+
+    # Resolve CONSTITUTION.md path
+    constitution_path = None
+    if memory_root:
+        candidate = repo_root / memory_root / "CONSTITUTION.md"
+        if candidate.exists():
+            constitution_path = candidate
+
+    if not constitution_path:
+        candidate = repo_root / "CONSTITUTION.md"
+        if candidate.exists():
+            constitution_path = candidate
+
+    if not constitution_path:
+        # Check other possible subfolders
+        for sub in ("scrum", "docs", "memory", "kanban", "product", "engineering", "minimal"):
+            candidate = repo_root / sub / "CONSTITUTION.md"
+            if candidate.exists():
+                constitution_path = candidate
+                memory_root = sub
+                break
+
+    errors = []
+
+    # Rule 1
+    if not constitution_path:
+        errors.append("Rule 1 Fail: CONSTITUTION.md not found in the workspace root or memory root")
+
+    search_dir = repo_root / memory_root if (memory_root and (repo_root / memory_root).is_dir()) else repo_root
+
+    reachable_files = set()
+    expected_files = set()
+
+    if constitution_path:
+        # Find all target markdown files in the workspace (excluding ignored directories)
+        for path in search_dir.rglob("*.md"):
+            try:
+                rel_parts = path.relative_to(repo_root).parts
+            except ValueError:
+                continue
+            if any(p.startswith(".") or p in ("node_modules", "__pycache__", "venv", "tests") for p in rel_parts):
+                continue
+            expected_files.add(path.resolve())
+
+        try:
+            graph = index_repository(repo_root)
+        except Exception as exc:
+            errors.append(f"Failed to index repository: {exc}")
+            graph = None
+
+        if graph:
+            # Reachability traversal using file-level search
+            reachable_files.add(constitution_path.resolve())
+            queue = [constitution_path.resolve()]
+
+            while queue:
+                curr_file = queue.pop(0)
+                sections_in_file = [
+                    sec for sec in graph.index.sections.values()
+                    if Path(sec.file_path).resolve() == curr_file
+                ]
+                for sec in sections_in_file:
+                    for directive in sec.directives:
+                        if directive.type in ("ref", "include"):
+                            tgt_path_str = directive.target_uri.split("#", 1)[0]
+                            if tgt_path_str:
+                                tgt_file = Path(tgt_path_str).resolve()
+                                if tgt_file.exists() and tgt_file not in reachable_files:
+                                    reachable_files.add(tgt_file)
+                                    queue.append(tgt_file)
+
+            # Rule 2
+            unreachable = []
+            for f in sorted(expected_files):
+                if f.resolve() not in reachable_files:
+                    rel_uri = os.path.relpath(f, repo_root) if repo_root else str(f)
+                    unreachable.append(rel_uri)
+            if unreachable:
+                errors.append(f"Rule 2 Fail: Unreachable Markdown files from CONSTITUTION.md: {', '.join(unreachable)}")
+
+    # Rule 3
+    llm_path = (search_dir / "instructions" / "LLM.md").resolve()
+    if not llm_path.exists():
+        errors.append("Rule 3 Fail: instructions/LLM.md does not exist")
+    elif llm_path not in reachable_files:
+        errors.append("Rule 3 Fail: instructions/LLM.md exists but is not reachable from CONSTITUTION.md")
+
+    # Rule 4
+    mdb_path = (search_dir / "mdb.md").resolve()
+    if not mdb_path.exists():
+        errors.append("Rule 4 Fail: mdb.md does not exist")
+    elif mdb_path not in reachable_files:
+        errors.append("Rule 4 Fail: mdb.md exists but is not reachable from CONSTITUTION.md")
+
+    compliant = len(errors) == 0
+
+    if json_output:
+        typer.echo(json.dumps({"compliant": compliant, "errors": errors}, indent=2, ensure_ascii=False))
+    else:
+        if compliant:
+            typer.echo("Template is 100% compliant with the four rules.")
+        else:
+            typer.echo("Template conformity check FAILED:", err=True)
+            for err in errors:
+                typer.echo(f"  - {err}", err=True)
+
+    if not compliant:
+        raise typer.Exit(code=1)
+
+
 @app.command("check-session-hook")
 def check_session_hook(
     root: Path = typer.Option(Path("."), "--root", "-r", help="Root directory of the workspace"),

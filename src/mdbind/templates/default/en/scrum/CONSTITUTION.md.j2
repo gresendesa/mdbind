@@ -12,7 +12,9 @@ updated_at: {{ updated_at }}
 tags: [governance, constitution, memory, scrum, mdbind]
 ```
 
-This document defines the operating constitution for the project.
+This document defines the operating constitution for the workspace.
+
+**CRITICAL AI AGENT RULE**: AI agents operating in this workspace MUST use the `mdb` CLI engine as their primary tool to navigate, inspect, and query the project memory. Refer to the synthetic manual in `mdb.md` for command usage.
 
 ## Purpose
 
@@ -36,6 +38,7 @@ owner: "{{ owner }}"
 tags: [rules, governance]
 ```
 
+* AI agents operating in this workspace must use the `mdb` CLI engine as the primary tool to navigate, query, and validate memory, following [@ref: mdb-manual](mdb.md#template.smd-default.mdb).
 {% for item in nnr %}
 * {{ item }}
 {% endfor %}
@@ -66,7 +69,6 @@ tags: [memory, governance]
 ```
 
 * Only the owner approves changes to the constitution and memory policy.
-
 {% for item in memory_policy %}
 * {{ item }}
 {% endfor %}
@@ -81,7 +83,7 @@ owner: "{{ owner }}"
 tags: [naming, ids, governance]
 ```
 
-The project must use stable identifiers for backlog items, sprints, and sprint tasks.
+Stable identifiers are required for backlog items, sprints, and tasks.
 
 ### Backlog Items
 
@@ -95,8 +97,7 @@ example: B-001
 tags: [backlog, ids]
 ```
 
-* Official backlog item ID format: `B-XXX`.
-* Example: `B-001`.
+* Format: `B-XXX` (e.g. `B-001`).
 
 ### Sprints
 
@@ -110,8 +111,7 @@ example: SPR-2026-01
 tags: [sprints, ids]
 ```
 
-* Official sprint ID format: `SPR-YYYY-NN`.
-* Example: `SPR-2026-01`.
+* Format: `SPR-YYYY-NN` (e.g. `SPR-2026-01`).
 
 ### Sprint Internal Tasks
 
@@ -125,8 +125,7 @@ example: S1-T03
 tags: [sprints, tasks, ids]
 ```
 
-* Official sprint internal task ID format: `S{N}-TXX`.
-* Example: `S1-T03`.
+* Format: `S{N}-TXX` (e.g. `S1-T03`).
 
 ### ID Rules
 
@@ -144,7 +143,7 @@ tags: [ids, rules]
 
 * IDs cannot be reused.
 * Discontinued IDs must be marked as `obsolete`.
-* Any new item must receive an ID before entering `doing`.
+* New items must have an ID before entering `doing`.
 
 ## Definition of Done
 
@@ -163,17 +162,11 @@ required_checks:
 tags: [dod, quality, validation]
 ```
 
-To mark any item as `done`, the following are mandatory:
-
-1. Manual test documented.
-2. Regression checklist executed and registered.
-3. Project memory files under `scrum/` updated.
-4. Manual validation executed over rebuilt/reinstantiated containers at sprint closing.
-5. Final commit made only after explicit PO acceptance with the system running.
-6. Automated tests in `tests/` executed successfully, with no failures.
-
-[@ref: Sprint closing gate](CONSTITUTION.md#constitution.sprint-closing-gate)
-[@ref: Experience memory](CONSTITUTION.md#constitution.agent-memory-management.experience)
+To mark any item as `done`:
+1. Document manual testing and run regression checklist.
+2. Update Scrum memory files.
+3. Validate rebuilt containers and obtain PO acceptance before commit.
+4. Ensure all automated tests pass.
 
 ## Sprint Planning
 
@@ -186,20 +179,7 @@ required: true
 tags: [sprint, planning, scrum]
 ```
 
-Every sprint must go through formal planning, conducted by the agent with owner participation.
-
-During planning, the following are mandatory:
-
-1. Ask the PO for the priority of eligible backlog items.
-2. Register or update the `PO Priority` field in the backlog.
-3. Select backlog items for the sprint according to PO priority.
-4. Decompose selected items into technical tasks.
-5. Calculate risk per task and aggregated sprint risk.
-6. Define execution order.
-7. Register expected blockers and mitigations.
-
-[@ref: Backlog consolidator](backlog.md#backlog)
-[@ref: Sprint consolidator](sprints.md#sprints)
+Sprints must be planned with the owner. Tasks are broken down and risks calculated.
 
 ### PO Priority Scale
 
@@ -216,10 +196,7 @@ scale:
 tags: [priority, planning]
 ```
 
-* `1` = critical
-* `2` = high
-* `3` = medium
-* `4` = low
+* 1 = critical, 2 = high, 3 = medium, 4 = low.
 
 ### PO Priority Rule
 
@@ -232,9 +209,7 @@ required_field: PO Priority
 tags: [priority, rule]
 ```
 
-* No item may enter a sprint without a defined `PO Priority`.
-
-[@ref: Backlog item IDs](CONSTITUTION.md#constitution.naming-convention.backlog-items)
+* No item enters a sprint without a defined PO Priority.
 
 ### Task Risk Scale
 
@@ -250,9 +225,7 @@ scale:
 tags: [risk, planning]
 ```
 
-* `low` = 1
-* `medium` = 2
-* `high` = 3
+* low = 1, medium = 2, high = 3.
 
 ### Sprint Risk Calculation
 
@@ -269,13 +242,7 @@ classification:
 tags: [risk, planning]
 ```
 
-Sprint risk must be calculated as the simple weighted average of the risks of the selected tasks.
-
-Final classification:
-
-* `<= 1.4`: low
-* `> 1.4 and <= 2.3`: medium
-* `> 2.3`: high
+* Sprint risk is the average of task risks: `<= 1.4` (low), `<= 2.3` (medium), else high.
 
 ## Sprint Closing Gate
 
@@ -288,13 +255,8 @@ required: true
 tags: [sprint, closing, gate, validation]
 ```
 
-At sprint closing, the following are mandatory:
-
-1. Obtain explicit PO acceptance in a running environment.
-2. Execute one commit per sprint in each repository involved in the sprint scope.
-
-[@ref: Definition of Done](CONSTITUTION.md#constitution.definition-of-done)
-[@ref: Sprint records](sprints.md#sprints.registered)
+* Obtain explicit PO acceptance in a running environment.
+* Perform one commit per sprint.
 
 ## Agent Memory Management
 
@@ -307,16 +269,18 @@ memory_root: scrum/
 tags: [memory, agent, governance]
 ```
 
-The `scrum/` directory is the operational memory of the project and must follow these rules.
+The `scrum/` directory holds the operational project memory.
 
 [@include: Workspace Configuration](CONSTITUTION.md#constitution.agent-memory-management.config)
 [@include: Agent Session Hooks](CONSTITUTION.md#constitution.agent-memory-management.session-hooks)
-[@include: MDBind notation policy](CONSTITUTION.md#constitution.agent-memory-management.mdbind-notation-policy)
+[@include: MDBind Notation Policy](CONSTITUTION.md#constitution.agent-memory-management.mdbind-notation-policy)
 [@ref: Backlog consolidator](backlog.md#backlog)
 [@ref: Sprint consolidator](sprints.md#sprints)
 [@ref: Experience memory](experience.md#experience)
 [@ref: Decision memory](decisions.md#decisions)
 [@ref: Architecture memory](architecture.md#architecture)
+* **LLM Instructions**: [@ref: llm-instructions](instructions/LLM.md#template.smd-default.instructions) contains specific rules and guidelines for AI agents operating in this workspace.
+* **mdb CLI Manual**: [@ref: mdb-manual](mdb.md#template.smd-default.mdb) outlines command usage and navigation guidelines for AI agents.
 
 ### Workspace Configuration
 
@@ -329,9 +293,7 @@ config_file: .mdb/config.yaml
 tags: [config, governance]
 ```
 
-The project workspace uses a `.mdb/config.yaml` file located in the root of the repository to store workspace-wide configuration settings (such as variables, initialized profile, and workflow constraints). 
-
-Placing this configuration in the repository root rather than inside the memory folder itself serves as a project-wide indicator that the workspace is managed by `mdbind`, maps project-wide variables, and enables `mdb` CLI commands to automatically resolve configuration settings (like `--root`). The dedicated `.mdb/` directory keeps the repository root clean while leaving space for future local caches.
+Config resides in `.mdb/config.yaml` to store variables and memory root path.
 
 ### Agent Session Hooks
 
@@ -344,13 +306,7 @@ required: true
 tags: [hooks, security, governance]
 ```
 
-To ensure AI agents are aligned and verify their context against the repository's rules instead of relying purely on generic pre-trained parametric memory (Context Anchoring), development environment files (e.g. `AGENTS.md` or `.github/copilot-instructions.md`) are injected with rules hooks pointing to the project `CONSTITUTION.md`.
-
-* **Canary Phrase Verification**: The workspace configuration `.mdb/config.yaml` stores a randomized 5-word secret verification phrase (canary). Incoming AI agents must read the instructions containing this canary phrase and verify it against the constitution/config.
-* **CLI Management**:
-  - `mdb check-session-hook`: Checks that the hook markers are present, that they contain the `@include` to the constitution, and displays the canary phrase.
-  - `mdb session-hook inject`: Dynamic injection/updating of hooks in workspace files.
-  - `mdb session-hook remove`: Dynamic removal/cleanup of hooks from workspace files.
+Hooks are injected into agent entrypoint files (e.g. `AGENTS.md`) pointing to this constitution. Agents must verify the 5-word secret phrase.
 
 ### MDBind Notation Policy
 
@@ -365,44 +321,7 @@ required: true
 tags: [mdbind, graph, memory, links]
 ```
 
-All Markdown files created or updated by the AI in the project memory must use `mdbind` notation.
-
-Each relevant Markdown section must be treated as an addressable graph node and must include a YAML metadata block immediately after the heading.
-
-The YAML metadata block must include, at minimum:
-
-* `section`
-
-The `section` value must be globally unique within the repository.
-
-The AI must use `@ref` or `@include` links whenever it understands that a relationship between sections is necessary for one or more of the following purposes:
-
-* historical composition;
-* reinforcement of relevant context;
-* contextualization of decisions, tasks, incidents, architecture, backlog items, or sprint records;
-* traceability between related records;
-* dependency mapping;
-* impact analysis;
-* future retrieval by agents;
-* composition of a larger document from smaller memory nodes.
-
-Use `@include` when the target section should be expanded inline during document composition.
-
-Use `@ref` when the target section should be linked as a dependency or contextual reference, without embedding its content.
-
-The AI must prefer `@ref` over `@include` when the relationship is useful for traceability but the target content does not need to be embedded in the composed document.
-
-The AI must prefer `@include` when the target content is structurally necessary to understand or materialize the current document.
-
-The AI must avoid creating broken graph edges. Any `@ref` or `@include` target must point to an existing file and an existing `section`.
-
-Before closing a sprint or marking a memory update as complete, the AI should validate the `mdbind` graph whenever the tool is available.
-
-Recommended validation command:
-
-```bash
-mdb validate --root scrum/
-```
+Markdown files must use YAML metadata blocks and link sections using `@ref` or `@include`. Run `mdb validate` before closing sprints.
 
 ### Backlog Consolidator
 
@@ -415,10 +334,7 @@ path: scrum/backlog.md
 tags: [backlog, memory]
 ```
 
-* Must act as the synthetic backlog consolidator.
-* Must contain only ID, title, status, PO priority, risk, and pointer to the detailed file.
-
-[@ref: Backlog file](backlog.md#backlog)
+* Path: `scrum/backlog.md`. Summarizes all backlog items.
 
 ### Backlog Item Details
 
@@ -431,8 +347,7 @@ path: scrum/backlog/B-XXX.md
 tags: [backlog, memory, details]
 ```
 
-* Each backlog item must have its own file under `scrum/backlog/`.
-* The detailed file must contain scope, acceptance criteria, dependencies, owner, and update history.
+* Path: `scrum/backlog/B-XXX.md` for each item.
 
 ### Sprint Consolidator
 
@@ -445,10 +360,7 @@ path: scrum/sprints.md
 tags: [sprints, memory]
 ```
 
-* Must act as the synthetic sprint consolidator.
-* Must contain only summarized status, focus, risk, and pointer to the detailed file.
-
-[@ref: Sprint file](sprints.md#sprints)
+* Path: `scrum/sprints.md`. Summarizes all sprints.
 
 ### Sprint Details
 
@@ -461,8 +373,7 @@ path: scrum/sprints/SPR-YYYY-NN.md
 tags: [sprints, memory, details]
 ```
 
-* Each sprint must have its own file under `scrum/sprints/`.
-* The detailed file must contain planning, tasks, risk, execution, blockers, and closing.
+* Path: `scrum/sprints/SPR-YYYY-NN.md` for each sprint.
 
 ### Architecture Memory
 
@@ -475,8 +386,7 @@ path: scrum/architecture.md
 tags: [architecture, memory]
 ```
 
-* Must be updated whenever there is a change in contract, component, or integration flow.
-* Must maintain both current architecture and target architecture sections.
+* Path: `scrum/architecture.md`. Records system design/integration contracts.
 
 ### Experience Memory
 
@@ -489,10 +399,7 @@ path: scrum/experience.md
 tags: [experience, retrospective, incident, memory]
 ```
 
-* Must be updated in every retrospective or relevant incident.
-* Must register problem, root cause, corrective action, and prevention.
-
-[@ref: Experience file](experience.md#experience)
+* Path: `scrum/experience.md`. Records retrospectives and incident reports.
 
 ### Decision Memory
 
@@ -505,10 +412,7 @@ path: scrum/decisions.md
 tags: [decisions, governance, memory]
 ```
 
-* Must maintain the history of decisions about memory architecture and process governance.
-* Each decision must register context, choice, impact, and date.
-
-[@ref: Decisions file](decisions.md#decisions)
+* Path: `scrum/decisions.md`. Logs process and memory governance choices.
 
 ### History Rule
 
@@ -522,8 +426,7 @@ obsolete_required_fields: [date, reason]
 tags: [history, governance]
 ```
 
-* History must not be deleted.
-* Old content must be marked as `obsolete`, with date and reason.
+* History must not be deleted. Old records are marked `obsolete` with date and reason.
 
 ## Record Standard
 
@@ -540,12 +443,7 @@ required_fields:
 tags: [records, metadata]
 ```
 
-Every record under `scrum/` must include:
-
-* `status`
-* `owner`
-* `created_at`
-* `updated_at`
+All `scrum/` files must declare `status`, `owner`, `created_at`, and `updated_at`.
 
 ### Default Statuses
 
@@ -563,11 +461,7 @@ statuses:
 tags: [status, records]
 ```
 
-* `todo`
-* `doing`
-* `blocked`
-* `done`
-* `obsolete`
+* Statuses: `todo`, `doing`, `blocked`, `done`, `obsolete`.
 
 ## Validity and Changes
 
@@ -581,8 +475,4 @@ change_approval_required_by: owner
 tags: [governance, changes]
 ```
 
-This constitution takes effect immediately.
-
-Any change requires explicit owner approval.
-
-[@ref: Memory policy](CONSTITUTION.md#constitution.memory-policy)
+This constitution is effective immediately. Changes require owner approval.

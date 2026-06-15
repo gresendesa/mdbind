@@ -45,6 +45,8 @@ files:
     target: scrum/schema/sprint.schema.yaml
   - template: scrum/schema/instructions.schema.yaml
     target: scrum/schema/instructions.schema.yaml
+  - template: scrum/instructions/LLM.md
+    target: scrum/instructions/LLM.md
   - template: scrum/CONSTITUTION.md.j2
     target: scrum/CONSTITUTION.md
   - template: scrum/backlog.md.j2
@@ -57,6 +59,8 @@ files:
     target: scrum/experience.md
   - template: scrum/architecture.md.j2
     target: scrum/architecture.md
+  - template: scrum/mdb.md
+    target: scrum/mdb.md
 compatibility:
   manifest_version: "1"
   signature_policy: checksum-only
@@ -68,4 +72,5 @@ entrypoints:
     - scrum/decisions.md
     - scrum/experience.md
     - scrum/architecture.md
+    - scrum/mdb.md
 tags: [scrum, memory, ai, mdbind, default]

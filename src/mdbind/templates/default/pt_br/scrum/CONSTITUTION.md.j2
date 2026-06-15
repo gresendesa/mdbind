@@ -12,7 +12,9 @@ updated_at: {{ updated_at }}
 tags: [governance, constitution, memory, scrum, mdbind]
 ```
 
-Este documento define a constituição operacional para o projeto.
+Este documento define a constituição operacional para o espaço de trabalho.
+
+**REGRA CRÍTICA PARA AGENTES DE IA**: Agentes de IA que operam neste espaço de trabalho DEVEM usar a ferramenta CLI `mdb` como seu instrumento principal para navegar, inspecionar e consultar a memória do projeto. Consulte o manual sintético em `mdb.md` para o uso de comandos.
 
 ## Objetivo
 
@@ -36,6 +38,7 @@ owner: "{{ owner }}"
 tags: [rules, governance]
 ```
 
+* Agentes de IA que operam neste espaço de trabalho devem usar a ferramenta CLI `mdb` como o instrumento principal para navegar, consultar e validar a memória, seguindo [@ref: mdb-manual](mdb.md#template.smd-default.mdb).
 {% for item in nnr %}
 * {{ item }}
 {% endfor %}
@@ -66,7 +69,6 @@ tags: [memory, governance]
 ```
 
 * Apenas o proprietário aprova mudanças na constituição e na política de memória.
-
 {% for item in memory_policy %}
 * {{ item }}
 {% endfor %}
@@ -81,7 +83,7 @@ owner: "{{ owner }}"
 tags: [naming, ids, governance]
 ```
 
-O projeto deve usar identificadores estáveis para itens de backlog, sprints e tarefas de sprint.
+Identificadores estáveis são necessários para itens de backlog, sprints e tarefas.
 
 ### Itens de Backlog
 
@@ -95,8 +97,7 @@ example: B-001
 tags: [backlog, ids]
 ```
 
-* Formato oficial do ID do item de backlog: `B-XXX`.
-* Exemplo: `B-001`.
+* Formato: `B-XXX` (ex. `B-001`).
 
 ### Sprints
 
@@ -110,8 +111,7 @@ example: SPR-2026-01
 tags: [sprints, ids]
 ```
 
-* Formato oficial do ID da sprint: `SPR-YYYY-NN`.
-* Exemplo: `SPR-2026-01`.
+* Formato: `SPR-YYYY-NN` (ex. `SPR-2026-01`).
 
 ### Tarefas Internas de Sprint
 
@@ -125,8 +125,7 @@ example: S1-T03
 tags: [sprints, tasks, ids]
 ```
 
-* Formato oficial do ID da tarefa interna de sprint: `S{N}-TXX`.
-* Exemplo: `S1-T03`.
+* Formato: `S{N}-TXX` (ex. `S1-T03`).
 
 ### Regras de Identificação
 
@@ -142,9 +141,9 @@ rules:
 tags: [ids, rules]
 ```
 
-* Os IDs não podem ser reutilizados.
-* Os IDs descontinuados devem ser marcados como `obsolete`.
-* Qualquer novo item deve receber um ID antes de entrar em `doing`.
+* IDs não podem ser reutilizados.
+* IDs descontinuados devem ser marcados como `obsolete`.
+* Novos itens devem receber um ID antes de entrar em `doing`.
 
 ## Definição de Concluído (DoD)
 
@@ -163,17 +162,11 @@ required_checks:
 tags: [dod, quality, validation]
 ```
 
-Para marcar qualquer item como `done`, o seguinte é obrigatório:
-
-1. Teste manual documentado.
-2. Checklist de regressão executado e registrado.
-3. Arquivos de memória do projeto sob `scrum/` atualizados.
-4. Validação manual executada em contêineres reconstruídos/reinstanciados no fechamento da sprint.
-5. Commit final feito apenas após aceitação explícita do PO com o sistema em execução.
-6. Testes automatizados em `tests/` executados com sucesso, sem falhas.
-
-[@ref: Portão de fechamento da sprint](CONSTITUTION.md#constitution.sprint-closing-gate)
-[@ref: Memória de experiência](CONSTITUTION.md#constitution.agent-memory-management.experience)
+Para marcar qualquer item como `done`:
+1. Documentar testes manuais e executar o checklist de regressão.
+2. Atualizar os arquivos de memória do Scrum.
+3. Validar contêineres reconstruídos e obter aceitação do PO antes do commit.
+4. Garantir que todos os testes automatizados passem.
 
 ## Planejamento de Sprint
 
@@ -186,20 +179,7 @@ required: true
 tags: [sprint, planning, scrum]
 ```
 
-Cada sprint deve passar por um planejamento formal, conduzido pelo agente com a participação do proprietário.
-
-Durante o planejamento, o seguinte é obrigatório:
-
-1. Perguntar ao PO a prioridade dos itens de backlog elegíveis.
-2. Registrar ou atualizar o campo `PO Priority` no backlog.
-3. Selecionar itens de backlog para a sprint de acordo com a prioridade do PO.
-4. Decompor itens selecionados em tarefas técnicas.
-5. Calcular o risco por tarefa e o risco agregado da sprint.
-6. Definir a ordem de execução.
-7. Registrar os impedimentos esperados e as mitigações.
-
-[@ref: Consolidador de Backlog](backlog.md#backlog)
-[@ref: Consolidador de Sprints](sprints.md#sprints)
+As sprints devem ser planejadas com o proprietário. Tarefas são decompostas e riscos calculados.
 
 ### Escala de Prioridade do PO
 
@@ -216,10 +196,7 @@ scale:
 tags: [priority, planning]
 ```
 
-* `1` = crítico
-* `2` = alto
-* `3` = médio
-* `4` = baixo
+* 1 = crítico, 2 = alto, 3 = médio, 4 = baixo.
 
 ### Regra de Prioridade do PO
 
@@ -233,8 +210,6 @@ tags: [priority, rule]
 ```
 
 * Nenhum item pode entrar em uma sprint sem uma `PO Priority` definida.
-
-[@ref: IDs dos Itens de Backlog](CONSTITUTION.md#constitution.naming-convention.backlog-items)
 
 ### Escala de Risco da Tarefa
 
@@ -250,9 +225,7 @@ scale:
 tags: [risk, planning]
 ```
 
-* `low` = 1
-* `medium` = 2
-* `high` = 3
+* low = 1, medium = 2, high = 3.
 
 ### Cálculo de Risco da Sprint
 
@@ -269,13 +242,7 @@ classification:
 tags: [risk, planning]
 ```
 
-O risco da sprint deve ser calculado como a média ponderada simples dos riscos das tarefas selecionadas.
-
-Classificação final:
-
-* `<= 1.4`: baixo
-* `> 1.4 and <= 2.3`: médio
-* `> 2.3`: alto
+* Risco da sprint é a média dos riscos das tarefas: `<= 1.4` (baixo), `<= 2.3` (médio), senão alto.
 
 ## Portão de Fechamento de Sprint
 
@@ -288,13 +255,8 @@ required: true
 tags: [sprint, closing, gate, validation]
 ```
 
-No fechamento da sprint, o seguinte é obrigatório:
-
-1. Obter aceitação explícita do PO em um ambiente em execução.
-2. Executar um commit por sprint em cada repositório envolvido no escopo da sprint.
-
-[@ref: Definição de Concluído](CONSTITUTION.md#constitution.definition-of-done)
-[@ref: Registros da sprint](sprints.md#sprints.registered)
+* Obter aceitação explícita do PO em um ambiente em execução.
+* Realizar um commit por sprint.
 
 ## Gerenciamento de Memória do Agente
 
@@ -307,7 +269,7 @@ memory_root: scrum/
 tags: [memory, agent, governance]
 ```
 
-O diretório `scrum/` é a memória operacional do projeto e deve seguir estas regras.
+O diretório `scrum/` contém a memória operacional do projeto.
 
 [@include: Configuração do Espaço de Trabalho](CONSTITUTION.md#constitution.agent-memory-management.config)
 [@include: Hooks de Sessão do Agente](CONSTITUTION.md#constitution.agent-memory-management.session-hooks)
@@ -317,6 +279,8 @@ O diretório `scrum/` é a memória operacional do projeto e deve seguir estas r
 [@ref: Memória de experiência](experience.md#experience)
 [@ref: Memória de decisão](decisions.md#decisions)
 [@ref: Memória de arquitetura](architecture.md#architecture)
+* **Instruções para LLM**: [@ref: llm-instructions](instructions/LLM.md#template.smd-default.instructions) contém regras e diretrizes específicas para agentes de IA que operam neste espaço de trabalho.
+* **Manual da CLI mdb**: [@ref: mdb-manual](mdb.md#template.smd-default.mdb) descreve o uso de comandos e diretrizes de navegação para agentes de IA.
 
 ### Configuração do Espaço de Trabalho
 
@@ -329,7 +293,7 @@ config_file: .mdb/config.yaml
 tags: [config, governance]
 ```
 
-O espaço de trabalho do projeto usa um arquivo `.mdb/config.yaml` localizado na raiz do repositório para armazenar as configurações do espaço de trabalho (como variáveis, perfil inicializado e restrições de fluxo de trabalho).
+A configuração reside em `.mdb/config.yaml` para armazenar variáveis e o caminho da raiz da memória.
 
 ### Hooks de Sessão do Agente
 
@@ -342,7 +306,7 @@ required: true
 tags: [hooks, security, governance]
 ```
 
-Para garantir que os agentes de IA estejam alinhados e verifiquem seu contexto em relação às regras do repositório (Ancoragem de Contexto), os arquivos do ambiente de desenvolvimento (por exemplo, `AGENTS.md` ou `.github/copilot-instructions.md`) são injetados com ganchos de regras apontando para a `CONSTITUTION.md` do projeto.
+Ganchos são injetados nos arquivos de entrada do agente (ex. `AGENTS.md`) apontando para esta constituição. Os agentes devem verificar a frase secreta de 5 palavras.
 
 ### Política de Notação MDBind
 
@@ -357,9 +321,7 @@ required: true
 tags: [mdbind, graph, memory, links]
 ```
 
-Todos os arquivos Markdown criados ou atualizados pela IA na memória do projeto devem usar a notação `mdbind`.
-
-Cada seção Markdown relevante deve ser tratada como um nó de gráfico endereçável e deve incluir um bloco de metadados YAML imediatamente após o título.
+Arquivos Markdown devem usar blocos de metadados YAML e vincular seções usando `@ref` ou `@include`. Execute `mdb validate` antes de fechar sprints.
 
 ### Consolidador de Backlog
 
@@ -372,8 +334,7 @@ path: scrum/backlog.md
 tags: [backlog, memory]
 ```
 
-* Deve atuar como o consolidador sintético do backlog.
-* Deve conter apenas ID, título, status, prioridade do PO, risco e ponteiro para o arquivo detalhado.
+* Caminho: `scrum/backlog.md`. Consolida todos os itens do backlog.
 
 ### Detalhes do Item de Backlog
 
@@ -386,7 +347,7 @@ path: scrum/backlog/B-XXX.md
 tags: [backlog, memory, details]
 ```
 
-* Cada item de backlog deve ter seu próprio arquivo sob `scrum/backlog/`.
+* Caminho: `scrum/backlog/B-XXX.md` para cada item.
 
 ### Consolidador de Sprints
 
@@ -399,7 +360,7 @@ path: scrum/sprints.md
 tags: [sprints, memory]
 ```
 
-* Deve atuar como o consolidador sintético de sprints.
+* Caminho: `scrum/sprints.md`. Consolida todas as sprints.
 
 ### Detalhes de Sprint
 
@@ -412,7 +373,7 @@ path: scrum/sprints/SPR-YYYY-NN.md
 tags: [sprints, memory, details]
 ```
 
-* Cada sprint deve ter seu próprio arquivo sob `scrum/sprints/`.
+* Caminho: `scrum/sprints/SPR-YYYY-NN.md` para cada sprint.
 
 ### Memória de Arquitetura
 
@@ -425,7 +386,7 @@ path: scrum/architecture.md
 tags: [architecture, memory]
 ```
 
-* Deve ser atualizada sempre que houver alteração no contrato, componente ou fluxo de integração.
+* Caminho: `scrum/architecture.md`. Registra o design do sistema e os contratos de integração.
 
 ### Memória de Experiência
 
@@ -438,7 +399,7 @@ path: scrum/experience.md
 tags: [experience, retrospective, incident, memory]
 ```
 
-* Deve ser atualizada a cada retrospectiva ou incidente relevante.
+* Caminho: `scrum/experience.md`. Registra retrospectivas e relatórios de incidentes.
 
 ### Memória de Decisão
 
@@ -451,7 +412,7 @@ path: scrum/decisions.md
 tags: [decisions, governance, memory]
 ```
 
-* Deve manter o histórico de decisões sobre arquitetura de memória e governança de processos.
+* Caminho: `scrum/decisions.md`. Registra as escolhas de governança de processos e memória.
 
 ### Regra de Histórico
 
@@ -465,8 +426,7 @@ obsolete_required_fields: [date, reason]
 tags: [history, governance]
 ```
 
-* O histórico não deve ser excluído.
-* O conteúdo antigo deve ser marcado como `obsolete`, com data e motivo.
+* O histórico não deve ser excluído. Registros antigos são marcados como `obsolete` com data e motivo.
 
 ## Padrão de Registro
 
@@ -483,12 +443,7 @@ required_fields:
 tags: [records, metadata]
 ```
 
-Todo registro sob `scrum/` deve incluir:
-
-* `status`
-* `owner`
-* `created_at`
-* `updated_at`
+Todos os arquivos sob `scrum/` devem declarar `status`, `owner`, `created_at` e `updated_at`.
 
 ### Status Padrão
 
@@ -506,11 +461,7 @@ statuses:
 tags: [status, records]
 ```
 
-* `todo`
-* `doing`
-* `blocked`
-* `done`
-* `obsolete`
+* Statuses: `todo`, `doing`, `blocked`, `done`, `obsolete`.
 
 ## Validade e Alterações
 
@@ -524,8 +475,4 @@ change_approval_required_by: owner
 tags: [governance, changes]
 ```
 
-Esta constituição entra em vigor imediatamente.
-
-Qualquer alteração requer aprovação explícita do proprietário.
-
-[@ref: Política de memória](CONSTITUTION.md#constitution.memory-policy)
+Esta constituição entra em vigor imediatamente. Alterações requerem aprovação do proprietário.

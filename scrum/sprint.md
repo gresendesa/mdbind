@@ -281,3 +281,12 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 - Result: 5/5 tasks done, 274 tests passing; PO accepted
 - Detailed file: scrum/sprint/SPR-2026-29.md
 
+### SPR-2026-30
+
+- Status: done
+- Focus: B-052 - Template conformity command and default template constitution cleanup
+- PO Priority of items: B-052 = 2 (high)
+- Sprint risk: low
+- Result: 4/4 tasks done, 278 tests passing; PO accepted
+- Detailed file: scrum/sprint/SPR-2026-30.md
+

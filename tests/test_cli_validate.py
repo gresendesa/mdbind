@@ -536,3 +536,68 @@ class TestValidateTemplateConformity:
         data = json.loads(result.output)
         assert data["summary"]["errors"] == 0
 
+
+class TestValidateTemplate:
+    def test_validate_template_fails_missing_constitution(self, tmp_path):
+        # Missing CONSTITUTION.md
+        result = runner.invoke(app, ["validate-template", "--root", str(tmp_path), "--json"])
+        assert result.exit_code == 1
+        data = json.loads(result.output)
+        assert not data["compliant"]
+        assert any("Rule 1 Fail" in err for err in data["errors"])
+
+    def test_validate_template_fails_missing_llm_and_mdb(self, tmp_path):
+        # CONSTITUTION.md exists, but LLM.md and mdb.md are missing
+        const = tmp_path / "CONSTITUTION.md"
+        const.write_text("# Constitution\n\n```yaml\nsection: constitution\n```\n", encoding="utf-8")
+        result = runner.invoke(app, ["validate-template", "--root", str(tmp_path), "--json"])
+        assert result.exit_code == 1
+        data = json.loads(result.output)
+        assert not data["compliant"]
+        errs = "".join(data["errors"])
+        assert "Rule 3 Fail" in errs
+        assert "Rule 4 Fail" in errs
+
+    def test_validate_template_fails_unreachable_file(self, tmp_path):
+        # CONSTITUTION.md exists, instructions/LLM.md exists, mdb.md exists
+        # But instructions/LLM.md and mdb.md are not reachable. Also has an orphan file.
+        const = tmp_path / "CONSTITUTION.md"
+        const.write_text("# Constitution\n\n```yaml\nsection: constitution\n```\n", encoding="utf-8")
+        
+        llm_dir = tmp_path / "instructions"
+        llm_dir.mkdir()
+        (llm_dir / "LLM.md").write_text("# LLM\n\n```yaml\nsection: instructions.llm\n```\n", encoding="utf-8")
+        (tmp_path / "mdb.md").write_text("# mdb\n\n```yaml\nsection: mdb\n```\n", encoding="utf-8")
+        (tmp_path / "orphan.md").write_text("# Orphan\n\n```yaml\nsection: orphan\n```\n", encoding="utf-8")
+
+        result = runner.invoke(app, ["validate-template", "--root", str(tmp_path), "--json"])
+        assert result.exit_code == 1
+        data = json.loads(result.output)
+        assert not data["compliant"]
+        errs = "".join(data["errors"])
+        assert "Rule 2 Fail" in errs
+        assert "Rule 3 Fail" in errs
+        assert "Rule 4 Fail" in errs
+
+    def test_validate_template_passes_all_rules(self, tmp_path):
+        # Everything linked and compliant
+        const = tmp_path / "CONSTITUTION.md"
+        const.write_text(
+            "# Constitution\n\n```yaml\nsection: constitution\n```\n\n"
+            "[@ref: llm](instructions/LLM.md#instructions.llm)\n"
+            "[@ref: mdb](mdb.md#mdb)\n",
+            encoding="utf-8"
+        )
+        
+        llm_dir = tmp_path / "instructions"
+        llm_dir.mkdir()
+        (llm_dir / "LLM.md").write_text("# LLM\n\n```yaml\nsection: instructions.llm\n```\n", encoding="utf-8")
+        (tmp_path / "mdb.md").write_text("# mdb\n\n```yaml\nsection: mdb\n```\n", encoding="utf-8")
+
+        result = runner.invoke(app, ["validate-template", "--root", str(tmp_path), "--json"])
+        assert result.exit_code == 0
+        data = json.loads(result.output)
+        assert data["compliant"]
+        assert len(data["errors"]) == 0
+
+
