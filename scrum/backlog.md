@@ -3,7 +3,7 @@
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-06-14
+Last updated: 2026-06-15
 
 ## Purpose
 
@@ -71,9 +71,7 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-048 | Verification of minimum template conformity         | SPR-2026-27 |
 | B-049 | Support language selection in mdb init              | SPR-2026-27 |
 | B-050 | Fix local template packaging inside Python package  | SPR-2026-28 |
-
-| ID    | Title                                               | PO Priority | Risk    | Status | Detailed File |
-|-------|-----------------------------------------------------|-------------|---------|--------|---------------|
+| B-051 | Link instructions/LLM.md in template constitutions  | SPR-2026-29 |
 
 ### Obsolete
 

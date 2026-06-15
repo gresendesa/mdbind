@@ -27,6 +27,8 @@ files:
     target: kanban/lessons.md
   - template: kanban/instructions/LLM.md
     target: kanban/instructions/LLM.md
+  - template: kanban/mdb.md
+    target: kanban/mdb.md
 compatibility:
   manifest_version: "1"
   signature_policy: checksum-only

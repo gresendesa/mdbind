@@ -25,6 +25,8 @@ files:
     target: product/decisions.md
   - template: product/instructions/LLM.md
     target: product/instructions/LLM.md
+  - template: product/mdb.md
+    target: product/mdb.md
   - template: product/cycles/.gitkeep
     target: product/cycles/.gitkeep
   - template: product/specs/.gitkeep

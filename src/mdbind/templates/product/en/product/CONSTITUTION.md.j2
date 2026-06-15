@@ -13,6 +13,8 @@ tags: [governance, constitution, memory, product, shape-up, mdbind]
 
 This document defines the operating constitution for the Product-driven (Shape Up) workspace.
 
+**CRITICAL AI AGENT RULE**: AI agents operating in this workspace MUST use the `mdb` CLI engine as their primary tool to navigate, inspect, and query the project memory. They must refer to the synthetic manual in `mdb.md` for CLI command usage.
+
 ## Purpose
 
 ```yaml
@@ -38,6 +40,7 @@ tags: [rules, governance]
 * We do not build unshaped work. Every cycle project must refer to a pitch.
 * Cycle deadlines are fixed-time; scope is variable. If a project isn't finished within the cycle, it is dropped by default (circuit breaker).
 * Product decision logs and cycle specifications must be updated in `product/` memory.
+* AI agents operating in this workspace must use the `mdb` CLI engine as the primary tool to navigate, query, and validate memory, following [@ref: mdb-manual](mdb.md#template.smd-product.mdb).
 * Changes to this constitution can only be approved by the owner.
 
 ## Cycle Management
@@ -93,3 +96,5 @@ tags: [routing, structure, memory]
 The workspace utilizes the following key memory files:
 * **Pitches Log**: [@ref: pitches](PITCHES.md#product-pitches) contains all shaped project proposals.
 * **Product Decisions**: [@ref: decisions](decisions.md#product-decisions) logs all product architecture and scope decisions.
+* **LLM Instructions**: [@ref: llm-instructions](instructions/LLM.md#template.smd-product.instructions) contains specific rules and guidelines for AI agents operating in this workspace.
+* **mdb CLI Manual**: [@ref: mdb-manual](mdb.md#template.smd-product.mdb) outlines command usage and navigation guidelines for AI agents.

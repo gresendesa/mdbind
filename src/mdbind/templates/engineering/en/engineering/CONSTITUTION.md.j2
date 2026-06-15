@@ -13,6 +13,8 @@ tags: [governance, constitution, memory, engineering, adr, rfc, mdbind]
 
 This document defines the operating constitution for the Engineering/ADR-centric workspace.
 
+**CRITICAL AI AGENT RULE**: AI agents operating in this workspace MUST use the `mdb` CLI engine as their primary tool to navigate, inspect, and query the project memory. They must refer to the synthetic manual in `mdb.md` for CLI command usage.
+
 ## Purpose
 
 ```yaml
@@ -38,6 +40,7 @@ tags: [rules, governance]
 * Significant architectural changes must go through an RFC process.
 * Once approved, decisions must be documented as numbered ADRs.
 * The roadmap and ADR index must remain accurate and up-to-date.
+* AI agents operating in this workspace must use the `mdb` CLI engine as the primary tool to navigate, query, and validate memory, following [@ref: mdb-manual](mdb.md#template.smd-engineering.mdb).
 * Changes to this constitution can only be approved by the owner/lead architect.
 
 ## Architectural Decision Workflow
@@ -95,3 +98,5 @@ tags: [routing, structure, memory]
 The workspace utilizes the following key memory files:
 * **Architecture Decision Records (ADRs)**: [@ref: adr](ADR.md#adr-index) indexes all individual records.
 * **Engineering Roadmap**: [@ref: roadmap](ROADMAP.md#engineering-roadmap) details high-level milestones and active status.
+* **LLM Instructions**: [@ref: llm-instructions](instructions/LLM.md#template.smd-engineering.instructions) contains specific rules and guidelines for AI agents operating in this workspace.
+* **mdb CLI Manual**: [@ref: mdb-manual](mdb.md#template.smd-engineering.mdb) outlines command usage and navigation guidelines for AI agents.

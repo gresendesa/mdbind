@@ -13,6 +13,8 @@ tags: [governance, constitution, memory, minimal, mdbind]
 
 Este documento define a constituição operacional para a memória do projeto no estilo Minimal.
 
+**REGRA CRÍTICA PARA AGENTES DE IA**: Agentes de IA que operam neste espaço de trabalho DEVEM usar a ferramenta `mdb` CLI como seu meio principal para navegar, inspecionar e consultar a memória do projeto. Eles devem consultar o manual sintético em `mdb.md` para uso de comandos da CLI.
+
 ## Objetivo
 
 ```yaml
@@ -37,6 +39,7 @@ tags: [rules, governance]
 
 * Manter um único arquivo `todo.md` para tarefas ativas.
 * Registrar atualizações visíveis ao usuário no arquivo `CHANGELOG.md`.
+* Agentes de IA que operam neste espaço de trabalho devem usar a ferramenta `mdb` CLI como o meio principal para navegar, consultar e validar a memória, seguindo [@ref: mdb-manual](mdb.md#template.smd-minimal.mdb).
 * Alterações nesta constituição exigem aprovação do proprietário (owner).
 
 ## Escala de Status das Tarefas
@@ -91,3 +94,5 @@ O espaço de trabalho utiliza os seguintes arquivos principais de memória:
 * **Readme**: [@ref: readme](README.md#minimal-readme) apresenta o espaço de trabalho e seu contexto.
 * **Lista de Tarefas**: [@ref: todo](todo.md#minimal-todo) contém o controle e status das tarefas.
 * **Histórico de Alterações**: [@ref: changelog](CHANGELOG.md#minimal-changelog) acompanha as atualizações cronológicas.
+* **Instruções para LLM**: [@ref: llm-instructions](instructions/LLM.md#template.smd-minimal.instructions) apresenta regras e diretrizes específicas para agentes de IA que operam neste espaço de trabalho.
+* **Manual da CLI mdb**: [@ref: mdb-manual](mdb.md#template.smd-minimal.mdb) descreve o uso de comandos e diretrizes de navegação para agentes de IA.

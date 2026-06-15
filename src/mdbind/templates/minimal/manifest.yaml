@@ -27,6 +27,8 @@ files:
     target: minimal/CHANGELOG.md
   - template: minimal/instructions/LLM.md
     target: minimal/instructions/LLM.md
+  - template: minimal/mdb.md
+    target: minimal/mdb.md
 compatibility:
   manifest_version: "1"
   signature_policy: checksum-only

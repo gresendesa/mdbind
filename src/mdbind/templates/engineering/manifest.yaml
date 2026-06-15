@@ -25,6 +25,8 @@ files:
     target: engineering/ROADMAP.md
   - template: engineering/instructions/LLM.md
     target: engineering/instructions/LLM.md
+  - template: engineering/mdb.md
+    target: engineering/mdb.md
   - template: engineering/adr/.gitkeep
     target: engineering/adr/.gitkeep
   - template: engineering/rfcs/.gitkeep

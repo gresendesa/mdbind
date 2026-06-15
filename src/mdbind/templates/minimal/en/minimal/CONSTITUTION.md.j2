@@ -13,6 +13,8 @@ tags: [governance, constitution, memory, minimal, mdbind]
 
 This document defines the operating constitution for the Minimal-styled workspace.
 
+**CRITICAL AI AGENT RULE**: AI agents operating in this workspace MUST use the `mdb` CLI engine as their primary tool to navigate, inspect, and query the project memory. They must refer to the synthetic manual in `mdb.md` for CLI command usage.
+
 ## Purpose
 
 ```yaml
@@ -37,6 +39,7 @@ tags: [rules, governance]
 
 * Maintain a single `todo.md` for active tasks.
 * Record user-facing updates in `CHANGELOG.md`.
+* AI agents operating in this workspace must use the `mdb` CLI engine as the primary tool to navigate, query, and validate memory, following [@ref: mdb-manual](mdb.md#template.smd-minimal.mdb).
 * Changes to this constitution require owner approval.
 
 ## Task Status Scale
@@ -91,3 +94,5 @@ The workspace utilizes the following key memory files:
 * **Workspace Readme**: [@ref: readme](README.md#minimal-readme) introduces the workspace and its context.
 * **Todo List**: [@ref: todo](todo.md#minimal-todo) contains tasks and status tracking.
 * **Changelog**: [@ref: changelog](CHANGELOG.md#minimal-changelog) tracks chronological updates.
+* **LLM Instructions**: [@ref: llm-instructions](instructions/LLM.md#template.smd-minimal.instructions) contains specific rules and guidelines for AI agents operating in this workspace.
+* **mdb CLI Manual**: [@ref: mdb-manual](mdb.md#template.smd-minimal.mdb) outlines command usage and navigation guidelines for AI agents.
