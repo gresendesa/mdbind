@@ -3,7 +3,7 @@
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-06-15
+Last updated: 2026-07-16
 
 ## Purpose
 
@@ -74,8 +74,19 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-051 | Link instructions/LLM.md in template constitutions  | SPR-2026-29 |
 | B-052 | Template conformity command and default template constitution cleanup | SPR-2026-30 |
 
-| ID    | Title                                               | PO Priority | Risk    | Status | Detailed File |
-|-------|-----------------------------------------------------|-------------|---------|--------|---------------|
+### Active candidates
+
+| ID    | Title                                               | PO Priority | Risk       | Status | Detailed File |
+|-------|-----------------------------------------------------|-------------|------------|--------|---------------|
+| B-053 | Bootstrap the dual-repository MVP architecture      | 1           | 2 (medium) | todo   | [B-053](backlog/B-053.md) |
+| B-054 | Implement the internal Git repository service       | 1           | 3 (high)   | todo   | [B-054](backlog/B-054.md) |
+| B-055 | Implement branch descriptors and permanent memory IDs | 1         | 3 (high)   | todo   | [B-055](backlog/B-055.md) |
+| B-056 | Implement qualified cross-branch identity and reads | 1           | 3 (high)   | todo   | [B-056](backlog/B-056.md) |
+| B-057 | Implement the MdBind-native living work contract    | 1           | 2 (medium) | todo   | [B-057](backlog/B-057.md) |
+| B-058 | Implement the rebuildable SQLite projection         | 1           | 3 (high)   | todo   | [B-058](backlog/B-058.md) |
+| B-059 | Implement the semantic command service and JSON CLI | 1           | 3 (high)   | todo   | [B-059](backlog/B-059.md) |
+| B-060 | Adapt the local web Kanban and artifact browser     | 2           | 3 (high)   | todo   | [B-060](backlog/B-060.md) |
+| B-061 | Validate the end-to-end agent and recovery scenario | 1           | 2 (medium) | todo   | [B-061](backlog/B-061.md) |
 
 ### Obsolete
 
