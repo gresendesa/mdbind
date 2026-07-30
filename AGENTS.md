@@ -1,5 +1,19 @@
 # AGENTS Instructions - MDBind
 
+## Living Memory MVP workspace boundary
+
+When the workspace contains both repositories, `mdbind/` is the primary,
+writable implementation repository and the authoritative source of project
+memory. `Backlog.md/` is a sibling reference implementation and selective
+source donor; keep it unmodified unless the PO explicitly places a change to
+that repository in scope.
+
+All durable Living Memory Platform changes must be represented in MdBind-native
+Markdown and Git. Do not run Backlog.md as an independent writer for MdBind
+files, do not make SQLite authoritative, and do not import Backlog.md as a
+runtime dependency. Preserve its MIT attribution in every copied or derived
+source file.
+
 ## Contexto deste repositorio
 
 

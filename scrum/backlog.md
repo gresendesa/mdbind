@@ -73,13 +73,13 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-050 | Fix local template packaging inside Python package  | SPR-2026-28 |
 | B-051 | Link instructions/LLM.md in template constitutions  | SPR-2026-29 |
 | B-052 | Template conformity command and default template constitution cleanup | SPR-2026-30 |
+| B-053 | Bootstrap the dual-repository MVP architecture | Outside sprint |
 | B-062 | Index directives declared inside unbound Markdown subsections | SPR-2026-31 |
 
 ### Active candidates
 
 | ID    | Title                                               | PO Priority | Risk       | Status | Detailed File |
 |-------|-----------------------------------------------------|-------------|------------|--------|---------------|
-| B-053 | Bootstrap the dual-repository MVP architecture      | 1           | 2 (medium) | todo   | [B-053](backlog/B-053.md) |
 | B-054 | Implement the internal Git repository service       | 1           | 3 (high)   | todo   | [B-054](backlog/B-054.md) |
 | B-055 | Implement branch descriptors and permanent memory IDs | 1         | 3 (high)   | todo   | [B-055](backlog/B-055.md) |
 | B-056 | Implement qualified cross-branch identity and reads | 1           | 3 (high)   | todo   | [B-056](backlog/B-056.md) |
