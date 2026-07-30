@@ -57,6 +57,13 @@ class TestLoadSaveCache:
         cp.write_text("nao e json valido")
         assert load_cache(tmp_path) is None
 
+    def test_cache_da_semantica_anterior_e_invalidado(self, tmp_path):
+        cp = tmp_path / ".mdgraph" / "index.json"
+        cp.parent.mkdir()
+        cp.write_text('{"version": 1, "file_hashes": {}, "sections": []}')
+
+        assert load_cache(tmp_path) is None
+
 
 class TestSerializeDeserialize:
     def test_roundtrip_section(self):

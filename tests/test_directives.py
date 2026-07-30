@@ -132,3 +132,35 @@ class TestDirectivasEmTextoInline:
         assert pai.directives[0].type == "ref"
         assert len(filho.directives) == 1
         assert filho.directives[0].type == "include"
+
+    def test_ref_em_subsecao_sem_metadata_pertence_ao_ancestral(self):
+        md = (
+            "# Backlog item\n\n```yaml\nsection: B-062\n```\n\n"
+            "## Dependencies\n\n"
+            "[@ref: dependency](B-013.md#B-013)\n"
+        )
+
+        sections = parse_text(md, file_path="/repo/backlog/B-062.md")
+
+        assert len(sections) == 1
+        assert len(sections[0].directives) == 1
+        assert sections[0].directives[0].type == "ref"
+        assert sections[0].directives[0].target_uri.endswith("B-013.md#B-013")
+
+    def test_diretivas_em_varios_niveis_sem_metadata_preservam_ordem(self):
+        md = (
+            "# Parent\n\n```yaml\nsection: parent\n```\n\n"
+            "[@ref: header](header.md#header)\n\n"
+            "## Dependencies\n\n"
+            "[@ref: dependency](dependency.md#dependency)\n\n"
+            "### Transitive\n\n"
+            "[@include: transitive](transitive.md#transitive)\n"
+        )
+
+        sections = parse_text(md, file_path="/repo/parent.md")
+
+        assert [directive.label for directive in sections[0].directives] == [
+            "header",
+            "dependency",
+            "transitive",
+        ]

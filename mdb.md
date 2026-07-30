@@ -14,6 +14,9 @@ This manual provides a synthetic reference of the `mdb` CLI tool for AI agents a
 - **Directives**:
   - `[@ref: label](path/to/file.md#section-id)`: Creates a directional dependency link.
   - `[@include: label](path/to/file.md#section-id)`: Indicates an inclusion/transclusion to embed target content during composition.
+  - Directives under nested headings without their own `section` metadata
+    belong to the nearest enclosing MdBind section. Independently bound nested
+    sections own their directives and do not leak them to ancestors.
 
 ## 2. CLI Reference & Command Directory
 

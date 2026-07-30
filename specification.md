@@ -91,6 +91,11 @@ Directives are written as standard Markdown links, which means they render corre
 * **Dependency (`@ref`):** Creates a directional edge pointing to a contextual dependency, but does **not** embed the content in the final composition.
 * **Inclusion / Transclusion (`@include`):** Creates a directional edge and instructs the engine to substitute the directive token with the complete AST tree of the target node during composition.
 * **Dynamic Query (`@query` — *Reserved for Future Use*):** A polymorphic edge designed to resolve multiple nodes at runtime based on YAML payload (Documentary GraphQL).
+* **Nested heading ownership:** A directive under a nested Markdown heading
+  that does not declare its own `section` metadata belongs to the nearest
+  enclosing heading that does declare a section. If the nested heading declares
+  an independent section, its complete range is excluded from the ancestor and
+  its directives belong only to that nested section.
 
 ### 4.2. Composition Rules
 

@@ -7,19 +7,38 @@ record_type: architecture-log
 status: active
 owner: gresendesa
 created: "2026-06-09"
-last_updated: "2026-06-13"
+last_updated: "2026-07-30"
 ```
 
 Document status: active
 Owner: gresendesa
 Creation date: 2026-06-09
-Last updated: 2026-06-13
+Last updated: 2026-07-30
 
 ## Purpose
 
 Record relevant changes to components, contracts, and flows.
 
 ## Records
+
+### 2026-07-30 - Directive ownership across unbound nested headings
+
+- Status: active
+- Owner: gresendesa
+- Context: Directive binding stopped at the first nested heading, so
+  dependencies documented under ordinary subsections such as
+  `## Dependencies` rendered as links but never became graph edges.
+- Change: Markdown parsing now binds section metadata first and directives in a
+  second pass. Directives under unbound nested headings belong to the nearest
+  enclosing bound section, while the complete ranges of independently bound
+  descendants are excluded from their ancestors. The persistent index cache
+  version is now 2 so cached directive ownership is rebuilt.
+- Contract impact: This fixes the documented graph semantics without changing
+  directive syntax or graph output shapes. Existing directives in direct
+  section content retain their behavior; previously decorative directives
+  under unbound headings now create edges and participate in validation.
+- Flow impact: Parser output feeds the corrected directive set to indexing,
+  validation, backlinks, context, tree, impact, diff, cache, and composition.
 
 ### 2026-06-09 - CLI JSON serialization normalization
 

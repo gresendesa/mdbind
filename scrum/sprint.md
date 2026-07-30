@@ -3,7 +3,7 @@
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-06-15
+Last updated: 2026-07-30
 
 ## Purpose
 
@@ -290,3 +290,12 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 - Result: 4/4 tasks done, 278 tests passing; PO accepted
 - Detailed file: scrum/sprint/SPR-2026-30.md
 
+### SPR-2026-31
+
+- Status: done
+- Focus: B-062 - Index directives declared inside unbound Markdown subsections
+- PO Priority of items: B-062 = 1 (critical)
+- Sprint risk: medium (weighted average 1.6)
+- Result: B-062 delivered, 286 tests passing; original 237-section workspace
+  validated with 543 edges and no issues; PO accepted
+- Detailed file: scrum/sprint/SPR-2026-31.md

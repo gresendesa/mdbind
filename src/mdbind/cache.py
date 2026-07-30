@@ -12,8 +12,9 @@ import json
 from pathlib import Path
 from typing import Dict, Optional
 
-# Versao do esquema do cache; mudar quando o formato mudar de forma incompativel
-_CACHE_VERSION = 1
+# Version also covers parser semantics because cached ParsedSections contain
+# derived directive ownership, not only source data.
+_CACHE_VERSION = 2
 _CACHE_DIR = ".mdgraph"
 _CACHE_FILE = "index.json"
 

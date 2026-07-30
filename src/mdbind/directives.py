@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from collections.abc import Iterable
 from typing import List
 
 from mdbind.models import Directive, ParsedSection
@@ -98,18 +99,25 @@ def extract_directives(tokens: list, source_file_path: str) -> List[Directive]:
     return directives
 
 
-def bind_directives(section: ParsedSection, tokens: list) -> ParsedSection:
+def bind_directives(
+    section: ParsedSection,
+    tokens: list,
+    excluded_token_ranges: Iterable[tuple[int, int]] = (),
+) -> ParsedSection:
     """
-    Retorna uma nova ParsedSection com o campo directives populado.
-    Varre apenas os tokens internos da secao (excluindo sub-secoes).
+    Return a copy of a section with its owned directives populated.
+
+    Unbound nested headings remain part of their nearest bound ancestor.
+    Token ranges belonging to independently bound descendants are excluded so
+    their directives cannot leak into the ancestor.
     """
-    # Tokens internos: apos heading_open, inline, heading_close; para antes do proximo heading
-    all_inner = tokens[section.raw.token_start + 3: section.raw.token_end + 1]
-    inner: list = []
-    for tok in all_inner:
-        if tok.type == "heading_open":
-            break
-        inner.append(tok)
+    excluded = tuple(excluded_token_ranges)
+    inner = [
+        token
+        for position, token in enumerate(tokens)
+        if section.raw.token_start + 3 <= position <= section.raw.token_end
+        and not any(start <= position <= end for start, end in excluded)
+    ]
 
     directives = extract_directives(inner, section.file_path)
 

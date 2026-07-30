@@ -170,6 +170,11 @@ per-section only: there is no global repository schema, and sections without
 
 Directives are standard Markdown links — they render correctly in any Markdown viewer.
 
+A directive may appear under an ordinary nested heading such as
+`## Dependencies`. When that heading has no `section` metadata of its own, the
+directive belongs to the nearest enclosing MdBind section. A nested heading
+that declares its own section owns its directives independently.
+
 ```
 auth
 ├── jwt          [include]

@@ -234,8 +234,18 @@ def parse_text(text: str, file_path: str = "<string>") -> List[ParsedSection]:
                 f"id duplicado '{section_id}' no arquivo '{file_path}'"
             )
         seen_ids.add(section_id)
-        # Etapa 4: tokenizar diretivas
-        parsed = bind_directives(parsed, tokens)
         sections.append(parsed)
 
-    return sections
+    bound_sections: List[ParsedSection] = []
+    for section in sections:
+        descendant_ranges = [
+            (candidate.raw.token_start, candidate.raw.token_end)
+            for candidate in sections
+            if candidate.raw.token_start > section.raw.token_start
+            and candidate.raw.token_end <= section.raw.token_end
+        ]
+        bound_sections.append(
+            bind_directives(section, tokens, descendant_ranges)
+        )
+
+    return bound_sections

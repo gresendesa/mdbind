@@ -97,6 +97,23 @@ class TestValidateBrokenRef:
         types = [e["type"] for e in data["errors"]]
         assert "broken_ref" in types
 
+    def test_broken_ref_in_unbound_subsection_is_detected(self, tmp_path):
+        md = tmp_path / "doc.md"
+        md.write_text(
+            "# Section A\n\n```yaml\nsection: a\n```\n\n"
+            "## Dependencies\n\n"
+            "[@ref: missing](doc.md#missing)\n",
+            encoding="utf-8",
+        )
+
+        result = runner.invoke(
+            app, ["validate", "--root", str(tmp_path), "--json"]
+        )
+
+        assert result.exit_code == 1
+        data = json.loads(result.output)
+        assert "broken_ref" in [error["type"] for error in data["errors"]]
+
 
 class TestValidateCycle:
     def test_include_cycle_detected(self, tmp_path):
@@ -599,5 +616,4 @@ class TestValidateTemplate:
         data = json.loads(result.output)
         assert data["compliant"]
         assert len(data["errors"]) == 0
-
 

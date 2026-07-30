@@ -83,3 +83,26 @@ class TestIndexArestasBidirecionais:
 
         assert conceito_a_uri in graph.outgoing_edges[intro_uri]
         assert intro_uri in graph.incoming_edges[conceito_a_uri]
+
+    def test_ref_em_subsecao_sem_metadata_cria_arestas_bidirecionais(
+        self, tmp_path
+    ):
+        source = tmp_path / "source.md"
+        target = tmp_path / "target.md"
+        source.write_text(
+            "# Source\n\n```yaml\nsection: source\n```\n\n"
+            "## Dependencies\n\n"
+            "[@ref: target](target.md#target)\n",
+            encoding="utf-8",
+        )
+        target.write_text(
+            "# Target\n\n```yaml\nsection: target\n```\n",
+            encoding="utf-8",
+        )
+
+        graph = index_repository(tmp_path, no_cache=True)
+        source_uri = str(source.resolve()) + "#source"
+        target_uri = str(target.resolve()) + "#target"
+
+        assert target_uri in graph.outgoing_edges[source_uri]
+        assert source_uri in graph.incoming_edges[target_uri]

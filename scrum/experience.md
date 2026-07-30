@@ -7,7 +7,7 @@ record_type: experience-log
 status: active
 owner: gresendesa
 created: "2026-04-08"
-last_updated: "2026-06-13"
+last_updated: "2026-07-30"
 ```
 
 [@ref: schema-backed memory backlog](backlog/B-037.md#B-037)
@@ -16,7 +16,7 @@ last_updated: "2026-06-13"
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-06-13
+Last updated: 2026-07-30
 
 ## Purpose
 
@@ -36,6 +36,26 @@ Record observed problems in the development process, their causes, and how to pr
 - Owner:
 
 ## Records
+
+---
+
+- ID: EXP-003
+- Date: 2026-07-30
+- Context: SPR-2026-31 / B-062
+- Problem: Renderable MdBind directives under ordinary nested headings were
+  silently omitted from parsed sections and therefore never became graph edges.
+- Impact: Dependency sections could look correct in Markdown while graph
+  traversal and validation ignored their references.
+- Root cause: Directive binding stopped at the first nested heading to prevent
+  child-section leakage, but did not distinguish independently bound child
+  sections from ordinary structural headings.
+- Corrective action: Bind metadata first, then assign directives across unbound
+  nested headings while excluding independently bound descendant ranges.
+- Preventive action: Added before-state characterization plus parser, graph,
+  CLI validation, nested ownership, ordering, isolation, and cache invalidation
+  regression coverage.
+- Status: resolved
+- Owner: gresendesa
 
 ---
 
