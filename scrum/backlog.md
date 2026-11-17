@@ -3,7 +3,7 @@
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-07-30
+Last updated: 2026-11-17
 
 ## Purpose
 
@@ -80,19 +80,29 @@ Full details for each item are in dedicated files under scrum/backlog/.
 
 | ID    | Title                                               | PO Priority | Risk       | Status | Detailed File |
 |-------|-----------------------------------------------------|-------------|------------|--------|---------------|
-| B-054 | Implement the internal Git repository service       | 1           | 3 (high)   | todo   | [B-054](backlog/B-054.md) |
-| B-055 | Implement branch descriptors and permanent memory IDs | 1         | 3 (high)   | todo   | [B-055](backlog/B-055.md) |
-| B-056 | Implement qualified cross-branch identity and reads | 1           | 3 (high)   | todo   | [B-056](backlog/B-056.md) |
-| B-057 | Implement the MdBind-native living work contract    | 1           | 2 (medium) | todo   | [B-057](backlog/B-057.md) |
-| B-058 | Implement the rebuildable SQLite projection         | 1           | 3 (high)   | todo   | [B-058](backlog/B-058.md) |
-| B-059 | Implement the semantic command service and JSON CLI | 1           | 3 (high)   | todo   | [B-059](backlog/B-059.md) |
-| B-060 | Adapt the local web Kanban and artifact browser     | 2           | 3 (high)   | todo   | [B-060](backlog/B-060.md) |
-| B-061 | Validate the end-to-end agent and recovery scenario | 1           | 2 (medium) | todo   | [B-061](backlog/B-061.md) |
+| B-063 | Server-side Git storage service | 1 | 3 (high) | todo | [B-063](backlog/B-063.md) |
+| B-064 | Semantic command service, concurrency, and ID allocation | 1 | 3 (high) | todo | [B-064](backlog/B-064.md) |
+| B-065 | Server process, HTTP/JSON API, and tokens | 1 | 3 (high) | todo | [B-065](backlog/B-065.md) |
+| B-066 | MCP adapter | 1 | 2 (medium) | todo | [B-066](backlog/B-066.md) |
+| B-067 | `mdb` 2.0 client mode | 1 | 3 (high) | todo | [B-067](backlog/B-067.md) |
+| B-068 | Code and memory version synchronization | 2 | 3 (high) | todo | [B-068](backlog/B-068.md) |
+| B-069 | Import and export of existing memories | 2 | 2 (medium) | todo | [B-069](backlog/B-069.md) |
+| B-070 | Progress dashboard and Kanban | 2 | 2 (medium) | todo | [B-070](backlog/B-070.md) |
+| B-071 | Generated consolidators | 3 | 1 (low) | todo | [B-071](backlog/B-071.md) |
+| B-072 | End-to-end multi-writer acceptance scenario | 1 | 2 (medium) | todo | [B-072](backlog/B-072.md) |
 
 ### Obsolete
 
 | ID    | Title                                               | PO Priority                  | Risk      | Reason |
 |-------|-----------------------------------------------------|------------------------------|-----------|--------|
 | B-028 | Translate CLI help strings to English               | not applicable               | 1 (low)   | PO decision during SPR-2026-11 planning |
+| B-054 | Implement the internal Git repository service | 1 (before replacement) | 3 (high) | Superseded by DEC-007 (remote Memory Server direction) |
+| B-055 | Implement branch descriptors and permanent memory IDs | 1 (before replacement) | 3 (high) | Superseded by DEC-007 (remote Memory Server direction) |
+| B-056 | Implement qualified cross-branch identity and reads | 1 (before replacement) | 3 (high) | Superseded by DEC-007 (remote Memory Server direction) |
+| B-057 | Implement the MdBind-native living work contract | 1 (before replacement) | 2 (medium) | Superseded by DEC-007 (remote Memory Server direction) |
+| B-058 | Implement the rebuildable SQLite projection | 1 (before replacement) | 3 (high) | Superseded by DEC-007 (remote Memory Server direction) |
+| B-059 | Implement the semantic command service and JSON CLI | 1 (before replacement) | 3 (high) | Superseded by DEC-007 (remote Memory Server direction) |
+| B-060 | Adapt the local web Kanban and artifact browser | 2 (before replacement) | 3 (high) | Superseded by DEC-007 (remote Memory Server direction) |
+| B-061 | Validate the end-to-end agent and recovery scenario | 1 (before replacement) | 2 (medium) | Superseded by DEC-007 (remote Memory Server direction) |
 
 ## Template for new items

@@ -36,6 +36,66 @@ Record the history of decisions about memory architecture and process governance
 
 ---
 
+- ID: DEC-008
+- Date: 2026-11-17
+- Status: approved
+- Context: DEC-007 separated memory from the code repository but required that
+  rollbacks on either side regress the other precisely. Memory is shared by
+  several people, while code repositories are per developer.
+- Decision:
+  1. Versions are linked by anchors recorded both ways: a `Mdb-Memory`
+     trailer in code commits (added by a `prepare-commit-msg` hook) and a
+     `Code-Ref` trailer in memory commits. Commits without a trailer resolve
+     to the nearest anchored ancestor.
+  2. Memory rollback never rewrites history; it creates a new commit restoring
+     a previous tree.
+  3. `rollback --to-code` restores the entire memory (PO choice), including
+     shared work recorded after the anchor, with preview and confirmation.
+  4. `rollback --to-memory` may check out the matching code commit after
+     confirmation, never over uncommitted changes.
+  5. Backlog priorities for B-063..B-072 were proposed by the agent under PO
+     delegation.
+- Impact: Defines B-068 and the trailer contracts; the CLI gains a Git hook in
+  code repositories.
+- Files affected: `scrum/memory-server.md`, `scrum/backlog/B-063.md`..`B-072.md`,
+  `scrum/backlog.md`, `scrum/decisions.md`.
+- Future review: Revisit partial (per-artifact) rollback if whole-memory
+  rollback proves disruptive for teams.
+
+---
+
+- ID: DEC-007
+- Date: 2026-11-17
+- Status: approved
+- Context: MdBind succeeded as an experiment but only supports one writer at a
+  time, because memory lives as files inside the code repository and every
+  agent or person edits them directly. The project state (done vs pending,
+  sprint progress) also cannot be viewed or shown to others. The local-first
+  Living Memory MVP (B-054..B-061) did not address multiple concurrent people.
+- Decision:
+  1. Memory moves to a Memory Server that owns it. The server is the only
+     writer. `mdb` remains the human and agent command-line interface but no
+     longer creates or edits project files; it becomes a client. Agents may
+     also connect directly to the server through MCP.
+  2. Authority stays Markdown + Git: each project memory is a Git repository
+     held by the server. Databases remain disposable projections.
+  3. Memory is fully separated from the code repository. A synchronization
+     mechanism must link code versions and memory versions both ways, so a
+     code rollback can regress memory to the matching version and a memory
+     rollback can identify the matching code version precisely.
+  4. First target is self-hosted (local or team server). SaaS is future work.
+  5. The local-first Living Memory MVP plan (B-054..B-061) is replaced, not
+     adapted. Its items are marked obsolete and kept as history.
+- Impact: The CLI contract changes from file-writing to client-of-server, a
+  breaking change that requires a new major version and an import/migration
+  path for existing `scrum/` memories. New backlog items replace B-054..B-061.
+- Files affected: `scrum/decisions.md`, `scrum/backlog.md`,
+  `scrum/backlog/B-054.md`..`B-061.md`, `scrum/living-memory-platform.md`.
+- Future review: Detail the code/memory synchronization contract and the
+  concurrency model before the first sprint of the new direction.
+
+---
+
 - ID: DEC-003
 - Date: 2026-06-13
 - Status: approved

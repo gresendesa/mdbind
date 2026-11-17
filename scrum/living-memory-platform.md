@@ -4,11 +4,15 @@
 section: living-memory-platform
 record_type: product-specification
 title: Living Memory Platform
-status: active
+status: replaced
 owner: gresendesa
 created: "2026-07-16"
-last_updated: "2026-07-16"
+last_updated: "2026-11-17"
 ```
+
+> **Replaced (2026-11-17):** DEC-007 replaces the local-first MVP described
+> here with the remote Memory Server direction. This document is kept as
+> history; the replacement specification will supersede it.
 
 This document defines the target architecture and first MVP for evolving MdBind
 into a shared living-memory platform for software projects and AI agents.
