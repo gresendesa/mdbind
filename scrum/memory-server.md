@@ -30,7 +30,8 @@ memory at the same time, and anyone with access must be able to see the state
 of the project (done vs pending, sprint progress, risk) without reading files.
 
 Making progress visible is a core goal: a web dashboard showing project and
-sprint progress is essential and ships with the core, not later.
+sprint progress is essential. It is sequenced after the core server, but the
+direction is not accepted without it.
 
 The command line remains the main working interface for humans and agents. Agents may
 also connect directly to the server through MCP. No client writes memory files;

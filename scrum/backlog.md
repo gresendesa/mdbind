@@ -87,7 +87,7 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-067 | `mdb` 2.0 client mode | 1 | 3 (high) | todo | [B-067](backlog/B-067.md) |
 | B-068 | Code and memory version synchronization | 2 | 3 (high) | todo | [B-068](backlog/B-068.md) |
 | B-069 | Import and export of existing memories | 2 | 2 (medium) | todo | [B-069](backlog/B-069.md) |
-| B-070 | Progress dashboard and Kanban | 1 | 2 (medium) | todo | [B-070](backlog/B-070.md) |
+| B-070 | Progress dashboard and Kanban | 2 | 2 (medium) | todo | [B-070](backlog/B-070.md) |
 | B-071 | Generated consolidators | 3 | 1 (low) | todo | [B-071](backlog/B-071.md) |
 | B-072 | End-to-end multi-writer acceptance scenario | 1 | 2 (medium) | todo | [B-072](backlog/B-072.md) |
 
