@@ -309,3 +309,12 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 - Sprint risk: high (weighted average 2.44)
 - Result: 9/9 tasks done, 318 tests passing; PO accepted
 - Detailed file: scrum/sprint/SPR-2026-32.md
+
+### SPR-2026-33
+
+- Status: todo (planned; implementation in a separate session)
+- Focus: Memory Server process - B-065 HTTP/JSON API, tokens, and SQLite
+  projection
+- PO Priority of items: B-065 = 1 (critical)
+- Sprint risk: high (weighted average 2.38)
+- Detailed file: scrum/sprint/SPR-2026-33.md
