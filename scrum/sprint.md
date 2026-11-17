@@ -3,7 +3,7 @@
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-07-30
+Last updated: 2026-11-17
 
 ## Purpose
 
@@ -299,3 +299,12 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 - Result: B-062 delivered, 286 tests passing; original 237-section workspace
   validated with 543 edges and no issues; PO accepted
 - Detailed file: scrum/sprint/SPR-2026-31.md
+
+### SPR-2026-32
+
+- Status: todo (planned, awaiting PO authorization to start)
+- Focus: Memory Server core - B-063 Git storage service and B-064 semantic
+  command service
+- PO Priority of items: B-063 = 1 (critical), B-064 = 1 (critical)
+- Sprint risk: high (weighted average 2.44)
+- Detailed file: scrum/sprint/SPR-2026-32.md
