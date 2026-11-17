@@ -55,6 +55,8 @@ Record the history of decisions about memory architecture and process governance
      confirmation, never over uncommitted changes.
   5. Backlog priorities for B-063..B-072 were proposed by the agent under PO
      delegation.
+  6. The web progress dashboard is essential, not optional (PO confirmation);
+     B-070 has priority 1 and is part of the core.
 - Impact: Defines B-068 and the trailer contracts; the CLI gains a Git hook in
   code repositories.
 - Files affected: `scrum/memory-server.md`, `scrum/backlog/B-063.md`..`B-072.md`,

@@ -29,7 +29,10 @@ Several people and agents must be able to read and change the same project
 memory at the same time, and anyone with access must be able to see the state
 of the project (done vs pending, sprint progress, risk) without reading files.
 
-The command line remains the main interface for humans and agents. Agents may
+Making progress visible is a core goal: a web dashboard showing project and
+sprint progress is essential and ships with the core, not later.
+
+The command line remains the main working interface for humans and agents. Agents may
 also connect directly to the server through MCP. No client writes memory files;
 the server is the only writer.
 
@@ -53,6 +56,10 @@ owner: gresendesa
 8. The same server binary runs locally (single user) or on a team host.
 9. A memory repository can always be cloned with plain Git for audit, backup,
    or exit.
+10. The web dashboard is an essential, first-class client, not an optional
+    extra. Project progress (done vs pending, sprint progress, risk) must be
+    visible and shareable with people who do not use the CLI. The direction
+    is not accepted without it.
 
 ## Topology
 
