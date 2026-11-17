@@ -7,7 +7,7 @@ record_type: experience-log
 status: active
 owner: gresendesa
 created: "2026-04-08"
-last_updated: "2026-07-30"
+last_updated: "2026-11-17"
 ```
 
 [@ref: schema-backed memory backlog](backlog/B-037.md#B-037)
@@ -16,7 +16,7 @@ last_updated: "2026-07-30"
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-07-30
+Last updated: 2026-11-17
 
 ## Purpose
 
@@ -36,6 +36,47 @@ Record observed problems in the development process, their causes, and how to pr
 - Owner:
 
 ## Records
+
+---
+
+- ID: EXP-004
+- Date: 2026-11-17
+- Context: SPR-2026-32 / B-063, B-064
+- Problem: Concurrent writers crashed with dulwich `FileLocked`, first on ref
+  updates and later on loose object writes.
+- Impact: Without handling, concurrent memory writes would fail randomly
+  instead of retrying or reapplying.
+- Root cause: dulwich takes lock files with O_EXCL and raises immediately on
+  contention. Identical objects (same content hash) written by two writers at
+  the same time contend for the same object lock.
+- Corrective action: Ref CAS retries with backoff until a deadline; object
+  writes go through a proxy that waits until the object exists.
+- Preventive action: Multi-process and multi-thread tests
+  (`test_concurrent_processes_never_lose_a_commit`,
+  `test_concurrent_creations_receive_distinct_ids`,
+  `test_multi_process_writers_lose_nothing`) run in the regular suite.
+- Status: resolved
+- Owner: gresendesa
+
+---
+
+- ID: EXP-005
+- Date: 2026-11-17
+- Context: Memory Server planning and SPR-2026-32 manual validation
+- Problem: A broken `@ref` (`decisions.md` without a section anchor) was
+  committed in `scrum/memory-server.md`, and the memory already held 16
+  other legacy errors.
+- Impact: Memory graph edges silently missing; validation noise hides new
+  errors.
+- Root cause: Planning records were checked only with `mdb validate --file`,
+  which skips external targets by design. Repository-wide validation was not
+  run because `mdb validate` at the repository root fails on intentional test
+  fixtures.
+- Corrective action: Fixed the ref; validated with `mdb validate --root scrum`.
+- Preventive action: Validate memory changes with `mdb validate --root scrum`
+  (not only `--file`). The Memory Server rejects writes that add errors.
+- Status: mitigated (legacy errors remain)
+- Owner: gresendesa
 
 ---
 

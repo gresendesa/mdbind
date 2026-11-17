@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import copy
+import functools
 from pathlib import Path
 from typing import Any
 
@@ -168,6 +170,13 @@ def _resolve_schema_path(repo_root: Path, schema_ref: str) -> Path:
     return repo_root / path
 
 
+@functools.lru_cache(maxsize=128)
+def _parse_schema_text(text: str) -> Any:
+    """Parse a schema document once per distinct content."""
+
+    return yaml.safe_load(text) or {}
+
+
 def _load_schema(path: Path) -> dict[str, Any]:
     if not path.exists():
         raise SchemaValidationError(
@@ -177,7 +186,7 @@ def _load_schema(path: Path) -> dict[str, Any]:
         )
 
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        data = copy.deepcopy(_parse_schema_text(path.read_text(encoding="utf-8")))
     except yaml.YAMLError as err:
         raise SchemaValidationError(
             f"invalid schema document: {err}",

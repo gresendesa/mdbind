@@ -7,19 +7,48 @@ record_type: architecture-log
 status: active
 owner: gresendesa
 created: "2026-06-09"
-last_updated: "2026-07-30"
+last_updated: "2026-11-17"
 ```
 
 Document status: active
 Owner: gresendesa
 Creation date: 2026-06-09
-Last updated: 2026-07-30
+Last updated: 2026-11-17
 
 ## Purpose
 
 Record relevant changes to components, contracts, and flows.
 
 ## Records
+
+### 2026-11-17 - Memory Server core: Git storage and command service
+
+- Status: active
+- Owner: gresendesa
+- Context: DEC-007 moved project memory to a server-owned Markdown + Git
+  repository. SPR-2026-32 delivered the core every transport will call.
+- Change: New components under `src/mdbind/platform/`:
+  - `git.py`: storage port with signatures, trailers, history, typed errors.
+  - `git_dulwich.py`: dulwich adapter for bare repositories; CAS ref updates
+    with lock retry; concurrency-safe object writes.
+  - `store.py`: `MemoryStore`, one bare repository per project at
+    `<data>/projects/<id>.git`, layout in `.mdb/memory.yaml`.
+  - `schema.py`: command schema 1.0 (single source for HTTP and MCP).
+  - `commands.py`: request and result envelope (author, code ref, attempts,
+    conflicts, typed error, data).
+  - `markdown_doc.py`: level-2 section model used for edits and conflicts.
+  - `validation.py`: candidate-tree validation with the no-new-errors policy.
+  - `service.py`: `MemoryCommandService` with `artifact.create|get|update|
+    transition|record_execution`.
+  `metadata.py` gained `read_metadata_text` and `rewrite_metadata_text`;
+  `schema_validation.py` parses each schema document once per content.
+- Contract impact: New internal contracts only; no `mdb` 1.x CLI change. The
+  command schema is versioned (`COMMAND_SCHEMA_VERSION = "1.0"`). Commit
+  trailers `Mdb-Command`, `Mdb-Artifact`, `Code-Ref` are part of the memory
+  provenance contract.
+- Flow impact: Mutation flow = resolve head -> conflict check against
+  `base_commit` -> build files -> validate -> commit -> CAS -> reapply on
+  head movement.
 
 ### 2026-07-30 - Directive ownership across unbound nested headings
 

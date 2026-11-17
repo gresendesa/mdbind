@@ -302,9 +302,10 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 
 ### SPR-2026-32
 
-- Status: todo (planned, awaiting PO authorization to start)
+- Status: done
 - Focus: Memory Server core - B-063 Git storage service and B-064 semantic
   command service
 - PO Priority of items: B-063 = 1 (critical), B-064 = 1 (critical)
 - Sprint risk: high (weighted average 2.44)
+- Result: 9/9 tasks done, 318 tests passing; PO accepted
 - Detailed file: scrum/sprint/SPR-2026-32.md

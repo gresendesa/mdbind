@@ -1,0 +1,92 @@
+"""Project registry of the Memory Server: one bare Git repository per project."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Mapping, Sequence
+
+import yaml
+
+from .git import CommitMutation, NotFoundError, Signature
+from .git_dulwich import DulwichGitRepository
+
+MAIN_REF = "refs/heads/main"
+LAYOUT_PATH = ".mdb/memory.yaml"
+ID_COUNTERS_PATH = ".mdb/ids.yaml"
+
+_PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+
+DEFAULT_LAYOUT: dict = {
+    "layout_version": 1,
+    "artifact_types": {
+        "B": {
+            "directory": "backlog",
+            "id_format": "B-{n:03d}",
+            "record_type": "backlog-item",
+            "initial_status": "todo",
+        }
+    },
+}
+
+
+class ProjectExistsError(Exception):
+    error_type = "project_exists"
+
+
+def validate_project_id(project_id: str) -> str:
+    if not _PROJECT_ID.match(project_id):
+        raise ValueError(
+            "project id must match ^[a-z0-9][a-z0-9-]{0,62}$ (lowercase, digits, hyphens)"
+        )
+    return project_id
+
+
+class MemoryStore:
+    """Creates, opens, and lists project memory repositories under ``data_dir``."""
+
+    def __init__(self, data_dir: str | Path, *, lock_timeout: float = 10.0) -> None:
+        self.data_dir = Path(data_dir)
+        self._lock_timeout = lock_timeout
+
+    def _project_path(self, project_id: str) -> Path:
+        return self.data_dir / "projects" / f"{validate_project_id(project_id)}.git"
+
+    def create_project(
+        self,
+        project_id: str,
+        author: Signature,
+        *,
+        layout: Mapping | None = None,
+        files: Mapping[str, bytes] | None = None,
+    ) -> DulwichGitRepository:
+        path = self._project_path(project_id)
+        if path.exists():
+            raise ProjectExistsError(f"project already exists: {project_id}")
+        repo = DulwichGitRepository.init_bare(path, lock_timeout=self._lock_timeout)
+        initial = dict(files or {})
+        initial[LAYOUT_PATH] = yaml.safe_dump(
+            dict(layout or DEFAULT_LAYOUT), sort_keys=False, allow_unicode=True
+        ).encode()
+        commit = repo.create_commit(
+            CommitMutation(
+                parent_commit=None,
+                message=f"memory: create project {project_id}",
+                files=initial,
+                author=author,
+            )
+        )
+        repo.compare_and_swap_ref(MAIN_REF, None, commit)
+        return repo
+
+    def open_project(self, project_id: str) -> DulwichGitRepository:
+        path = self._project_path(project_id)
+        if not path.exists():
+            raise NotFoundError(f"unknown project: {project_id}")
+        return DulwichGitRepository(path, lock_timeout=self._lock_timeout)
+
+    def list_projects(self) -> Sequence[str]:
+        root = self.data_dir / "projects"
+        if not root.exists():
+            return []
+        return sorted(p.name[: -len(".git")] for p in root.glob("*.git") if p.is_dir())

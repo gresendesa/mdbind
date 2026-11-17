@@ -75,13 +75,13 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-052 | Template conformity command and default template constitution cleanup | SPR-2026-30 |
 | B-053 | Bootstrap the dual-repository MVP architecture | Outside sprint |
 | B-062 | Index directives declared inside unbound Markdown subsections | SPR-2026-31 |
+| B-063 | Server-side Git storage service | SPR-2026-32 |
+| B-064 | Semantic command service, concurrency, and ID allocation | SPR-2026-32 |
 
 ### Active candidates
 
 | ID    | Title                                               | PO Priority | Risk       | Status | Detailed File |
 |-------|-----------------------------------------------------|-------------|------------|--------|---------------|
-| B-063 | Server-side Git storage service | 1 | 3 (high) | todo | [B-063](backlog/B-063.md) |
-| B-064 | Semantic command service, concurrency, and ID allocation | 1 | 3 (high) | todo | [B-064](backlog/B-064.md) |
 | B-065 | Server process, HTTP/JSON API, and tokens | 1 | 3 (high) | todo | [B-065](backlog/B-065.md) |
 | B-066 | MCP adapter | 1 | 2 (medium) | todo | [B-066](backlog/B-066.md) |
 | B-067 | `mdb` 2.0 client mode | 1 | 3 (high) | todo | [B-067](backlog/B-067.md) |
@@ -90,6 +90,8 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-070 | Progress dashboard and Kanban | 2 | 2 (medium) | todo | [B-070](backlog/B-070.md) |
 | B-071 | Generated consolidators | 3 | 1 (low) | todo | [B-071](backlog/B-071.md) |
 | B-072 | End-to-end multi-writer acceptance scenario | 1 | 2 (medium) | todo | [B-072](backlog/B-072.md) |
+| B-073 | Incremental validation for server writes | 2 | 2 (medium) | todo | [B-073](backlog/B-073.md) |
+| B-074 | Clean up legacy validation errors in project memory | 3 | 1 (low) | todo | [B-074](backlog/B-074.md) |
 
 ### Obsolete
 

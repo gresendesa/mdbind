@@ -1,0 +1,456 @@
+"""Semantic command service of the Memory Server (B-064).
+
+Every mutation follows one transaction:
+
+1. resolve the current head of ``main``;
+2. check that the sections/metadata keys the command touches did not change
+   between the caller's ``base_commit`` and the head (otherwise: typed
+   conflict with diff);
+3. build the new file contents on top of the head;
+4. validate the candidate tree (no new errors allowed);
+5. create the commit (author + trailers) and compare-and-swap ``main``;
+6. if ``main`` moved meanwhile, go back to 1 and reapply on the new head.
+
+Sequential IDs are allocated inside the same loop, so the compare-and-swap
+guarantees that two concurrent creations never receive the same ID. A
+counter file (``.mdb/ids.yaml``) ensures IDs are never reused, even after a
+file is deleted.
+"""
+
+from __future__ import annotations
+
+import difflib
+import re
+import time
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Any, Callable, Mapping
+
+import yaml
+
+from mdbind.metadata import MetadataError, read_metadata_text, rewrite_metadata_text
+from mdbind.parser import ParseError
+
+from .commands import (
+    CommandError,
+    CommandRequest,
+    CommandResult,
+    SectionConflict,
+    ValidationReport,
+)
+from .git import (
+    CommitMutation,
+    GitRepository,
+    NotFoundError,
+    RefConflictError,
+    RefLockedError,
+    Signature,
+)
+from .identity import ArtifactIdentity, MemoryIdentity, RepositoryIdentity
+from .markdown_doc import append_to_section, replace_section, section_map, split_sections
+from .schema import COMMANDS, InvalidRequest, validate_parameters
+from .store import ID_COUNTERS_PATH, LAYOUT_PATH, MAIN_REF, MemoryStore
+from .validation import TreeValidator, read_tree
+
+EXECUTION_LOG = "Execution log"
+_SERVER_MANAGED = {"last_updated"}
+
+
+class _Conflict(Exception):
+    def __init__(self, conflicts: list[SectionConflict]) -> None:
+        super().__init__("conflict")
+        self.conflicts = conflicts
+
+
+@dataclass
+class _Plan:
+    files: dict[str, bytes]
+    artifact_id: str
+    message: str
+    data: dict[str, Any] = field(default_factory=dict)
+
+
+def _diff(base: str, current: str, label: str) -> str:
+    return "".join(
+        difflib.unified_diff(
+            base.splitlines(keepends=True),
+            current.splitlines(keepends=True),
+            fromfile=f"base/{label}",
+            tofile=f"current/{label}",
+        )
+    )
+
+
+class MemoryCommandService:
+    """Implements :class:`CommandService` on top of :class:`MemoryStore`."""
+
+    def __init__(
+        self,
+        store: MemoryStore,
+        *,
+        validator: TreeValidator | None = None,
+        clock: Callable[[], float] = time.time,
+        max_attempts: int = 25,
+    ) -> None:
+        self.store = store
+        self.validator = validator or TreeValidator()
+        self.clock = clock
+        self.max_attempts = max_attempts
+
+    # -- entry point ----------------------------------------------------------
+
+    def execute(self, request: CommandRequest) -> CommandResult:
+        params = dict(request.parameters)
+        project = params.get("project")
+        try:
+            validate_parameters(request.name, params)
+        except InvalidRequest as exc:
+            kind = "unknown_command" if request.name not in COMMANDS else "invalid_request"
+            return self._failure(request, project, kind, str(exc))
+        if "base_commit" not in params and request.expected_commit:
+            params["base_commit"] = request.expected_commit
+        try:
+            repo = self.store.open_project(project)
+        except NotFoundError as exc:
+            return self._failure(request, project, "not_found", str(exc))
+
+        if not COMMANDS[request.name]["mutating"]:
+            return self._read(request, repo, params)
+        if request.author is None:
+            return self._failure(request, project, "invalid_request", "mutating commands require an author")
+        return self._mutate(request, repo, params)
+
+    # -- reads ------------------------------------------------------------------
+
+    def _read(self, request: CommandRequest, repo: GitRepository, params: dict) -> CommandResult:
+        project = params["project"]
+        try:
+            commit = repo.resolve_commit(params.get("at") or MAIN_REF)
+            path = self._artifact_path(repo, commit, params["id"])
+            blob = repo.read_blob(commit, path)
+        except NotFoundError as exc:
+            return self._failure(request, project, "not_found", str(exc))
+        text = blob.data.decode("utf-8")
+        try:
+            metadata = read_metadata_text(text, params["id"])
+        except (MetadataError, ParseError):
+            metadata = {}
+        data = {
+            "id": params["id"],
+            "path": path,
+            "commit": commit,
+            "blob": blob.object_id,
+            "metadata": metadata,
+            "content": text,
+            "sections": [
+                {"key": s.key, "hash": s.content_hash} for s in split_sections(text)
+            ],
+        }
+        return CommandResult(
+            command=request.name,
+            identities=(self._identity(project, params["id"]),),
+            affected_files=(),
+            previous_commit=None,
+            new_commit=None,
+            validation=ValidationReport(valid=True),
+            project=project,
+            attempts=1,
+            data=data,
+        )
+
+    # -- mutations ----------------------------------------------------------------
+
+    def _mutate(self, request: CommandRequest, repo: GitRepository, params: dict) -> CommandResult:
+        project = params["project"]
+        builders = {
+            "artifact.create": self._plan_create,
+            "artifact.update": self._plan_update,
+            "artifact.transition": self._plan_transition,
+            "artifact.record_execution": self._plan_record_execution,
+        }
+        build = builders[request.name]
+        for attempt in range(1, self.max_attempts + 1):
+            head = repo.resolve_commit(MAIN_REF)
+            try:
+                plan = build(repo, head, params, request.author)
+            except _Conflict as exc:
+                return self._failure(
+                    request, project, "conflict",
+                    "sections changed since base_commit", attempts=attempt,
+                    conflicts=tuple(exc.conflicts), previous=head,
+                )
+            except NotFoundError as exc:
+                return self._failure(request, project, "not_found", str(exc), attempts=attempt)
+            except (InvalidRequest, MetadataError, ParseError) as exc:
+                return self._failure(request, project, "invalid_request", str(exc), attempts=attempt)
+
+            candidate = read_tree(repo, head)
+            candidate.update(plan.files)
+            new_errors, candidate_errors = self.validator.check(repo, head, candidate)
+            if new_errors:
+                return self._failure(
+                    request, project, "validation_failed",
+                    f"{len(new_errors)} new validation error(s)", attempts=attempt,
+                    validation=ValidationReport(valid=False, errors=new_errors), previous=head,
+                )
+
+            trailers = {"Mdb-Command": request.name, "Mdb-Artifact": plan.artifact_id}
+            if params.get("code_ref"):
+                trailers["Code-Ref"] = params["code_ref"]
+            commit = repo.create_commit(
+                CommitMutation(
+                    parent_commit=head,
+                    message=plan.message,
+                    files=plan.files,
+                    author=request.author,
+                    trailers=trailers,
+                    timestamp=int(self.clock()),
+                )
+            )
+            try:
+                update = repo.compare_and_swap_ref(MAIN_REF, head, commit)
+            except RefConflictError:
+                continue  # head moved: reapply on the new head
+            except RefLockedError as exc:
+                return self._failure(request, project, "ref_locked", str(exc), attempts=attempt)
+            self.validator.remember(repo, commit, candidate_errors)
+            return CommandResult(
+                command=request.name,
+                identities=(self._identity(project, plan.artifact_id),),
+                affected_files=update.changed_paths,
+                previous_commit=head,
+                new_commit=commit,
+                validation=ValidationReport(valid=True),
+                project=project,
+                author=request.author,
+                code_ref=params.get("code_ref"),
+                attempts=attempt,
+                data={"id": plan.artifact_id, **plan.data},
+            )
+        return self._failure(
+            request, project, "retry_exhausted",
+            f"head kept moving for {self.max_attempts} attempts", attempts=self.max_attempts,
+        )
+
+    # -- planners -------------------------------------------------------------------
+
+    def _today(self) -> str:
+        return datetime.fromtimestamp(self.clock(), tz=timezone.utc).date().isoformat()
+
+    def _layout(self, repo: GitRepository, commit: str) -> dict:
+        try:
+            raw = repo.read_blob(commit, LAYOUT_PATH).data
+        except NotFoundError as exc:
+            raise NotFoundError(f"project has no layout file {LAYOUT_PATH}") from exc
+        layout = yaml.safe_load(raw) or {}
+        return layout.get("artifact_types") or {}
+
+    def _type_config(self, repo: GitRepository, commit: str, prefix: str) -> dict:
+        types = self._layout(repo, commit)
+        if prefix not in types:
+            raise InvalidRequest(f"unknown artifact type '{prefix}' (known: {sorted(types)})")
+        return types[prefix]
+
+    def _artifact_path(self, repo: GitRepository, commit: str, artifact_id: str) -> str:
+        prefix = artifact_id.rsplit("-", 1)[0]
+        types = self._layout(repo, commit)
+        if prefix not in types:
+            raise NotFoundError(f"unknown artifact type '{prefix}'")
+        return f"{types[prefix]['directory'].strip('/')}/{artifact_id}.md"
+
+    def _plan_create(self, repo, head, params, author: Signature) -> _Plan:
+        prefix = params["type"]
+        cfg = self._type_config(repo, head, prefix)
+        directory = cfg["directory"].strip("/")
+        id_format = cfg.get("id_format", prefix + "-{n:03d}")
+
+        pattern = re.compile(rf"^{re.escape(prefix)}-(\d+)\.md$")
+        highest = 0
+        for entry in repo.list_tree(head, directory):
+            match = pattern.match(entry.path.rsplit("/", 1)[-1])
+            if match:
+                highest = max(highest, int(match.group(1)))
+        try:
+            counters = yaml.safe_load(repo.read_blob(head, ID_COUNTERS_PATH).data) or {}
+        except NotFoundError:
+            counters = {}
+        number = max(highest, int(counters.get(prefix, 0))) + 1
+        artifact_id = id_format.format(n=number)
+        counters[prefix] = number
+
+        today = self._today()
+        metadata: dict[str, Any] = {"section": artifact_id}
+        if cfg.get("schema"):
+            metadata["schema"] = cfg["schema"]
+        if cfg.get("record_type"):
+            metadata["record_type"] = cfg["record_type"]
+        metadata.update(
+            {
+                "title": params["title"],
+                "status": cfg.get("initial_status", "todo"),
+                "owner": author.name,
+                "created": today,
+                "last_updated": today,
+            }
+        )
+        extra = dict(params.get("metadata") or {})
+        if "section" in extra:
+            raise InvalidRequest("'section' is the artifact identity and cannot be set")
+        metadata.update(extra)
+
+        dumped = yaml.safe_dump(metadata, sort_keys=False, allow_unicode=True)
+        text = f"# {artifact_id} - {params['title']}\n\n```yaml\n{dumped}```\n"
+        for key, body in (params.get("sections") or {}).items():
+            text = replace_section(text, key, body)
+        path = f"{directory}/{artifact_id}.md"
+        return _Plan(
+            files={
+                path: text.encode(),
+                ID_COUNTERS_PATH: yaml.safe_dump(counters, sort_keys=True).encode(),
+            },
+            artifact_id=artifact_id,
+            message=f"memory: create {artifact_id} - {params['title']}",
+            data={"path": path},
+        )
+
+    def _load(self, repo, commit: str, artifact_id: str) -> tuple[str, str]:
+        path = self._artifact_path(repo, commit, artifact_id)
+        return path, repo.read_blob(commit, path).data.decode("utf-8")
+
+    def _check_conflicts(
+        self, repo, head: str, params: dict, keys: set[str], sections: set[str]
+    ) -> None:
+        """Raise _Conflict if touched metadata keys or sections moved since base."""
+
+        base = params.get("base_commit")
+        if not base or base == head:
+            return
+        artifact_id = params["id"]
+        try:
+            repo.resolve_commit(base)
+        except NotFoundError as exc:
+            raise InvalidRequest(f"unknown base_commit {base}") from exc
+        try:
+            _, base_text = self._load(repo, base, artifact_id)
+        except NotFoundError:
+            base_text = None
+        _, head_text = self._load(repo, head, artifact_id)
+        if base_text is None:
+            raise _Conflict([SectionConflict(
+                artifact_id, "(artifact)", "", head_text,
+                _diff("", head_text, artifact_id),
+            )])
+        if base_text == head_text:
+            return
+        conflicts: list[SectionConflict] = []
+        base_meta = read_metadata_text(base_text, artifact_id)
+        head_meta = read_metadata_text(head_text, artifact_id)
+        for key in sorted(keys - _SERVER_MANAGED):
+            if base_meta.get(key) != head_meta.get(key):
+                b = "" if key not in base_meta else yaml.safe_dump({key: base_meta[key]}, allow_unicode=True)
+                c = "" if key not in head_meta else yaml.safe_dump({key: head_meta[key]}, allow_unicode=True)
+                conflicts.append(SectionConflict(artifact_id, f"metadata.{key}", b, c, _diff(b, c, f"metadata.{key}")))
+        base_secs, head_secs = section_map(base_text), section_map(head_text)
+        for key in sorted(sections):
+            b = base_secs[key].text if key in base_secs else ""
+            c = head_secs[key].text if key in head_secs else ""
+            if b != c:
+                conflicts.append(SectionConflict(artifact_id, key, b, c, _diff(b, c, key)))
+        if conflicts:
+            raise _Conflict(conflicts)
+
+    def _set_metadata(self, text: str, artifact_id: str, values: Mapping[str, Any], unset=()) -> str:
+        today = self._today()
+
+        def mutate(meta: dict) -> None:
+            meta.update(values)
+            for key in unset:
+                meta.pop(key, None)
+            if "last_updated" in meta or "created" in meta:
+                meta["last_updated"] = today
+
+        text, _ = rewrite_metadata_text(text, artifact_id, mutate)
+        return text
+
+    def _sync_preamble_bullets(self, text: str, status: str | None) -> str:
+        """Keep legacy '- Status:' / '- Last updated:' bullets of the preamble in sync."""
+
+        sections = split_sections(text)
+        pre = sections[0].text
+        if status is not None:
+            pre = re.sub(r"(?m)^- Status: .*$", lambda _m: f"- Status: {status}", pre, count=1)
+        pre = re.sub(r"(?m)^- Last updated: .*$", lambda _m: f"- Last updated: {self._today()}", pre, count=1)
+        return pre + "".join(s.text for s in sections[1:])
+
+    def _plan_update(self, repo, head, params, author) -> _Plan:
+        artifact_id = params["id"]
+        values = dict(params.get("metadata") or {})
+        unset = list(params.get("unset") or [])
+        if "section" in values or "section" in unset:
+            raise InvalidRequest("'section' is the artifact identity and cannot be changed")
+        sections = dict(params.get("sections") or {})
+        if not values and not unset and not sections:
+            raise InvalidRequest("update has nothing to change")
+        self._check_conflicts(repo, head, params, set(values) | set(unset), set(sections))
+        path, text = self._load(repo, head, artifact_id)
+        text = self._set_metadata(text, artifact_id, values, unset)
+        for key, body in sections.items():
+            text = replace_section(text, key, body)
+        text = self._sync_preamble_bullets(text, values.get("status"))
+        return _Plan({path: text.encode()}, artifact_id, f"memory: update {artifact_id}")
+
+    def _plan_transition(self, repo, head, params, author) -> _Plan:
+        artifact_id, status = params["id"], params["status"]
+        self._check_conflicts(repo, head, params, {"status"}, set())
+        path, text = self._load(repo, head, artifact_id)
+        previous = read_metadata_text(text, artifact_id).get("status")
+        text = self._set_metadata(text, artifact_id, {"status": status})
+        text = self._sync_preamble_bullets(text, status)
+        return _Plan(
+            {path: text.encode()}, artifact_id,
+            f"memory: transition {artifact_id} {previous} -> {status}",
+            data={"previous_status": previous, "status": status},
+        )
+
+    def _plan_record_execution(self, repo, head, params, author) -> _Plan:
+        artifact_id = params["id"]
+        path, text = self._load(repo, head, artifact_id)
+        entry = " ".join(params["entry"].split())
+        text = append_to_section(text, EXECUTION_LOG, f"- {self._today()} ({author.name}): {entry}")
+        text = self._set_metadata(text, artifact_id, {})
+        text = self._sync_preamble_bullets(text, None)
+        return _Plan({path: text.encode()}, artifact_id, f"memory: record execution on {artifact_id}")
+
+    # -- helpers --------------------------------------------------------------------
+
+    @staticmethod
+    def _identity(project: str, artifact_id: str) -> ArtifactIdentity:
+        memory = MemoryIdentity(RepositoryIdentity(project), project, "main")
+        return ArtifactIdentity(memory, artifact_id)
+
+    @staticmethod
+    def _failure(
+        request: CommandRequest,
+        project: str | None,
+        error_type: str,
+        detail: str,
+        *,
+        attempts: int = 0,
+        conflicts: tuple[SectionConflict, ...] = (),
+        validation: ValidationReport | None = None,
+        previous: str | None = None,
+    ) -> CommandResult:
+        return CommandResult(
+            command=request.name,
+            identities=(),
+            affected_files=(),
+            previous_commit=previous,
+            new_commit=None,
+            validation=validation or ValidationReport(valid=error_type != "validation_failed"),
+            project=project,
+            author=request.author,
+            code_ref=request.parameters.get("code_ref"),
+            attempts=attempts,
+            conflicts=conflicts,
+            error=CommandError(error_type, detail),
+        )

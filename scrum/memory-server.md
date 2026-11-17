@@ -14,7 +14,7 @@ This document defines the target architecture of MdBind 2.0: a self-hosted
 Memory Server that owns project memory, with the `mdb` CLI and MCP as clients.
 It replaces the local-first Living Memory MVP.
 
-[@ref: DEC-007 and DEC-008](decisions.md)
+[@ref: DEC-007 and DEC-008](decisions.md#project-decisions)
 [@ref: Replaced Living Memory Platform](living-memory-platform.md#living-memory-platform)
 
 ## Product intent

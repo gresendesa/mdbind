@@ -71,9 +71,18 @@ def unset_metadata_file(
     )
 
 
-def _rewrite_metadata_file(file_path: str | Path, section_id: str, mutator) -> dict[str, Any]:
-    path = Path(file_path)
-    text = path.read_text(encoding="utf-8")
+def read_metadata_text(text: str, section_id: str) -> dict[str, Any]:
+    """Return the direct YAML metadata of ``section_id`` from Markdown text."""
+
+    return _find_metadata_block(text, section_id).metadata
+
+
+def rewrite_metadata_text(text: str, section_id: str, mutator) -> tuple[str, dict[str, Any]]:
+    """Apply ``mutator`` to the metadata of ``section_id`` and return the new text.
+
+    Only the YAML block content changes; every other line is preserved.
+    """
+
     block = _find_metadata_block(text, section_id)
     metadata = dict(block.metadata)
     mutator(metadata)
@@ -91,7 +100,13 @@ def _rewrite_metadata_file(file_path: str | Path, section_id: str, mutator) -> d
     content_start = block.fence_start_line + 1
     content_end = block.fence_end_line - 1
     new_lines = lines[:content_start] + dumped.splitlines(keepends=True) + lines[content_end:]
-    path.write_text("".join(new_lines), encoding="utf-8")
+    return "".join(new_lines), metadata
+
+
+def _rewrite_metadata_file(file_path: str | Path, section_id: str, mutator) -> dict[str, Any]:
+    path = Path(file_path)
+    new_text, metadata = rewrite_metadata_text(path.read_text(encoding="utf-8"), section_id, mutator)
+    path.write_text(new_text, encoding="utf-8")
     return metadata
 
 

@@ -1,0 +1,297 @@
+"""Dulwich-backed implementation of the :class:`GitRepository` port.
+
+Works on bare repositories: no working tree is ever read or written. Ref
+updates use dulwich's lock-file compare-and-swap (``set_if_equals``), which is
+atomic across processes. Lock contention raises ``FileLocked`` in dulwich; this
+adapter retries until a deadline and then raises :class:`RefLockedError`.
+"""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import Callable, Sequence
+
+from dulwich.errors import NotTreeError
+from dulwich.file import FileLocked
+from dulwich.objects import Blob as DulwichBlob
+from dulwich.objects import Commit, Tree
+from dulwich.object_store import commit_tree_changes, iter_tree_contents, tree_lookup_path
+from dulwich.repo import Repo
+
+from .git import (
+    Blob,
+    CommitMutation,
+    HistoryEntry,
+    NotFoundError,
+    Ref,
+    RefConflictError,
+    RefLockedError,
+    RefUpdate,
+    Signature,
+    TreeEntry,
+    format_message,
+    parse_trailers,
+)
+
+_FILE_MODE = 0o100644
+_TREE_MODE = 0o040000
+
+
+def _parse_identity(raw: bytes) -> Signature:
+    text = raw.decode("utf-8", "replace")
+    name, _, rest = text.partition(" <")
+    return Signature(name.strip() or "unknown", rest.rstrip(">").strip())
+
+
+class _SafeObjectStore:
+    """Object store proxy whose ``add_object`` tolerates concurrent identical writes.
+
+    Git objects are content-addressed: when two writers store the same object at
+    the same time, dulwich raises ``FileLocked`` for the loser. The object is
+    then either already present or about to be, so waiting is always correct.
+    """
+
+    def __init__(self, store, timeout: float) -> None:
+        self._store = store
+        self._timeout = timeout
+
+    def add_object(self, obj) -> None:
+        deadline = time.monotonic() + self._timeout
+        delay = 0.001
+        while True:
+            if obj.id in self._store:
+                return
+            try:
+                self._store.add_object(obj)
+                return
+            except FileLocked as exc:
+                if time.monotonic() >= deadline:
+                    raise RefLockedError(f"object {obj.id.decode()} stayed locked") from exc
+                time.sleep(delay)
+                delay = min(delay * 2, 0.05)
+
+    def __getitem__(self, key):
+        return self._store[key]
+
+    def __contains__(self, key) -> bool:
+        return key in self._store
+
+    def __getattr__(self, name):
+        return getattr(self._store, name)
+
+
+class DulwichGitRepository:
+    """Bare Git repository accessed only through dulwich APIs."""
+
+    def __init__(
+        self,
+        path: str | Path,
+        *,
+        lock_timeout: float = 10.0,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self._path = Path(path)
+        try:
+            self._repo = Repo(str(self._path))
+        except Exception as exc:  # dulwich raises NotGitRepository
+            raise NotFoundError(f"not a git repository: {self._path}") from exc
+        if not self._repo.bare:
+            raise NotFoundError(f"memory repositories must be bare: {self._path}")
+        self._lock_timeout = lock_timeout
+        self._clock = clock
+
+    @classmethod
+    def init_bare(cls, path: str | Path, **kwargs) -> "DulwichGitRepository":
+        target = Path(path)
+        target.mkdir(parents=True, exist_ok=False)
+        Repo.init_bare(str(target), default_branch=b"main")
+        return cls(target, **kwargs)
+
+    @property
+    def root(self) -> Path:
+        return self._path
+
+    # -- reads ---------------------------------------------------------------
+
+    def list_refs(self) -> Sequence[Ref]:
+        refs = []
+        for name, sha in sorted(self._repo.refs.as_dict().items()):
+            if name == b"HEAD":
+                continue
+            refs.append(Ref(name.decode(), sha.decode()))
+        return refs
+
+    def resolve_commit(self, ref: str) -> str:
+        key = ref.encode()
+        candidates = [key] if key.startswith(b"refs/") else [b"refs/heads/" + key, key]
+        for candidate in candidates:
+            try:
+                return self._repo.refs[candidate].decode()
+            except KeyError:
+                continue
+        if len(ref) == 40:
+            try:
+                obj = self._repo.object_store[key]
+            except KeyError:
+                obj = None
+            if isinstance(obj, Commit):
+                return ref
+        raise NotFoundError(f"unknown ref or commit: {ref}")
+
+    def head(self, ref_name: str) -> str | None:
+        """Current commit of ``ref_name`` or ``None`` when the ref is absent."""
+
+        try:
+            return self._repo.refs[ref_name.encode()].decode()
+        except KeyError:
+            return None
+
+    def _commit(self, commit_sha: str) -> Commit:
+        try:
+            obj = self._repo.object_store[commit_sha.encode()]
+        except KeyError as exc:
+            raise NotFoundError(f"unknown commit: {commit_sha}") from exc
+        if not isinstance(obj, Commit):
+            raise NotFoundError(f"not a commit: {commit_sha}")
+        return obj
+
+    def list_tree(self, commit_sha: str, path: str = "") -> Sequence[TreeEntry]:
+        """All files below ``path`` (recursive), sorted by path."""
+
+        tree_id = self._commit(commit_sha).tree
+        prefix = path.strip("/")
+        if prefix:
+            try:
+                mode, tree_id = tree_lookup_path(
+                    self._repo.object_store.__getitem__, tree_id, prefix.encode()
+                )
+            except (KeyError, NotTreeError):
+                return []
+            if mode != _TREE_MODE:
+                return []
+        entries = []
+        for entry in iter_tree_contents(self._repo.object_store, tree_id):
+            rel = entry.path.decode()
+            full = f"{prefix}/{rel}" if prefix else rel
+            entries.append(TreeEntry(full, entry.sha.decode(), "blob"))
+        return sorted(entries, key=lambda e: e.path)
+
+    def read_blob(self, commit_sha: str, path: str) -> Blob:
+        tree_id = self._commit(commit_sha).tree
+        try:
+            mode, sha = tree_lookup_path(
+                self._repo.object_store.__getitem__, tree_id, path.strip("/").encode()
+            )
+        except (KeyError, NotTreeError) as exc:
+            raise NotFoundError(f"path not found at {commit_sha[:12]}: {path}") from exc
+        obj = self._repo.object_store[sha]
+        if not isinstance(obj, DulwichBlob):
+            raise NotFoundError(f"not a file at {commit_sha[:12]}: {path}")
+        return Blob(sha.decode(), obj.data)
+
+    def history(
+        self, ref_or_commit: str, path: str | None = None, limit: int | None = None
+    ) -> Sequence[HistoryEntry]:
+        start = self.resolve_commit(ref_or_commit)
+        paths = [path.strip("/").encode()] if path else None
+        walker = self._repo.get_walker(include=[start.encode()], paths=paths, max_entries=limit)
+        entries = []
+        for item in walker:
+            commit = item.commit
+            message = commit.message.decode("utf-8", "replace")
+            entries.append(
+                HistoryEntry(
+                    commit_sha=commit.id.decode(),
+                    parents=tuple(p.decode() for p in commit.parents),
+                    author=_parse_identity(commit.author),
+                    timestamp=commit.author_time,
+                    message=message,
+                    trailers=parse_trailers(message),
+                )
+            )
+        return entries
+
+    # -- writes --------------------------------------------------------------
+
+    def create_commit(self, mutation: CommitMutation) -> str:
+        """Store blobs, trees, and the commit; never moves any ref."""
+
+        store = _SafeObjectStore(self._repo.object_store, self._lock_timeout)
+        if mutation.parent_commit is None:
+            base_tree: Tree | bytes = Tree()
+            parents: list[bytes] = []
+        else:
+            base_tree = self._commit(mutation.parent_commit).tree
+            parents = [mutation.parent_commit.encode()]
+        changes = []
+        for path, data in sorted(mutation.files.items()):
+            clean = path.strip("/")
+            if not clean or clean.startswith("../") or "/../" in clean:
+                raise ValueError(f"invalid repository path: {path!r}")
+            if data is None:
+                changes.append((clean.encode(), None, None))
+                continue
+            blob = DulwichBlob.from_string(data)
+            store.add_object(blob)
+            changes.append((clean.encode(), _FILE_MODE, blob.id))
+        if isinstance(base_tree, Tree):
+            store.add_object(base_tree)
+        tree_id = commit_tree_changes(store, base_tree, changes)
+        commit = Commit()
+        commit.tree = tree_id
+        commit.parents = parents
+        identity = mutation.author.git_identity.encode()
+        commit.author = commit.committer = identity
+        when = int(mutation.timestamp if mutation.timestamp is not None else self._clock())
+        commit.author_time = commit.commit_time = when
+        commit.author_timezone = commit.commit_timezone = 0
+        commit.encoding = b"UTF-8"
+        commit.message = format_message(mutation.message, mutation.trailers).encode()
+        store.add_object(commit)
+        return commit.id.decode()
+
+    def compare_and_swap_ref(
+        self, ref_name: str, expected: str | None, new_commit: str
+    ) -> RefUpdate:
+        """Move ``ref_name`` to ``new_commit`` only if it still points at ``expected``.
+
+        ``expected=None`` means the ref must not exist yet.
+        """
+
+        new_obj = self._commit(new_commit)
+        name = ref_name.encode()
+        deadline = time.monotonic() + self._lock_timeout
+        delay = 0.001
+        while True:
+            try:
+                if expected is None:
+                    ok = self._repo.refs.add_if_new(name, new_commit.encode())
+                else:
+                    ok = self._repo.refs.set_if_equals(name, expected.encode(), new_commit.encode())
+                break
+            except FileLocked as exc:
+                if time.monotonic() >= deadline:
+                    raise RefLockedError(
+                        f"ref '{ref_name}' stayed locked for {self._lock_timeout}s"
+                    ) from exc
+                time.sleep(delay)
+                delay = min(delay * 2, 0.05)
+        if not ok:
+            raise RefConflictError(ref_name, expected, self.head(ref_name))
+        return RefUpdate(
+            ref_name=ref_name,
+            previous_commit=expected,
+            new_commit=new_commit,
+            changed_paths=self._changed_paths(expected, new_obj),
+        )
+
+    def _changed_paths(self, previous: str | None, new: Commit) -> tuple[str, ...]:
+        old_tree = self._commit(previous).tree if previous else None
+        changes = self._repo.object_store.tree_changes(old_tree, new.tree)
+        paths = set()
+        for (old_path, new_path), _modes, _shas in changes:
+            for p in (old_path, new_path):
+                if p is not None:
+                    paths.add(p.decode())
+        return tuple(sorted(paths))

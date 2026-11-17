@@ -36,6 +36,36 @@ Record the history of decisions about memory architecture and process governance
 
 ---
 
+- ID: DEC-009
+- Date: 2026-11-17
+- Status: approved
+- Context: SPR-2026-32 needed a library-backed Git implementation for bare
+  repositories and a validation policy for server-side writes. The existing
+  memory of this project already contains legacy validation errors.
+- Decision:
+  1. dulwich (pure Python, `>=1.2.21,<2`) is the Git storage library (PO
+     confirmed). Lock contention (`FileLocked`) on refs and on identical
+     objects is retried with backoff until a deadline.
+  2. The single branch `refs/heads/main` holds a project memory. Memory
+     branches (`BR-XXX`) remain deferred.
+  3. Server writes are validated with the same rules as `mdb validate`, and
+     a write is rejected only if it introduces errors absent from its parent
+     commit. Legacy errors never block unrelated writes.
+  4. Concurrency granularity: per metadata key and per level-2 section.
+     Appends to `Execution log` never conflict. `last_updated` is managed by
+     the server and never conflicts.
+  5. Sequential IDs use the maximum of a counter file (`.mdb/ids.yaml`) and
+     the existing files, so IDs are never reused.
+  6. The command author is supplied by the transport, never by parameters.
+- Impact: Defines the storage and command contracts that B-065 (HTTP) and
+  B-066 (MCP) must generate from `platform/schema.py` (version 1.0).
+- Files affected: `src/mdbind/platform/*`, `pyproject.toml`,
+  `scrum/sprint/SPR-2026-32.md`.
+- Future review: Replace full-tree validation with incremental validation
+  when write latency matters (about 1.2 s per write with 118 files).
+
+---
+
 - ID: DEC-008
 - Date: 2026-11-17
 - Status: approved
