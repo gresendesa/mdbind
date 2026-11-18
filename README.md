@@ -207,6 +207,9 @@ auth
 | `mdb init` | Initialize project workspace/memory from signed zip package |
 | `mdb check-session-hook` | Verify agent session rules hook configuration and display secret canary phrase |
 | `mdb session-hook` | Command group to inject or remove agent session instruction rules hooks |
+| `mdb serve` | Run the Memory Server HTTP/JSON API (preview, needs `mdbind[server]`) |
+| `mdb serve token create/list/revoke` | Manage team-mode API tokens |
+| `mdb index rebuild/status` | Rebuild or inspect a server project's disposable SQLite projection |
 
 All commands accept `--json` for machine-readable output.  
 All outputs are deterministic and JSON-serializable. All URIs are stable across sessions.
@@ -284,6 +287,61 @@ mdb session-hook remove --root my_new_project/
 > **Workspace Configuration & Rationale:**
 > `mdb init` writes project configuration into `.mdb/config.yaml` at the root of the target directory. Keeping configuration at the repository root serves as a marker for `mdbind` tool operations, stores global variables, enables commands to locate the repository root automatically, and utilizes a dedicated `.mdb/` directory to prevent cluttering the root folder while accommodating future local caches (e.g. cached remote schemas and templates in `.mdb/cache/`).
 
+## Memory Server (preview)
+
+MdBind 2.0 moves project memory into a self-hosted server that is the only
+writer: each project is a bare Git repository, clients send semantic commands,
+and every write becomes a commit authored by the caller. The 1.x CLI above is
+unchanged. The server needs an optional extra:
+
+```bash
+pip install 'mdbind[server]'
+mdb serve --data ~/.mdb-server            # local mode: 127.0.0.1:8765, no auth
+```
+
+All routes live under `/v1` and return JSON:
+
+| Route | Purpose |
+|---|---|
+| `GET /v1/health` | Liveness, version, mode (always public) |
+| `GET /v1/schema` | Command schema (version 1.1) |
+| `GET /v1/projects`, `POST /v1/projects` | List / create projects (`{"project": "demo"}`) |
+| `POST /v1/projects/{project}/commands/{command}` | Run a command; the body holds its parameters |
+
+Commands: `artifact.create`, `artifact.get`, `artifact.update`,
+`artifact.transition`, `artifact.record_execution`, `artifact.list`, and
+`memory.search`. The response body is always the command envelope (`ok`,
+`new_commit`, `author`, `conflicts`, `error`, `data`); the HTTP status follows
+`error.type` (400 invalid, 401/403 auth, 404 not found, 409 conflict, 422
+validation, 503 retry).
+
+```bash
+curl -s localhost:8765/v1/projects/demo/commands/artifact.create \
+  -H 'Content-Type: application/json' -H 'X-Mdb-Author: Ana <ana@example.com>' \
+  -d '{"type": "B", "title": "Login page", "metadata": {"po_priority": 1}}'
+curl -s localhost:8765/v1/projects/demo/commands/memory.search \
+  -H 'Content-Type: application/json' -d '{"query": "login"}'
+```
+
+**Team mode.** Local mode refuses non-loopback addresses. To share a server,
+create one token per person and start with `--team`; every request then needs
+`Authorization: Bearer <token>`, and the token owner becomes the commit
+author (`X-Mdb-Author` is ignored). Tokens are stored hashed and shown once.
+
+```bash
+mdb serve token create --data ~/.mdb-server --name Ana --email ana@example.com
+mdb serve --data ~/.mdb-server --team --host 0.0.0.0
+mdb serve token revoke tok-1a2b3c4d --data ~/.mdb-server   # applies immediately
+```
+
+Put a TLS-terminating reverse proxy in front of a team server.
+
+**Projection.** `artifact.list` and `memory.search` read a disposable SQLite
+index (`<data>/projections/<project>.sqlite`) that the server keeps in step
+with Git. Deleting it is always safe: `mdb index rebuild --data DIR --project
+ID` (or the next read) recreates it. Writes validate the whole memory and can
+take a few seconds under contention; use a client timeout of at least 30 s.
+
 ## Context Anchoring
 
 To prevent AI agents (like GitHub Copilot, Cursor, or custom IDE agents) from operating purely on generic pre-trained parametric memory, MdBind implements **Context Anchoring**. 
@@ -347,7 +405,7 @@ python -m pytest
 python -m pytest tests/test_cli_validate.py -v
 ```
 
-> 263 tests, 0 failures.
+> 358 tests, 0 failures. Server tests need `pip install -e '.[server,test]'`.
 
 ---
 

@@ -39,6 +39,25 @@ Record observed problems in the development process, their causes, and how to pr
 
 ---
 
+- ID: EXP-006
+- Date: 2026-11-17
+- Context: SPR-2026-33 / B-065 (retrospective)
+- Problem: Under 6 concurrent HTTP writers, write latency reached p95 5.96 s
+  (p50 1.70 s) even on a small memory.
+- Impact: HTTP clients with short default timeouts (5-10 s) could abort writes
+  that the server later commits, leaving the caller unsure of the outcome.
+- Root cause: Every reapply after a lost compare-and-swap revalidates the
+  whole candidate tree (DEC-009), and validation is CPU bound in one process.
+- Corrective action: Measurements recorded in B-073; documented guidance of a
+  write timeout of at least 30 s. Envelopes are deterministic, so a client
+  can confirm the outcome by reading the artifact.
+- Preventive action: The live-server test reports p50/p95 on every run;
+  B-073 (incremental validation) carries the fix.
+- Status: mitigated
+- Owner: gresendesa
+
+---
+
 - ID: EXP-004
 - Date: 2026-11-17
 - Context: SPR-2026-32 / B-063, B-064

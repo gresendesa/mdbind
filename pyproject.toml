@@ -35,6 +35,18 @@ dependencies = [
     "dulwich>=1.2.21,<2",
 ]
 
+[project.optional-dependencies]
+# Memory Server transport (B-065, DEC-010). The 1.x CLI does not need it.
+server = [
+    "starlette>=0.40,<1",
+    "uvicorn>=0.30,<1",
+]
+# Test-only: Starlette's TestClient.
+test = [
+    "pytest>=7",
+    "httpx>=0.27,<1",
+]
+
 
 [project.scripts]
 mdb = "mdbind.cli:app"

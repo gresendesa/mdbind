@@ -21,6 +21,42 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-11-17 - Memory Server process: HTTP/JSON API, tokens, projection
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-33 / B-065 turned the command core into a running
+  self-hosted server (DEC-010).
+- Change: New components under `src/mdbind/platform/`:
+  - `server.py`: `MemoryServer` (Starlette app), `ServerConfig`,
+    `check_config` (startup refusals), `STATUS_BY_ERROR`.
+  - `tokens.py`: `TokenStore` with hashed tokens, create/list/revoke/check.
+  - `projection_sqlite.py`: `SqliteProjection` (implements the `Projection`
+    port: `rebuild`, `status`, `locate`, plus `sync`, `refresh`,
+    `list_artifacts`, `search`) and `ProjectionRegistry`.
+  `service.py` dispatches projection commands and refreshes the projection
+  after each accepted commit; `validation.py` accepts a `work_dir` so the
+  server keeps validation checkouts inside `<data>/tmp`. CLI groups
+  `mdb serve`, `mdb serve token`, `mdb index` (lazy imports).
+- Contract impact: Command schema 1.1 (additive: `artifact.list`,
+  `memory.search`, error types `unauthorized`, `forbidden`,
+  `project_exists`, `payload_too_large`, `internal_error`). New HTTP contract
+  under `/v1`: `GET health`, `GET schema`, `GET|POST projects`,
+  `POST projects/{project}/commands/{command}`. Status mapping: ok 200,
+  invalid_request 400, unauthorized 401, forbidden 403, not_found and
+  unknown_command 404, conflict and project_exists 409, payload_too_large
+  413, validation_failed 422, internal_error 500, ref_locked and
+  retry_exhausted 503 (`Retry-After: 1`). New optional extra
+  `mdbind[server]`. No `mdb` 1.x contract change.
+- Flow impact: Request -> authenticate (team: bearer token; local:
+  `X-Mdb-Author` or server identity) -> bounded JSON body -> command service
+  in a worker thread -> envelope + mapped status. After a successful CAS the
+  service refreshes the project projection (best effort); projection reads
+  first sync the projection to head (tree diff or full rebuild).
+- Data layout: `<data>/projects/<id>.git` (authority),
+  `<data>/projections/<id>.sqlite` (disposable), `<data>/tokens.yaml`,
+  `<data>/tmp/` (transient validation checkouts).
+
 ### 2026-11-17 - Memory Server core: Git storage and command service
 
 - Status: active

@@ -312,9 +312,11 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 
 ### SPR-2026-33
 
-- Status: todo (planned; implementation in a separate session)
+- Status: done
 - Focus: Memory Server process - B-065 HTTP/JSON API, tokens, and SQLite
   projection
 - PO Priority of items: B-065 = 1 (critical)
 - Sprint risk: high (weighted average 2.38)
+- Result: 8/8 tasks done, 358 tests passing; PO accepted. Follow-up: B-075
+  (package version)
 - Detailed file: scrum/sprint/SPR-2026-33.md

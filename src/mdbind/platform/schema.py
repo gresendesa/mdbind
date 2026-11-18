@@ -3,6 +3,14 @@
 HTTP/JSON (B-065) and MCP (B-066) adapters are generated from
 :data:`COMMANDS`; they must not define parameters of their own. Breaking
 changes require a new ``COMMAND_SCHEMA_VERSION`` major number.
+
+Version history:
+
+- 1.0 (SPR-2026-32): ``artifact.create|get|update|transition|record_execution``.
+- 1.1 (SPR-2026-33, additive): ``artifact.list`` and ``memory.search`` read the
+  disposable SQLite projection; transport error types ``unauthorized``,
+  ``forbidden``, ``project_exists``, ``payload_too_large`` and ``internal_error``. Every 1.0
+  request is accepted unchanged and returns the same envelope.
 """
 
 from __future__ import annotations
@@ -12,7 +20,7 @@ from typing import Any, Mapping
 
 import jsonschema
 
-COMMAND_SCHEMA_VERSION = "1.0"
+COMMAND_SCHEMA_VERSION = "1.1"
 
 _ARTIFACT_ID = {"type": "string", "pattern": "^[A-Z][A-Z0-9]*-[0-9]+$"}
 _SECTIONS = {
@@ -112,6 +120,44 @@ COMMANDS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "artifact.list": {
+        "mutating": False,
+        "projection": True,
+        "description": (
+            "List artifacts at head from the projection. Filters combine with AND. "
+            "Order: type, then numeric ID."
+        ),
+        "parameters": {
+            "type": "object",
+            "required": ["project"],
+            "additionalProperties": False,
+            "properties": {
+                "project": _COMMON["project"],
+                "type": {"type": "string", "pattern": "^[A-Z][A-Z0-9]*$"},
+                "status": {"type": "string", "minLength": 1},
+                "owner": {"type": "string", "minLength": 1},
+                "priority": {"type": "integer", "description": "Matches the po_priority metadata key."},
+            },
+        },
+    },
+    "memory.search": {
+        "mutating": False,
+        "projection": True,
+        "description": (
+            "Full-text search (SQLite FTS5 syntax) over artifact sections at head. "
+            "Hits are ranked by relevance, then artifact ID and section."
+        ),
+        "parameters": {
+            "type": "object",
+            "required": ["project", "query"],
+            "additionalProperties": False,
+            "properties": {
+                "project": _COMMON["project"],
+                "query": {"type": "string", "minLength": 1, "maxLength": 1000},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 20},
+            },
+        },
+    },
 }
 
 RESULT_ERROR_TYPES = (
@@ -122,6 +168,12 @@ RESULT_ERROR_TYPES = (
     "validation_failed",
     "ref_locked",
     "retry_exhausted",
+    # 1.1: transport and project registry errors
+    "unauthorized",
+    "forbidden",
+    "project_exists",
+    "payload_too_large",
+    "internal_error",
 )
 
 

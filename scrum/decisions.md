@@ -7,7 +7,7 @@ record_type: decision-log
 status: active
 owner: gresendesa
 created: "2026-04-08"
-last_updated: "2026-06-13"
+last_updated: "2026-11-17"
 ```
 
 [@ref: architecture log](architecture.md#project-architecture)
@@ -15,7 +15,7 @@ last_updated: "2026-06-13"
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-06-13
+Last updated: 2026-11-17
 
 ## Purpose
 
@@ -33,6 +33,46 @@ Record the history of decisions about memory architecture and process governance
 - Future review:
 
 ## History
+
+---
+
+- ID: DEC-010
+- Date: 2026-11-17
+- Status: approved (PO accepted SPR-2026-33 on 2026-11-18)
+- Context: B-065 needed an HTTP stack, an authentication model for team mode,
+  and a projection store, without weighing down the 1.x CLI install and
+  without making any database authoritative.
+- Decision:
+  1. HTTP stack: Starlette + uvicorn in the optional extra `mdbind[server]`,
+     imported only by `mdb serve`. Synchronous command handlers run through
+     `run_in_threadpool`. The official MCP Python SDK mounts on Starlette, so
+     B-066 becomes a route on the same app.
+  2. One generic dispatcher `POST /v1/projects/{project}/commands/{command}`
+     over `COMMANDS`; no per-command handlers. The response body is always the
+     command envelope; the HTTP status is derived from `error.type`.
+  3. Local mode is loopback-only without authentication; team mode requires a
+     bearer token on every route except `/v1/health` and refuses to start
+     without an active token. Missing/invalid token = 401, revoked = 403. The
+     token owner is the commit author; `X-Mdb-Author` is honored only in
+     local mode.
+  4. Tokens are stored as SHA-256 hashes in `<data>/tokens.yaml` (mode 0600),
+     compared in constant time, and re-read on change so revocation applies
+     to a running server.
+  5. Projection: one SQLite file (WAL, FTS5) per project under
+     `<data>/projections/`, recording the commit it was built from. It is
+     created lazily by the first projection read, refreshed after each CAS,
+     caught up on stale reads, and rebuilt when missing, corrupt, or of
+     another projection schema version. A failed refresh never fails a write.
+  6. Command schema 1.1 is additive: `artifact.list`, `memory.search`, and
+     transport error types.
+- Impact: B-066 (MCP), B-067 (2.0 client), and B-070 (dashboard) build on this
+  transport and the projection reads. The 1.x CLI contract is unchanged.
+- Files affected: `pyproject.toml`, `src/mdbind/cli.py`,
+  `src/mdbind/platform/{server,tokens,projection_sqlite,schema,service,validation}.py`,
+  `tests/test_platform_server.py`, `tests/test_platform_projection.py`.
+- Future review: Roles or per-project permissions (403 beyond revocation),
+  TLS termination guidance for team hosts, and incremental validation (B-073)
+  when write latency under contention matters.
 
 ---
 

@@ -20,6 +20,7 @@ file is deleted.
 from __future__ import annotations
 
 import difflib
+import logging
 import re
 import time
 from dataclasses import dataclass, field
@@ -48,9 +49,12 @@ from .git import (
 )
 from .identity import ArtifactIdentity, MemoryIdentity, RepositoryIdentity
 from .markdown_doc import append_to_section, replace_section, section_map, split_sections
+from .projection_sqlite import ProjectionQueryError, ProjectionRegistry
 from .schema import COMMANDS, InvalidRequest, validate_parameters
 from .store import ID_COUNTERS_PATH, LAYOUT_PATH, MAIN_REF, MemoryStore
 from .validation import TreeValidator, read_tree
+
+_log = logging.getLogger(__name__)
 
 EXECUTION_LOG = "Execution log"
 _SERVER_MANAGED = {"last_updated"}
@@ -91,11 +95,13 @@ class MemoryCommandService:
         validator: TreeValidator | None = None,
         clock: Callable[[], float] = time.time,
         max_attempts: int = 25,
+        projections: ProjectionRegistry | None = None,
     ) -> None:
         self.store = store
         self.validator = validator or TreeValidator()
         self.clock = clock
         self.max_attempts = max_attempts
+        self.projections = projections or ProjectionRegistry(store.data_dir / "projections")
 
     # -- entry point ----------------------------------------------------------
 
@@ -114,6 +120,8 @@ class MemoryCommandService:
         except NotFoundError as exc:
             return self._failure(request, project, "not_found", str(exc))
 
+        if COMMANDS[request.name].get("projection"):
+            return self._read_projection(request, repo, params)
         if not COMMANDS[request.name]["mutating"]:
             return self._read(request, repo, params)
         if request.author is None:
@@ -157,6 +165,45 @@ class MemoryCommandService:
             attempts=1,
             data=data,
         )
+
+    def _read_projection(self, request: CommandRequest, repo: GitRepository, params: dict) -> CommandResult:
+        project = params["project"]
+        projection = self.projections.for_project(project, repo)
+        try:
+            if request.name == "artifact.list":
+                data = projection.list_artifacts(
+                    type=params.get("type"),
+                    status=params.get("status"),
+                    owner=params.get("owner"),
+                    priority=params.get("priority"),
+                )
+            else:
+                data = projection.search(params["query"], int(params.get("limit", 20)))
+        except ProjectionQueryError as exc:
+            return self._failure(request, project, "invalid_request", str(exc))
+        except NotFoundError as exc:
+            return self._failure(request, project, "not_found", str(exc))
+        key = "artifacts" if request.name == "artifact.list" else "hits"
+        ids = dict.fromkeys(item["id"] for item in data[key])
+        return CommandResult(
+            command=request.name,
+            identities=tuple(self._identity(project, i) for i in ids),
+            affected_files=(),
+            previous_commit=None,
+            new_commit=None,
+            validation=ValidationReport(valid=True),
+            project=project,
+            attempts=1,
+            data=data,
+        )
+
+    def _refresh_projection(self, project: str, repo: GitRepository, update) -> None:
+        """Best effort: a failed refresh only leaves the projection behind head."""
+
+        try:
+            self.projections.for_project(project, repo).refresh(update)
+        except Exception:  # noqa: BLE001 - never fail an accepted commit
+            _log.warning("projection refresh failed for %s; it will catch up on the next read", project, exc_info=True)
 
     # -- mutations ----------------------------------------------------------------
 
@@ -214,6 +261,7 @@ class MemoryCommandService:
             except RefLockedError as exc:
                 return self._failure(request, project, "ref_locked", str(exc), attempts=attempt)
             self.validator.remember(repo, commit, candidate_errors)
+            self._refresh_projection(project, repo, update)
             return CommandResult(
                 command=request.name,
                 identities=(self._identity(project, plan.artifact_id),),

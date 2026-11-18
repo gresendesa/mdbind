@@ -2,8 +2,10 @@
 
 Ports and value objects shared by every transport, plus the server-side core:
 the dulwich-backed Git storage service (B-063) and the semantic command
-service (B-064). Transports (HTTP/JSON, MCP) and the dashboard are delivered by
-later backlog items and must call :class:`MemoryCommandService`.
+service (B-064), and the disposable SQLite projection (B-065). Every transport
+must call :class:`MemoryCommandService`. The HTTP/JSON transport lives in
+:mod:`mdbind.platform.server` and is not imported here, so the 1.x CLI never
+loads the optional ``mdbind[server]`` dependencies.
 """
 
 from .commands import (

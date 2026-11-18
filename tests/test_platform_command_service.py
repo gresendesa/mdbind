@@ -306,8 +306,9 @@ def test_envelope_is_deterministic_json(env):
 def test_command_schema_is_exportable():
     schema = command_schema()
     assert schema["version"] == COMMAND_SCHEMA_VERSION
-    assert {"artifact.create", "artifact.get", "artifact.update", "artifact.transition",
-            "artifact.record_execution"} == set(schema["commands"])
+    v10 = {"artifact.create", "artifact.get", "artifact.update", "artifact.transition",
+           "artifact.record_execution"}
+    assert v10 | {"artifact.list", "memory.search"} == set(schema["commands"])  # 1.1 is additive
     json.dumps(schema)
 
 

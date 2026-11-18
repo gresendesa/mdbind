@@ -1,0 +1,332 @@
+"""HTTP/JSON transport of the Memory Server (B-065).
+
+Requires the optional ``mdbind[server]`` extra (Starlette + uvicorn). Nothing in
+the 1.x CLI imports this module at startup; ``mdb serve`` imports it lazily.
+
+Routes (all JSON, under ``/v1``):
+
+- ``GET  /v1/health``: liveness, server version, mode (no authentication);
+- ``GET  /v1/schema``: the command schema document;
+- ``GET  /v1/projects`` / ``POST /v1/projects``: list / create projects;
+- ``POST /v1/projects/{project}/commands/{command}``: one generic dispatcher
+  for every entry of :data:`mdbind.platform.schema.COMMANDS`. The body holds the
+  command parameters; the response body is always the command envelope.
+
+Modes:
+
+- ``local`` (default): loopback only, no authentication. The author comes from
+  ``X-Mdb-Author: Name <email>`` or the server identity.
+- ``team``: ``Authorization: Bearer <token>`` on every route except health.
+  The token owner is the commit author; ``X-Mdb-Author`` is ignored.
+"""
+
+from __future__ import annotations
+
+import functools
+import ipaddress
+import json
+import logging
+import re
+from dataclasses import dataclass
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any, Mapping
+
+from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException
+from starlette.requests import Request
+from starlette.responses import Response
+from starlette.routing import Route
+
+from .commands import CommandError, CommandRequest, CommandResult, ValidationReport
+from .git import Signature
+from .projection_sqlite import ProjectionRegistry
+from .schema import COMMANDS, command_schema
+from .service import MemoryCommandService
+from .store import MemoryStore, ProjectExistsError, validate_project_id
+from .tokens import TokenStore
+from .validation import TreeValidator, _errors_for_tree
+
+_log = logging.getLogger("mdbind.server")
+
+DEFAULT_PORT = 8765
+DEFAULT_MAX_BODY = 1024 * 1024  # 1 MiB
+
+STATUS_BY_ERROR: dict[str | None, int] = {
+    None: 200,
+    "invalid_request": 400,
+    "unauthorized": 401,
+    "forbidden": 403,
+    "not_found": 404,
+    "unknown_command": 404,
+    "conflict": 409,
+    "project_exists": 409,
+    "payload_too_large": 413,
+    "validation_failed": 422,
+    "internal_error": 500,
+    "ref_locked": 503,
+    "retry_exhausted": 503,
+}
+
+_AUTHOR = re.compile(r"^\s*([^<>]+?)\s*<([^<>]*)>\s*$")
+
+
+class ServerConfigError(ValueError):
+    """The server refuses to start with this configuration."""
+
+
+def parse_identity(value: str) -> Signature:
+    match = _AUTHOR.match(value or "")
+    if not match:
+        raise ValueError(f"identity must be 'Name <email>', got {value!r}")
+    return Signature(match.group(1), match.group(2))
+
+
+def is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host.strip("[]")).is_loopback
+    except ValueError:
+        return False
+
+
+@dataclass(frozen=True)
+class ServerConfig:
+    data_dir: Path
+    host: str = "127.0.0.1"
+    port: int = DEFAULT_PORT
+    team: bool = False
+    identity: Signature = Signature("MdBind Server", "mdb@localhost")
+    max_body: int = DEFAULT_MAX_BODY
+
+    @property
+    def mode(self) -> str:
+        return "team" if self.team else "local"
+
+
+def check_config(config: ServerConfig, tokens: TokenStore) -> None:
+    """Refuse configurations that would expose memory without authentication."""
+
+    if not config.team and not is_loopback(config.host):
+        raise ServerConfigError(
+            f"refusing to bind {config.host} in local mode (no authentication); "
+            "use a loopback address or --team"
+        )
+    if config.team and tokens.active_count() == 0:
+        raise ServerConfigError(
+            "team mode needs at least one active token: mdb serve token create --data DIR --name ... --email ..."
+        )
+
+
+def _json_default(value: Any) -> str:
+    if isinstance(value, (date, datetime)):
+        return value.isoformat()
+    return str(value)
+
+
+def _respond(result: CommandResult, *, status: int | None = None) -> Response:
+    error_type = result.error.type if result.error else None
+    code = status or STATUS_BY_ERROR.get(error_type, 400)
+    headers = {"Retry-After": "1"} if code == 503 else None
+    body = json.dumps(result.to_dict(), ensure_ascii=False, default=_json_default)
+    return Response(body, status_code=code, media_type="application/json", headers=headers)
+
+
+def _document(payload: Mapping[str, Any]) -> Response:
+    return Response(json.dumps(payload, ensure_ascii=False, default=_json_default), media_type="application/json")
+
+
+def _envelope(
+    command: str,
+    *,
+    project: str | None = None,
+    error: tuple[str, str] | None = None,
+    author: Signature | None = None,
+    data: Mapping[str, Any] | None = None,
+    new_commit: str | None = None,
+    affected: tuple[str, ...] = (),
+) -> CommandResult:
+    return CommandResult(
+        command=command,
+        identities=(),
+        affected_files=affected,
+        previous_commit=None,
+        new_commit=new_commit,
+        validation=ValidationReport(valid=True),
+        project=project,
+        author=author,
+        attempts=0 if error else 1,
+        error=CommandError(*error) if error else None,
+        data=data,
+    )
+
+
+class _Reject(Exception):
+    def __init__(self, error_type: str, detail: str) -> None:
+        super().__init__(detail)
+        self.error_type = error_type
+        self.detail = detail
+
+
+class MemoryServer:
+    """Builds the Starlette application around one command service."""
+
+    def __init__(
+        self,
+        config: ServerConfig,
+        *,
+        service: MemoryCommandService | None = None,
+        tokens: TokenStore | None = None,
+    ) -> None:
+        from mdbind import __version__
+
+        self.config = config
+        self.version = __version__
+        self.tokens = tokens or TokenStore(config.data_dir)
+        if service is None:
+            store = MemoryStore(config.data_dir)
+            validator = TreeValidator(functools.partial(_errors_for_tree, work_dir=config.data_dir / "tmp"))
+            service = MemoryCommandService(
+                store, validator=validator, projections=ProjectionRegistry(config.data_dir / "projections")
+            )
+        self.service = service
+        self.store = service.store
+        self.app = Starlette(
+            routes=[
+                Route("/v1/health", self.health, methods=["GET"]),
+                Route("/v1/schema", self.schema, methods=["GET"]),
+                Route("/v1/projects", self.list_projects, methods=["GET"]),
+                Route("/v1/projects", self.create_project, methods=["POST"]),
+                Route("/v1/projects/{project}/commands/{command}", self.command, methods=["POST"]),
+            ],
+            exception_handlers={HTTPException: self._http_error, Exception: self._internal_error},
+        )
+
+    # -- plumbing --------------------------------------------------------------------------
+
+    async def _http_error(self, request: Request, exc: HTTPException) -> Response:
+        kind = {401: "unauthorized", 403: "forbidden", 404: "not_found", 413: "payload_too_large"}.get(
+            exc.status_code, "invalid_request"
+        )
+        return _respond(_envelope("http", error=(kind, str(exc.detail))), status=exc.status_code)
+
+    async def _internal_error(self, request: Request, exc: Exception) -> Response:
+        _log.exception("internal error on %s %s", request.method, request.url.path)
+        return _respond(_envelope("http", error=("internal_error", "internal server error")))
+
+    def _author(self, request: Request) -> Signature:
+        """Authenticate the caller and return the commit author."""
+
+        if self.config.team:
+            header = request.headers.get("authorization", "")
+            scheme, _, token = header.partition(" ")
+            check = self.tokens.check(token.strip() if scheme.lower() == "bearer" else None)
+            if check.status == "missing":
+                raise _Reject("unauthorized", "missing bearer token")
+            if check.status == "invalid":
+                raise _Reject("unauthorized", "invalid token")
+            if check.status == "revoked":
+                raise _Reject("forbidden", "token revoked")
+            return check.record.owner
+        header = request.headers.get("x-mdb-author")
+        if header:
+            try:
+                return parse_identity(header)
+            except ValueError as exc:
+                raise _Reject("invalid_request", f"X-Mdb-Author: {exc}") from exc
+        return self.config.identity
+
+    async def _body(self, request: Request) -> dict[str, Any]:
+        limit = self.config.max_body
+        declared = request.headers.get("content-length")
+        if declared and declared.isdigit() and int(declared) > limit:
+            raise _Reject("payload_too_large", f"body exceeds {limit} bytes")
+        raw = bytearray()
+        async for chunk in request.stream():
+            raw += chunk
+            if len(raw) > limit:
+                raise _Reject("payload_too_large", f"body exceeds {limit} bytes")
+        if not raw.strip():
+            return {}
+        try:
+            payload = json.loads(bytes(raw).decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as exc:
+            raise _Reject("invalid_request", f"malformed JSON body: {exc}") from exc
+        if not isinstance(payload, dict):
+            raise _Reject("invalid_request", "JSON body must be an object")
+        return payload
+
+    # -- routes -------------------------------------------------------------------------------
+
+    async def health(self, request: Request) -> Response:
+        return _document({"status": "ok", "version": self.version, "mode": self.config.mode,
+                          "schema_version": command_schema()["version"]})
+
+    async def schema(self, request: Request) -> Response:
+        try:
+            self._author(request)
+        except _Reject as exc:
+            return _respond(_envelope("schema", error=(exc.error_type, exc.detail)))
+        return _document(command_schema())
+
+    async def list_projects(self, request: Request) -> Response:
+        try:
+            self._author(request)
+        except _Reject as exc:
+            return _respond(_envelope("project.list", error=(exc.error_type, exc.detail)))
+        projects = await run_in_threadpool(self.store.list_projects)
+        return _respond(_envelope("project.list", data={"projects": list(projects)}))
+
+    async def create_project(self, request: Request) -> Response:
+        project = None
+        try:
+            author = self._author(request)
+            body = await self._body(request)
+            unknown = sorted(set(body) - {"project", "layout"})
+            if unknown:
+                raise _Reject("invalid_request", f"unknown fields: {unknown}")
+            project = body.get("project")
+            if not isinstance(project, str):
+                raise _Reject("invalid_request", "'project' (string) is required")
+            try:
+                validate_project_id(project)
+            except ValueError as exc:
+                raise _Reject("invalid_request", str(exc)) from exc
+            layout = body.get("layout")
+            if layout is not None and not (isinstance(layout, dict) and isinstance(layout.get("artifact_types"), dict)):
+                raise _Reject("invalid_request", "'layout' must be an object with an 'artifact_types' object")
+            try:
+                repo = await run_in_threadpool(self.store.create_project, project, author, layout=layout)
+            except ProjectExistsError as exc:
+                raise _Reject("project_exists", str(exc)) from exc
+        except _Reject as exc:
+            return _respond(_envelope("project.create", project=project, error=(exc.error_type, exc.detail)))
+        commit = repo.resolve_commit("refs/heads/main")
+        return _respond(_envelope(
+            "project.create", project=project, author=author, new_commit=commit,
+            affected=(".mdb/memory.yaml",), data={"project": project, "commit": commit},
+        ))
+
+    async def command(self, request: Request) -> Response:
+        name = request.path_params["command"]
+        project = request.path_params["project"]
+        try:
+            author = self._author(request)
+            if name not in COMMANDS:
+                raise _Reject("unknown_command", f"unknown command: {name}")
+            params = await self._body(request)
+            if params.setdefault("project", project) != project:
+                raise _Reject("invalid_request", "body 'project' differs from the URL project")
+        except _Reject as exc:
+            return _respond(_envelope(name, project=project, error=(exc.error_type, exc.detail)))
+        result = await run_in_threadpool(
+            self.service.execute, CommandRequest(name, params, author=author)
+        )
+        return _respond(result)
+
+
+def create_app(config: ServerConfig, **kwargs) -> Starlette:
+    return MemoryServer(config, **kwargs).app
+

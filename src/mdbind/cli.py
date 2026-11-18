@@ -2202,3 +2202,193 @@ def session_hook_remove(
             typer.echo(f"  - Cleaned: {rf}")
     else:
         typer.echo("No active MdBind session hooks were found to remove in the targeted files.")
+
+
+# ---------------------------------------------------------------------------
+# Memory Server (B-065): mdb serve, mdb serve token, mdb index
+# Server modules are imported lazily so the 1.x CLI never loads Starlette.
+# ---------------------------------------------------------------------------
+
+serve_app = typer.Typer(
+    help="Run the Memory Server (needs the 'mdbind\\[server]' extra) and manage its tokens.",
+    invoke_without_command=True,
+)
+app.add_typer(serve_app, name="serve")
+token_app = typer.Typer(help="Manage team-mode API tokens (stored hashed in DATA/tokens.yaml).")
+serve_app.add_typer(token_app, name="token")
+index_app = typer.Typer(help="Inspect and rebuild the disposable SQLite projection of a project.")
+app.add_typer(index_app, name="index")
+
+_DATA_OPTION = typer.Option(..., "--data", help="Server data directory (projects, tokens, projections).")
+
+
+@serve_app.callback()
+def serve(
+    ctx: typer.Context,
+    data: Optional[Path] = typer.Option(None, "--data", help="Server data directory."),
+    host: str = typer.Option("127.0.0.1", "--host", help="Bind address."),
+    port: int = typer.Option(8765, "--port", help="Bind port."),
+    team: bool = typer.Option(False, "--team", help="Team mode: require a bearer token on every request."),
+    identity: Optional[str] = typer.Option(
+        None, "--identity", help="Local-mode default author 'Name <email>'."
+    ),
+    max_body: int = typer.Option(1024 * 1024, "--max-body", help="Maximum JSON body size in bytes."),
+):
+    """Start the Memory Server: HTTP/JSON API under /v1."""
+
+    if ctx.invoked_subcommand is not None:
+        return
+    if data is None:
+        typer.echo("Error: --data DIR is required", err=True)
+        raise typer.Exit(code=2)
+    try:
+        from mdbind.platform.server import (
+            DEFAULT_MAX_BODY,
+            MemoryServer,
+            ServerConfig,
+            ServerConfigError,
+            check_config,
+            parse_identity,
+        )
+    except ImportError as exc:
+        typer.echo(f"Error: the server needs extra dependencies: pip install 'mdbind[server]' ({exc})", err=True)
+        raise typer.Exit(code=1)
+    import uvicorn
+
+    kwargs = {}
+    if identity:
+        try:
+            kwargs["identity"] = parse_identity(identity)
+        except ValueError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=2)
+    config = ServerConfig(
+        data_dir=data.resolve(), host=host, port=port, team=team,
+        max_body=max_body or DEFAULT_MAX_BODY, **kwargs,
+    )
+    config.data_dir.mkdir(parents=True, exist_ok=True)
+    server = MemoryServer(config)
+    try:
+        check_config(config, server.tokens)
+    except ServerConfigError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(
+        f"mdb serve: {config.mode} mode on http://{host}:{port} (data: {config.data_dir})", err=True
+    )
+    uvicorn.run(
+        server.app, host=host, port=port, log_level="info",
+        timeout_graceful_shutdown=10, server_header=False,
+    )
+
+
+@token_app.command("create")
+def token_create(
+    data: Path = _DATA_OPTION,
+    name: str = typer.Option(..., "--name", help="Token owner name (commit author)."),
+    email: str = typer.Option(..., "--email", help="Token owner email (commit author)."),
+    json_output: bool = typer.Option(False, "--json", help="Output JSON."),
+):
+    """Create a token. The raw token is printed only once."""
+
+    from mdbind.platform.tokens import TokenStore
+
+    try:
+        record, raw = TokenStore(data).create(name, email)
+    except ValueError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=2)
+    if json_output:
+        typer.echo(_json_dumps({**record.public_dict(), "token": raw}, indent=2))
+        return
+    typer.echo(f"Token {record.id} for {record.name} <{record.email}>")
+    typer.echo(raw)
+    typer.echo("Store it now: it cannot be shown again.", err=True)
+
+
+@token_app.command("list")
+def token_list(
+    data: Path = _DATA_OPTION,
+    json_output: bool = typer.Option(False, "--json", help="Output JSON."),
+):
+    """List tokens (never shows token values or hashes)."""
+
+    from mdbind.platform.tokens import TokenStore
+
+    records = [r.public_dict() for r in TokenStore(data).list()]
+    if json_output:
+        typer.echo(_json_dumps({"tokens": records}, indent=2))
+        return
+    if not records:
+        typer.echo("No tokens.")
+    for r in records:
+        state = "revoked" if r["revoked"] else "active"
+        typer.echo(f"{r['id']}  {state:<7}  {r['name']} <{r['email']}>  {r['created']}")
+
+
+@token_app.command("revoke")
+def token_revoke(
+    token_id: str = typer.Argument(..., help="Token ID (tok-xxxxxxxx)."),
+    data: Path = _DATA_OPTION,
+):
+    """Revoke a token. A running server stops accepting it immediately."""
+
+    from mdbind.platform.tokens import TokenStore
+
+    try:
+        record = TokenStore(data).revoke(token_id)
+    except KeyError as exc:
+        typer.echo(f"Error: {exc.args[0]}", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"Revoked {record.id} ({record.name} <{record.email}>)")
+
+
+def _projection_for(data: Path, project: str):
+    from mdbind.platform.git import NotFoundError
+    from mdbind.platform.projection_sqlite import ProjectionRegistry
+    from mdbind.platform.store import MemoryStore
+
+    try:
+        repo = MemoryStore(data).open_project(project)
+    except (NotFoundError, ValueError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1)
+    return ProjectionRegistry(data / "projections").for_project(project, repo)
+
+
+def _echo_projection_status(status: dict, json_output: bool) -> None:
+    if json_output:
+        typer.echo(_json_dumps(status, indent=2))
+        return
+    typer.echo(f"project:   {status['project']}")
+    typer.echo(f"file:      {status['path']}")
+    typer.echo(f"available: {status['available']}  up to date: {status['up_to_date']}")
+    typer.echo(f"commit:    {status['commit']}")
+    typer.echo(f"head:      {status['head']}")
+    typer.echo(f"artifacts: {status['artifacts']}  sections: {status['sections']}")
+    for line in status["diagnostics"]:
+        typer.echo(f"- {line}")
+
+
+@index_app.command("rebuild")
+def index_rebuild(
+    data: Path = _DATA_OPTION,
+    project: str = typer.Option(..., "--project", help="Project ID."),
+    json_output: bool = typer.Option(False, "--json", help="Output JSON."),
+):
+    """Rebuild the projection of a project from Git (head of main)."""
+
+    projection = _projection_for(data, project)
+    projection.rebuild()
+    _echo_projection_status(projection.status_dict(), json_output)
+
+
+@index_app.command("status")
+def index_status(
+    data: Path = _DATA_OPTION,
+    project: str = typer.Option(..., "--project", help="Project ID."),
+    json_output: bool = typer.Option(False, "--json", help="Output JSON."),
+):
+    """Show which commit the projection was built from, compared with head."""
+
+    _echo_projection_status(_projection_for(data, project).status_dict(), json_output)

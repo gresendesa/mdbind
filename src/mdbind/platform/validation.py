@@ -29,11 +29,15 @@ def _materialize(files: Files, root: Path) -> None:
         target.write_bytes(data)
 
 
-def _errors_for_tree(files: Files) -> frozenset[str]:
+def _errors_for_tree(files: Files, work_dir: str | Path | None = None) -> frozenset[str]:
+    """Validate ``files``; ``work_dir`` hosts the transient checkout (default: system temp)."""
+
     from mdbind.cli import _validation_report
     from mdbind.index import index_repository
 
-    with tempfile.TemporaryDirectory(prefix="mdb-validate-") as tmp:
+    if work_dir is not None:
+        Path(work_dir).mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="mdb-validate-", dir=work_dir) as tmp:
         root = Path(tmp).resolve()
         _materialize(files, root)
         prefix = str(root) + "/"
