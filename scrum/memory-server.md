@@ -7,14 +7,14 @@ title: Memory Server
 status: active
 owner: gresendesa
 created: "2026-11-17"
-last_updated: "2026-11-17"
+last_updated: "2026-12-26"
 ```
 
 This document defines the target architecture of MdBind 2.0: a self-hosted
 Memory Server that owns project memory, with the `mdb` CLI and MCP as clients.
 It replaces the local-first Living Memory MVP.
 
-[@ref: DEC-007 and DEC-008](decisions.md#project-decisions)
+[@ref: DEC-007, DEC-008, and DEC-012](decisions.md#project-decisions)
 [@ref: Replaced Living Memory Platform](living-memory-platform.md#living-memory-platform)
 
 ## Product intent
@@ -46,14 +46,18 @@ owner: gresendesa
 ```
 
 1. Markdown files are the authoritative memory.
-2. Git is the authoritative revision and provenance mechanism. Each project
-   memory is a bare Git repository held by the server.
-3. The server is the only writer. Clients send semantic commands, never files.
+2. Git is infrastructure: it stores, versions, transports, and restores the
+   content. No project knowledge exists only in Git features (trailers,
+   submodules, hooks). Each project memory is a dedicated Git repository,
+   held by the server and publishable to any Git provider.
+3. The server is the only writer. Clients send semantic commands, never files,
+   and the server writes only when a client requests it.
 4. Databases and indexes are disposable projections, rebuildable from Git.
 5. History is never rewritten. Rollbacks create new commits.
-6. Every write records its author and the code version it was made against.
+6. Every write records its author. The code version it was made against,
+   when given, is recorded in the content.
 7. Memory lives in a repository separate from the code repository and is
-   linked to it through version anchors.
+   linked to it through references written in the memory content.
 8. The same server binary runs locally (single user) or on a team host.
 9. A memory repository can always be cloned with plain Git for audit, backup,
    or exit.
@@ -76,6 +80,8 @@ human --- mdb (CLI) ---+
 browser - dashboard ---+               +--> command service --> Git storage (authority)
 agent ---- MCP ------------------------+          |
                                                    +--> projection (SQLite, disposable)
+
+Git storage -- push --> dedicated memory repository on any Git provider (B-076)
 ```
 
 - **Command service:** the single semantic core. Every transport calls it.
@@ -83,10 +89,14 @@ agent ---- MCP ------------------------+          |
   generated from one command schema so semantics cannot diverge.
 - **Git storage:** one bare repository per project, accessed through a
   library-backed Git API.
+- **Remote:** each project may configure one remote Git repository. The server
+  commits locally first and pushes afterwards, so an unavailable provider does
+  not block work. If the remote diverged, the server stops pushing and reports
+  it; it never force-pushes. Not implemented yet (B-076).
 - **Projection:** index for search, graph, Kanban, and metrics.
 
 The only local file the CLI writes in a code repository is `.mdb/remote.yaml`
-(server URL and project identity) plus the Git hook used for anchoring.
+(server URL and project identity).
 
 ## Concurrency model
 
@@ -115,27 +125,27 @@ status: active
 owner: gresendesa
 ```
 
-An **anchor** links a code commit to a memory commit. Anchors are recorded in
-both directions:
+Links between code and memory are memory content (DEC-012), not Git features:
 
-- **Code to memory:** a `prepare-commit-msg` hook installed by `mdb` adds the
-  trailer `Mdb-Memory: <project>/<memory-ref>@<memory-sha>` to each code
-  commit. Commits without the trailer (web merges, squashes, CI) resolve to
-  the nearest ancestor that has one.
-- **Memory to code:** every write sent by the CLI or MCP records the trailer
-  `Code-Ref: <repo>@<code-sha>[+dirty]` in the memory commit. The CLI reads the
-  local HEAD; MCP callers pass it as a command parameter. The server keeps an
-  anchor index as a projection.
+- **Repository registry:** a Markdown record lists the code repositories of the
+  project (name, URL, main branch).
+- **Code references:** artifacts and execution records name the repository and
+  commit they relate to. The CLI sends the local HEAD; MCP callers pass it as
+  a command parameter.
+- **Code to memory:** the server finds a code commit by searching the content,
+  through a disposable index. A commit that is not registered resolves to its
+  nearest registered ancestor when the code history is available.
 
-Semantics: the anchored memory of a code commit is the memory as it was when
-that code commit was created.
+Nothing is installed or written in the code repositories. The current
+implementation still records `Code-Ref` only as a commit trailer; B-068 moves
+it to the content.
 
 Operations:
 
 - `mdb log --at code:<sha>`: read-only view of memory at that code version.
 - `mdb rollback --to-code <sha>`: creates a new memory commit restoring the
-  **entire** memory to the anchored state. Shared work recorded after the
-  anchor is also regressed; the command shows what will be regressed and asks
+  **entire** memory to the version linked to that code commit. Shared work
+  recorded after it is also regressed; the command shows what will be regressed and asks
   for confirmation. The rollback itself can be rolled back.
 - `mdb rollback --to-memory <sha>`: restores memory to that commit and checks
   out the matching code commit in the local repository after confirmation.
@@ -159,7 +169,7 @@ mdb project create|list        mdb artifact record-execution
 mdb context|get|query|search   mdb log [--at code:<sha>]
 mdb tree|backlinks|impact      mdb rollback --to-code|--to-memory
 mdb import|export              mdb serve
-mdb hooks install              mdb index rebuild|status
+mdb index rebuild|status
 ```
 
 Read commands that exist today (`context`, `get`, `query`, `search`, `tree`,
@@ -209,7 +219,8 @@ owner: gresendesa
 - `B-069`: import and export of existing memories;
 - `B-070`: progress dashboard and Kanban;
 - `B-071`: generated consolidators;
-- `B-072`: end-to-end multi-writer acceptance scenario.
+- `B-072`: end-to-end multi-writer acceptance scenario;
+- `B-076`: remote Git repository for the memory (before `B-067`).
 
 Deferred: permanent memory branch identities (`BR-XXX`) and cross-memory
 synthesis (`SYN-XXX`) from the replaced plan.

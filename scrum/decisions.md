@@ -36,6 +36,48 @@ Record the history of decisions about memory architecture and process governance
 
 ---
 
+- ID: DEC-012
+- Date: 2026-12-26
+- Status: approved
+- Context: The PO reviewed the target architecture. The memory had to be
+  committable to any Git repository from the start, which the server does not
+  support (repositories exist only under `<data>/projects/`). The links
+  between code and memory were designed as Git features (commit trailers, a
+  hook; submodules were considered in the discussion).
+- Decision:
+  1. The memory is its Markdown content. Git is only infrastructure: it
+     stores, versions, transports, and restores that content. Test: copying
+     the files without the Git history loses no project knowledge.
+  2. Each project memory lives in a dedicated Git repository, separate from
+     the code repositories, and can be hosted on any Git provider.
+  3. The back-end is the only writer of that repository. It acts only when
+     requested, by agents and users through MCP, or by the CLI and the
+     dashboard through the authenticated API of the same back-end. Write
+     rules are identical on both paths.
+  4. If the Git provider is unavailable, the back-end keeps committing
+     locally and pushes later.
+  5. If the remote received commits from outside the back-end, it stops
+     pushing and reports the divergence. It never overwrites (no force push).
+  6. Code repositories and code versions are recorded as memory content (a
+     repository registry, and commit references in the artifacts). Submodules
+     and commit trailers are not a source of memory; a trailer may only
+     duplicate what the content says.
+- Impact: Replaces item 1 of DEC-008 (trailers in both directions and the
+  `prepare-commit-msg` hook); its rollback rules (items 2 to 4) remain, with
+  versions resolved from content. New item B-076 (remote Git), sequenced
+  before B-067. B-068 is rescoped. `Code-Ref`, today written only as a
+  trailer, moves to the content in B-068. Only code commits registered in the
+  memory are linked directly; others resolve to the nearest registered
+  ancestor when the code history is available.
+- Files affected: `scrum/decisions.md`, `scrum/memory-server.md`,
+  `scrum/architecture.md`, `scrum/backlog.md`, `scrum/backlog/B-067.md`,
+  `scrum/backlog/B-068.md`, `scrum/backlog/B-076.md`.
+- Future review: whether the source commits recorded by `mdb import` as
+  trailers (DEC-011 item 5) also need a content record; separate processes
+  for MCP and back-end, if ever needed.
+
+---
+
 - ID: DEC-011
 - Date: 2026-11-19
 - Status: approved (PO accepted SPR-2026-34 on 2026-12-26)
@@ -164,7 +206,7 @@ Record the history of decisions about memory architecture and process governance
 
 - ID: DEC-008
 - Date: 2026-11-17
-- Status: approved
+- Status: approved (item 1 replaced by DEC-012 on 2026-12-26)
 - Context: DEC-007 separated memory from the code repository but required that
   rollbacks on either side regress the other precisely. Memory is shared by
   several people, while code repositories are per developer.

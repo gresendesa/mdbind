@@ -21,6 +21,20 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-26 - Target design: Git as infrastructure, remote memory repository
+
+- Status: active (design approved in DEC-012; not implemented)
+- Owner: gresendesa
+- Context: The PO confirmed that the memory is its Markdown content and Git is
+  only the infrastructure that stores, versions, and transports it.
+- Change: Planned: one dedicated remote Git repository per project memory on
+  any provider, pushed only by the back-end (B-076); links to code recorded
+  as memory content instead of trailers, hooks, or submodules (B-068).
+- Contract impact: None yet. `Code-Ref` stays a commit trailer until B-068
+  moves it to the content; it is then no longer a provenance source.
+- Flow impact: Planned: the mutation flow gains an asynchronous push after the
+  local commit. Divergence stops the push and is reported.
+
 ### 2026-11-19 - Memory Server for agents: MCP, graph reads, import/export
 
 - Status: active (awaiting PO acceptance of SPR-2026-34)

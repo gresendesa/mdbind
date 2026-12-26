@@ -93,6 +93,7 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-073 | Incremental validation for server writes | 2 | 2 (medium) | todo | [B-073](backlog/B-073.md) |
 | B-074 | Clean up legacy validation errors in project memory | 3 | 1 (low) | todo | [B-074](backlog/B-074.md) |
 | B-075 | Single source for the package version | 3 | 1 (low) | done | [B-075](backlog/B-075.md) |
+| B-076 | Remote Git repository for the memory | 1 | 3 (high) | todo (before B-067) | [B-076](backlog/B-076.md) |
 
 ### Obsolete
 
