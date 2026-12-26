@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import copy
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -80,27 +82,100 @@ def read_metadata_text(text: str, section_id: str) -> dict[str, Any]:
 def rewrite_metadata_text(text: str, section_id: str, mutator) -> tuple[str, dict[str, Any]]:
     """Apply ``mutator`` to the metadata of ``section_id`` and return the new text.
 
-    Only the YAML block content changes; every other line is preserved.
+    Only the lines of the top-level keys that changed are rewritten (B-079):
+    order, comments, quotes and list style of every other key are kept. When the
+    block cannot be edited safely by line, it is rewritten as a whole. The
+    result is always read back and compared with the expected metadata.
     """
 
     block = _find_metadata_block(text, section_id)
-    metadata = dict(block.metadata)
+    metadata = copy.deepcopy(block.metadata)
     mutator(metadata)
 
-    dumped = yaml.safe_dump(
-        metadata,
-        allow_unicode=True,
-        sort_keys=False,
-        default_flow_style=False,
-    )
-    if not dumped.endswith("\n"):
-        dumped += "\n"
+    lines = _LINES.findall(text)
+    start, end = block.fence_start_line + 1, block.fence_end_line - 1
+    raw = "".join(lines[start:end])
+    newline = "\r\n" if raw and raw.count("\r\n") == raw.count("\n") else "\n"
 
-    lines = text.splitlines(keepends=True)
-    content_start = block.fence_start_line + 1
-    content_end = block.fence_end_line - 1
-    new_lines = lines[:content_start] + dumped.splitlines(keepends=True) + lines[content_end:]
-    return "".join(new_lines), metadata
+    for content in (
+        _edit_yaml_lines(raw.replace(newline, "\n"), block.metadata, metadata),
+        _dump(metadata),
+    ):
+        if content is None:
+            continue
+        new_text = "".join([*lines[:start], content.replace("\n", newline), *lines[end:]])
+        try:
+            if _dump(_find_metadata_block(new_text, section_id).metadata) == _dump(metadata):
+                return new_text, metadata
+        except (MetadataError, ParseError):
+            pass
+    raise MetadataError(f"the new metadata of section '{section_id}' cannot be stored in a YAML block")
+
+
+# Same line breaks as the Markdown parser, so its line numbers match.
+_LINES = re.compile(r"[^\r\n]*(?:\r\n?|\n)|[^\r\n]+")
+
+
+def _dump(value: Any, **options) -> str:
+    return yaml.safe_dump(value, **{"allow_unicode": True, "sort_keys": False, "default_flow_style": False, **options})
+
+
+def _edit_yaml_lines(content: str, old: dict[str, Any], new: dict[str, Any]) -> str | None:
+    """Rewrite only the changed top-level keys of ``content``; ``None`` if not possible."""
+
+    try:
+        root = yaml.compose(content, Loader=yaml.SafeLoader)
+    except yaml.YAMLError:
+        return None
+    if not isinstance(root, yaml.MappingNode) or root.flow_style or len(root.value) != len(old):
+        return None  # empty or flow mapping, or duplicate keys
+    lines = _LINES.findall(content)
+    edits: list[tuple[int, int, str]] = []
+    for key, (key_node, value_node) in zip(old, root.value):
+        if key_node.tag == "tag:yaml.org,2002:merge" or key_node.start_mark.column != root.start_mark.column:
+            return None
+        if key in new and _dump({key: old[key]}) == _dump({key: new[key]}):
+            continue
+        first, last = key_node.start_mark.line, _end_line(value_node)
+        while last > first + 1 and not lines[last - 1].strip():
+            last -= 1
+        replacement = ""
+        if key in new:
+            replacement = _dump_entry(key, new[key], value_node)
+            if last == first + 1 and replacement.count("\n") == 1:
+                comment = re.match(r"\s+#.*", lines[first][value_node.end_mark.column:])
+                if comment:  # keep the comment at the end of the line
+                    replacement = replacement[:-1] + comment.group().rstrip("\n") + "\n"
+        edits.append((first, last, replacement))
+    for first, last, replacement in reversed(edits):
+        lines[first:last] = [replacement]
+    lines.extend(_dump_entry(key, new[key]) for key in new if key not in old)
+    return "".join(lines)
+
+
+def _end_line(node: yaml.Node) -> int:
+    """Line after the last one used by ``node`` (block collections: by their last item)."""
+
+    if isinstance(node, yaml.CollectionNode) and not node.flow_style and node.value:
+        last = node.value[-1]
+        return _end_line(last[1] if isinstance(node, yaml.MappingNode) else last)
+    exclusive = isinstance(node, yaml.ScalarNode) and node.style in ("|", ">") and node.end_mark.column == 0
+    return node.end_mark.line + (0 if exclusive else 1)
+
+
+def _dump_entry(key: Any, value: Any, previous: yaml.Node | None = None) -> str:
+    """``key: value`` lines, in the style of the ``previous`` value when it still applies."""
+
+    options: dict[str, Any] = {"width": float("inf")}
+    if isinstance(value, str):
+        style = '"' if "\n" in value else getattr(previous, "style", None)
+        if style in ('"', "'"):
+            name = _dump({key: None}, **options).rpartition(":")[0]
+            return f"{name}: {_dump(value, default_style=style, **options)}"
+    elif isinstance(value, (list, dict)) and isinstance(previous, yaml.CollectionNode) and previous.flow_style:
+        name = _dump({key: None}, **options).rpartition(":")[0]
+        return f"{name}: {_dump(value, **{**options, 'default_flow_style': True})}"
+    return _dump({key: value}, **options)
 
 
 def _rewrite_metadata_file(file_path: str | Path, section_id: str, mutator) -> dict[str, Any]:

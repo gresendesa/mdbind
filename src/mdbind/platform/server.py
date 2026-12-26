@@ -47,11 +47,13 @@ from .auth import authenticate, parse_identity  # noqa: F401 - parse_identity is
 from .commands import CommandError, CommandRequest, CommandResult, ValidationReport
 from .git import Signature
 from .projection_sqlite import ProjectionRegistry
-from .schema import COMMANDS, command_schema
+from .remote_sync import RemoteSync
+from .schema import COMMANDS, InvalidRequest, command_schema, validate_parameters
 from .service import MemoryCommandService
 from .store import MemoryStore, ProjectExistsError, validate_project_id
 from .tokens import TokenStore
 from .validation import TreeValidator, _errors_for_tree
+from .write_queue import DEFAULT_WRITE_QUEUE_LIMIT, WriteQueue, WriteQueueFull
 
 _log = logging.getLogger("mdbind.server")
 
@@ -70,6 +72,8 @@ STATUS_BY_ERROR: dict[str | None, int] = {
     "payload_too_large": 413,
     "validation_failed": 422,
     "internal_error": 500,
+    "request_id_reused": 422,
+    "queue_full": 503,
     "ref_locked": 503,
     "retry_exhausted": 503,
 }
@@ -96,6 +100,7 @@ class ServerConfig:
     identity: Signature = Signature("MdBind Server", "mdb@localhost")
     max_body: int = DEFAULT_MAX_BODY
     mcp: bool = True
+    write_queue_limit: int = DEFAULT_WRITE_QUEUE_LIMIT  # accepted writes per project (running + waiting)
 
     @property
     def mode(self) -> str:
@@ -182,6 +187,9 @@ class MemoryServer:
             )
         self.service = service
         self.store = service.store
+        self.writes = WriteQueue(config.write_queue_limit)
+        self.sync = RemoteSync(self.store)
+        service.on_commit = self.sync.notify
         routes = [
             Route("/v1/health", self.health, methods=["GET"]),
             Route("/v1/schema", self.schema, methods=["GET"]),
@@ -206,11 +214,15 @@ class MemoryServer:
 
     @contextlib.asynccontextmanager
     async def _lifespan(self, app):
-        if self.mcp is None:
-            yield
-            return
-        async with self.mcp.lifespan():
-            yield
+        self.sync.start()
+        try:
+            if self.mcp is None:
+                yield
+                return
+            async with self.mcp.lifespan():
+                yield
+        finally:
+            await run_in_threadpool(self.sync.stop)
 
     # -- plumbing --------------------------------------------------------------------------
 
@@ -228,6 +240,22 @@ class MemoryServer:
         """Authenticate the caller (shared by /v1 and /mcp) and return the commit author."""
 
         return authenticate(headers, team=self.config.team, tokens=self.tokens, identity=self.config.identity)
+
+    async def run_command(self, request: CommandRequest) -> CommandResult:
+        """Execute a command for any transport: writes wait in the project queue, reads do not."""
+
+        execute = functools.partial(self.service.execute, request)
+        if not COMMANDS[request.name]["mutating"]:
+            return await run_in_threadpool(execute)
+        try:
+            validate_parameters(request.name, request.parameters)
+        except InvalidRequest:
+            return await run_in_threadpool(execute)  # fails at once with the typed error
+        project = request.parameters["project"]
+        try:
+            return await self.writes.run(project, execute)
+        except WriteQueueFull as exc:
+            return _envelope(request.name, project=project, author=request.author, error=(exc.error_type, str(exc)))
 
     def _author(self, request: Request) -> Signature:
         return self.authenticate(request.headers)
@@ -315,10 +343,7 @@ class MemoryServer:
                 raise _Reject("invalid_request", "body 'project' differs from the URL project")
         except _Reject as exc:
             return _respond(_envelope(name, project=project, error=(exc.error_type, exc.detail)))
-        result = await run_in_threadpool(
-            self.service.execute, CommandRequest(name, params, author=author)
-        )
-        return _respond(result)
+        return _respond(await self.run_command(CommandRequest(name, params, author=author)))
 
 
 def create_app(config: ServerConfig, **kwargs) -> Starlette:

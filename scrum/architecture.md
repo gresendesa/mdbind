@@ -21,9 +21,51 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-26 - Remote Git repository of the memory
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-35 / B-076 (DEC-012, DEC-013).
+- Change: `platform/remote.py` and `platform/remote_sync.py` (new);
+  `clone_memory` in `platform/migration.py`; the server starts and stops the
+  synchronization with the application.
+- Contract impact: Command schema 1.3 also adds the read `memory.sync_status`.
+  New commands `mdb serve remote set|status|remove|clone`.
+- Flow impact: Local commit -> response to the client -> background push, only
+  when the remote commit is an ancestor. Divergence stops the push.
+
+### 2026-12-26 - Metadata edited by line
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-35 / B-079. Each write reformatted the metadata block.
+- Change: `rewrite_metadata_text` replaces only the lines of changed keys and
+  falls back to rewriting the block.
+- Contract impact: None in schemas. `mdb metadata` output files keep their
+  formatting; values that would break the block are refused.
+- Flow impact: The new metadata is read back and compared before it is used.
+
+### 2026-12-26 - Write queue per project and safe retries
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-35 / B-077. Simultaneous writes repeated the full
+  validation, and a client retry could write twice.
+- Change: `platform/write_queue.py` and `platform/request_ids.py` (new);
+  `MemoryServer.run_command` is the single entry for HTTP and MCP commands;
+  the Git port gains `commits_since` and `changed_paths`.
+- Contract impact: Command schema 1.3 (additive): optional `request_id` on
+  mutating commands, error types `queue_full` (503) and `request_id_reused`
+  (422), `data.replayed`. New commit trailers `Mdb-Request` and
+  `Mdb-Request-Digest`. A `code_ref` ending in a newline is now
+  `invalid_request`.
+- Flow impact: Write -> parameter check -> project queue -> `request_id`
+  lookup -> mutation loop. The compare-and-swap still protects against other
+  processes.
+
 ### 2026-12-26 - Target design: Git as infrastructure, remote memory repository
 
-- Status: active (design approved in DEC-012; not implemented)
+- Status: active (design approved in DEC-012; B-076 implemented, B-068 planned)
 - Owner: gresendesa
 - Context: The PO confirmed that the memory is its Markdown content and Git is
   only the infrastructure that stores, versions, and transports it.
@@ -37,7 +79,7 @@ Record relevant changes to components, contracts, and flows.
 
 ### 2026-11-19 - Memory Server for agents: MCP, graph reads, import/export
 
-- Status: active (awaiting PO acceptance of SPR-2026-34)
+- Status: active
 - Owner: gresendesa
 - Context: SPR-2026-34 / B-066, B-069, B-075 (DEC-011).
 - Change:

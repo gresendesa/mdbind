@@ -11,6 +11,10 @@ Every mutation follows one transaction:
 5. create the commit (author + trailers) and compare-and-swap ``main``;
 6. if ``main`` moved meanwhile, go back to 1 and reapply on the new head.
 
+A write with a ``request_id`` that is already in the history returns the result
+of the original commit instead of writing again. The lookup is part of the same
+loop, so it holds for concurrent retries and for writers in other processes.
+
 Sequential IDs are allocated inside the same loop, so the compare-and-swap
 guarantees that two concurrent creations never receive the same ID. A
 counter file (``.mdb/ids.yaml``) ensures IDs are never reused, even after a
@@ -42,6 +46,7 @@ from .commands import (
 from .git import (
     CommitMutation,
     GitRepository,
+    HistoryEntry,
     NotFoundError,
     RefConflictError,
     RefLockedError,
@@ -51,6 +56,8 @@ from .graph_reads import GraphCache, GraphReadError, run_graph_read
 from .identity import ArtifactIdentity, MemoryIdentity, RepositoryIdentity
 from .markdown_doc import append_to_section, replace_section, section_map, split_sections
 from .projection_sqlite import ProjectionQueryError, ProjectionRegistry
+from .remote import sync_status
+from .request_ids import DIGEST_TRAILER, REQUEST_TRAILER, RequestIndex, request_digest
 from .schema import COMMANDS, InvalidRequest, validate_parameters
 from .store import ID_COUNTERS_PATH, LAYOUT_PATH, MAIN_REF, MemoryStore
 from .validation import TreeValidator, read_tree
@@ -105,6 +112,8 @@ class MemoryCommandService:
         self.max_attempts = max_attempts
         self.projections = projections or ProjectionRegistry(store.data_dir / "projections")
         self.graphs = graphs or GraphCache(store.data_dir / "tmp")
+        self.requests = RequestIndex()
+        self.on_commit: Callable[[str], None] | None = None  # called with the project after a commit
 
     # -- entry point ----------------------------------------------------------
 
@@ -123,6 +132,8 @@ class MemoryCommandService:
         except NotFoundError as exc:
             return self._failure(request, project, "not_found", str(exc))
 
+        if request.name == "memory.sync_status":
+            return self._read_sync_status(request, project)
         if COMMANDS[request.name].get("projection"):
             return self._read_projection(request, repo, params)
         if COMMANDS[request.name].get("graph"):
@@ -232,6 +243,19 @@ class MemoryCommandService:
             data=data,
         )
 
+    def _read_sync_status(self, request: CommandRequest, project: str) -> CommandResult:
+        return CommandResult(
+            command=request.name,
+            identities=(),
+            affected_files=(),
+            previous_commit=None,
+            new_commit=None,
+            validation=ValidationReport(valid=True),
+            project=project,
+            attempts=1,
+            data=sync_status(self.store, project),
+        )
+
     def _refresh_projection(self, project: str, repo: GitRepository, update) -> None:
         """Best effort: a failed refresh only leaves the projection behind head."""
 
@@ -251,8 +275,14 @@ class MemoryCommandService:
             "artifact.record_execution": self._plan_record_execution,
         }
         build = builders[request.name]
+        request_id = params.get("request_id")
+        digest = request_digest(request.name, params, request.author) if request_id else None
         for attempt in range(1, self.max_attempts + 1):
             head = repo.resolve_commit(MAIN_REF)
+            if request_id:
+                done = self.requests.find(repo, head, request_id)
+                if done is not None:
+                    return self._replay(request, repo, params, done, digest)
             try:
                 plan = build(repo, head, params, request.author)
             except _Conflict as exc:
@@ -279,6 +309,9 @@ class MemoryCommandService:
             trailers = {"Mdb-Command": request.name, "Mdb-Artifact": plan.artifact_id}
             if params.get("code_ref"):
                 trailers["Code-Ref"] = params["code_ref"]
+            if request_id:
+                trailers[REQUEST_TRAILER] = request_id
+                trailers[DIGEST_TRAILER] = digest
             commit = repo.create_commit(
                 CommitMutation(
                     parent_commit=head,
@@ -297,6 +330,8 @@ class MemoryCommandService:
                 return self._failure(request, project, "ref_locked", str(exc), attempts=attempt)
             self.validator.remember(repo, commit, candidate_errors)
             self._refresh_projection(project, repo, update)
+            if self.on_commit is not None:
+                self.on_commit(project)
             return CommandResult(
                 command=request.name,
                 identities=(self._identity(project, plan.artifact_id),),
@@ -313,6 +348,41 @@ class MemoryCommandService:
         return self._failure(
             request, project, "retry_exhausted",
             f"head kept moving for {self.max_attempts} attempts", attempts=self.max_attempts,
+        )
+
+    def _replay(
+        self, request: CommandRequest, repo: GitRepository, params: dict, done: HistoryEntry, digest: str
+    ) -> CommandResult:
+        """Result of the commit already made for this ``request_id``; writes nothing."""
+
+        project, artifact_id = params["project"], done.trailers.get("Mdb-Artifact", "")
+        if done.trailers.get(DIGEST_TRAILER) != digest:
+            return self._failure(
+                request, project, "request_id_reused",
+                f"request_id was already used by a different write ({done.trailers.get('Mdb-Command')} "
+                f"on {artifact_id}, commit {done.commit_sha}); nothing was written now. "
+                "Check that commit, and use a new request_id for a new write",
+            )
+        parent = done.parents[0]
+        data: dict[str, Any] = {"id": artifact_id}
+        if request.name == "artifact.create":
+            data["path"] = self._artifact_path(repo, done.commit_sha, artifact_id)
+        elif request.name == "artifact.transition":
+            _, before = self._load(repo, parent, artifact_id)
+            data["previous_status"] = read_metadata_text(before, artifact_id).get("status")
+            data["status"] = params["status"]
+        return CommandResult(
+            command=request.name,
+            identities=(self._identity(project, artifact_id),),
+            affected_files=repo.changed_paths(parent, done.commit_sha),
+            previous_commit=parent,
+            new_commit=done.commit_sha,
+            validation=ValidationReport(valid=True),
+            project=project,
+            author=done.author,
+            code_ref=params.get("code_ref"),
+            attempts=0,
+            data={**data, "replayed": True},
         )
 
     # -- planners -------------------------------------------------------------------

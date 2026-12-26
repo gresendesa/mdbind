@@ -305,7 +305,7 @@ All routes live under `/v1` and return JSON:
 | Route | Purpose |
 |---|---|
 | `GET /v1/health` | Liveness, version, mode, MCP availability (always public) |
-| `GET /v1/schema` | Command schema (version 1.2) |
+| `GET /v1/schema` | Command schema (version 1.3) |
 | `GET /v1/projects`, `POST /v1/projects` | List / create projects (`{"project": "demo"}`) |
 | `POST /v1/projects/{project}/commands/{command}` | Run a command; the body holds its parameters |
 
@@ -318,7 +318,15 @@ Commands: `artifact.create`, `artifact.get`, `artifact.update`,
 The response body is always the command envelope (`ok`,
 `new_commit`, `author`, `conflicts`, `error`, `data`); the HTTP status follows
 `error.type` (400 invalid, 401/403 auth, 404 not found, 409 conflict, 422
-validation, 503 retry).
+validation or reused `request_id`, 503 retry).
+
+Writes to one project run one at a time, in arrival order; reads do not wait.
+When 32 writes are already in progress, the server answers `queue_full` and
+writes nothing. For safe retries, send a unique `request_id` (8 to 100
+characters, such as a UUID) with each write: after a timeout, repeat the same
+call and the server returns the original result (`data.replayed: true`)
+instead of writing twice. The identifier is stored in the commit, so this also
+works after a restart.
 
 ```bash
 curl -s localhost:8765/v1/projects/demo/commands/artifact.create \
@@ -355,6 +363,33 @@ claude mcp add --transport http mdbind http://127.0.0.1:8765/mcp
 claude mcp add --transport http mdbind https://memory.example.com/mcp \
   --header "Authorization: Bearer $MDB_TOKEN"
 ```
+
+**Remote Git repository.** Publish each project memory to its own repository
+on any Git provider, over SSH or HTTPS. Run on the server machine:
+
+```bash
+mdb serve remote set --data ~/.mdb-server --project demo \
+  --url git@github.com:org/demo-memory.git --ssh-key ~/.ssh/demo_memory
+mdb serve remote set --data ~/.mdb-server --project demo \
+  --url https://git.example.com/org/demo-memory.git --token-file ~/.demo-token
+mdb serve remote status --data ~/.mdb-server --project demo
+mdb serve remote clone --data ~/other-server --project demo --url ... # new project from it
+mdb serve remote remove --data ~/.mdb-server --project demo
+```
+
+Writes commit locally and return; the server pushes in the background and tries
+again while the provider is unavailable, also after a restart. Clients read the
+state with `memory.sync_status`: `up_to_date`, `pending`, `diverged`, `failed`
+or `not_configured`. The server only adds commits: if someone else pushed to
+the branch, it stops and reports `diverged`.
+
+- Use an empty, **private** repository, with a credential used only by the
+  server and limited to that repository (such as a deploy key with write
+  access). On the provider, block pushes by anyone else and force pushes.
+- Only the location of the credential is stored, never its content. The token
+  file must have mode 600. The SSH host must already be in `known_hosts`.
+- To resolve a divergence, move the branch back to the last commit of the
+  server on the provider; the server notices and continues.
 
 **Import and export.** Move an existing memory such as `scrum/` into the
 server with its history, and back to files at any time:

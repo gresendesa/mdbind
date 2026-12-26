@@ -196,21 +196,93 @@ class DulwichGitRepository:
         start = self.resolve_commit(ref_or_commit)
         paths = [path.strip("/").encode()] if path else None
         walker = self._repo.get_walker(include=[start.encode()], paths=paths, max_entries=limit)
-        entries = []
-        for item in walker:
-            commit = item.commit
-            message = commit.message.decode("utf-8", "replace")
-            entries.append(
-                HistoryEntry(
-                    commit_sha=commit.id.decode(),
-                    parents=tuple(p.decode() for p in commit.parents),
-                    author=_parse_identity(commit.author),
-                    timestamp=commit.author_time,
-                    message=message,
-                    trailers=parse_trailers(message),
-                )
-            )
+        return [self._history_entry(item.commit) for item in walker]
+
+    @staticmethod
+    def _history_entry(commit: Commit) -> HistoryEntry:
+        message = commit.message.decode("utf-8", "replace")
+        return HistoryEntry(
+            commit_sha=commit.id.decode(),
+            parents=tuple(p.decode() for p in commit.parents),
+            author=_parse_identity(commit.author),
+            timestamp=commit.author_time,
+            message=message,
+            trailers=parse_trailers(message),
+        )
+
+    def commits_since(self, commit_sha: str, known: str | None) -> Sequence[HistoryEntry]:
+        """Commits reachable from ``commit_sha``, walking parents and stopping at ``known``.
+
+        Follows parent links instead of dates, so commits with equal or skewed
+        timestamps are never skipped.
+        """
+
+        entries, seen, stack = [], {known}, [commit_sha]
+        while stack:
+            sha = stack.pop()
+            if sha in seen:
+                continue
+            seen.add(sha)
+            entry = self._history_entry(self._commit(sha))
+            entries.append(entry)
+            stack.extend(entry.parents)
         return entries
+
+    def is_ancestor(self, commit_sha: str, descendant: str) -> bool:
+        """True when ``commit_sha`` is ``descendant`` or part of its history."""
+
+        if commit_sha.encode() not in self._repo.object_store:
+            return False
+        seen, stack = set(), [descendant]
+        while stack:
+            sha = stack.pop()
+            if sha == commit_sha:
+                return True
+            if sha not in seen:
+                seen.add(sha)
+                stack.extend(p.decode() for p in self._commit(sha).parents)
+        return False
+
+    # -- transport (used by mdbind.platform.remote) ---------------------------
+
+    @property
+    def pack_data(self):
+        """Pack generator in the form dulwich clients expect."""
+
+        return self._repo.generate_pack_data
+
+    def fetch_from(self, client, path: str, determine_wants) -> None:
+        """Store the objects chosen by ``determine_wants``; moves no ref."""
+
+        client.fetch(path.encode(), self._repo, determine_wants=determine_wants)
+
+    def check_portable(self, commit_sha: str) -> int:
+        """Refuse history whose files cannot be stored safely; return the number of commits.
+
+        For content received from a remote: a tree entry such as ``..`` would
+        let a checkout write outside its directory.
+        """
+
+        commits, seen = self.commits_since(commit_sha, None), set()
+        for entry in commits:
+            stack = [self._commit(entry.commit_sha).tree]
+            while stack:
+                tree_id = stack.pop()
+                if tree_id in seen:
+                    continue
+                seen.add(tree_id)
+                for item in self._repo.object_store[tree_id].iteritems():
+                    try:
+                        name = item.path.decode("utf-8")
+                    except UnicodeDecodeError:
+                        name = ""
+                    if name.lower() in ("", ".", "..", ".git") or "/" in name or "\0" in name:
+                        raise ValueError(f"commit {entry.commit_sha[:12]} has an unsafe file name: {item.path!r}")
+                    if item.mode == _TREE_MODE:
+                        stack.append(item.sha)
+                    elif item.mode == 0o160000:
+                        raise ValueError(f"'{name}' is a Git submodule; a memory holds only files")
+        return len(commits)
 
     # -- writes --------------------------------------------------------------
 
@@ -285,6 +357,11 @@ class DulwichGitRepository:
             new_commit=new_commit,
             changed_paths=self._changed_paths(expected, new_obj),
         )
+
+    def changed_paths(self, previous: str | None, commit_sha: str) -> tuple[str, ...]:
+        """Sorted paths that differ between two commits."""
+
+        return self._changed_paths(previous, self._commit(commit_sha))
 
     def _changed_paths(self, previous: str | None, new: Commit) -> tuple[str, ...]:
         old_tree = self._commit(previous).tree if previous else None

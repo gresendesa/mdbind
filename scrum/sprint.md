@@ -3,7 +3,7 @@
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-11-17
+Last updated: 2026-12-26
 
 ## Purpose
 
@@ -332,3 +332,14 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 - Result: 9/9 tasks done, 415 tests passing; DEC-011 recorded; PO accepted
   after review corrections (EXP-008)
 - Detailed file: scrum/sprint/SPR-2026-34.md
+
+### SPR-2026-35
+
+- Status: done
+- Focus: Several writers and a remote Git repository for the memory - B-077
+  write queue and safe retries, B-079 metadata formatting, B-076 remote Git
+  repository
+- PO Priority of items: B-077, B-079, and B-076 = 1 (critical)
+- Sprint risk: medium (weighted average 2.0)
+- Result: 10/10 tasks done, 524 tests passing; DEC-013 approved; PO accepted
+- Detailed file: scrum/sprint/SPR-2026-35.md

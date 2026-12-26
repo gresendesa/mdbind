@@ -137,6 +137,10 @@ class GitRepository(Protocol):
         self, ref_or_commit: str, path: str | None = None, limit: int | None = None
     ) -> Sequence[HistoryEntry]: ...
 
+    def commits_since(self, commit_sha: str, known: str | None) -> Sequence[HistoryEntry]: ...
+
+    def changed_paths(self, previous: str | None, commit_sha: str) -> tuple[str, ...]: ...
+
 
 def format_message(message: str, trailers: Mapping[str, str]) -> str:
     """Return a commit message with a trailing ``Key: value`` trailer block."""

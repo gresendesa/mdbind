@@ -16,6 +16,12 @@ Version history:
   ``--json`` payloads, repository-relative URIs, and an optional ``at``
   commit. Every 1.1 request is accepted unchanged and returns the same
   envelope apart from ``schema_version``.
+- 1.3 (SPR-2026-35, additive): optional ``request_id`` on every mutating
+  command (safe retries) and the error types ``queue_full`` and
+  ``request_id_reused``. A repeated request returns the original result with
+  ``data.replayed: true`` and ``attempts: 0``. New read
+  ``memory.sync_status`` (state of the remote Git repository). Every 1.2 request is accepted
+  unchanged and returns the same envelope apart from ``schema_version``.
 """
 
 from __future__ import annotations
@@ -25,7 +31,7 @@ from typing import Any, Mapping
 
 import jsonschema
 
-COMMAND_SCHEMA_VERSION = "1.2"
+COMMAND_SCHEMA_VERSION = "1.3"
 
 _ARTIFACT_ID = {"type": "string", "pattern": "^[A-Z][A-Z0-9]*-[0-9]+$"}
 _SECTIONS = {
@@ -38,7 +44,16 @@ _COMMON = {
     "code_ref": {
         "type": "string",
         "description": "Code version the change was made against: '<repo>@<sha>[+dirty]'.",
-        "pattern": r"^[^\s@]+@[0-9a-f]{7,64}(\+dirty)?$",
+        "pattern": r"^[^\s@]+@[0-9a-f]{7,64}(\+dirty)?(?!\n)$",
+    },
+    "request_id": {
+        "type": "string",
+        "description": (
+            "Optional unique ID of this write (for example a UUID), for safe retries: after a timeout, "
+            "repeat the same call with the same request_id and nothing is written twice. "
+            "Use a new one for every different write."
+        ),
+        "pattern": r"^[A-Za-z0-9._:-]{8,100}(?!\n)$",
     },
 }
 _SECTION_URI = {
@@ -244,6 +259,22 @@ COMMANDS: dict[str, dict[str, Any]] = {
             },
         },
     },
+
+    # -- 1.3 ----------------------------------------------------------------------------------
+    "memory.sync_status": {
+        "mutating": False,
+        "description": (
+            "State of the remote Git repository of the memory: 'not_configured', 'up_to_date', 'pending' "
+            "(commits still to be pushed), 'diverged' (someone pushed from outside; pushes are stopped) or "
+            "'failed' (the operator must act; see 'error')."
+        ),
+        "parameters": {
+            "type": "object",
+            "required": ["project"],
+            "additionalProperties": False,
+            "properties": {"project": _COMMON["project"]},
+        },
+    },
 }
 
 RESULT_ERROR_TYPES = (
@@ -260,6 +291,9 @@ RESULT_ERROR_TYPES = (
     "project_exists",
     "payload_too_large",
     "internal_error",
+    # 1.3: write queue and safe retries
+    "queue_full",
+    "request_id_reused",
 )
 
 

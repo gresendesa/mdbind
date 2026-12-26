@@ -59,6 +59,10 @@ Workflow:
    re-read for a new commit, and retry. Never discard their change.
 4. Pass 'code_ref' ('<repo>@<sha>', from `git rev-parse HEAD`, '+dirty' if
    the tree has changes) on writes so memory records the code version.
+5. Writes to one project run one at a time and may wait. Pass a new unique
+   'request_id' on each write; if the call times out, repeat it unchanged
+   with the same 'request_id' and nothing is written twice. On
+   error.type 'queue_full' nothing was written: wait and retry.
 Results are JSON envelopes: check 'ok', then 'data'; on failure 'error.type'.
 """
 
@@ -96,6 +100,10 @@ _GUIDANCE: dict[str, str] = {
     "memory.query": (
         "Use for precise metadata filters across all sections, e.g. "
         "'status=doing AND record_type=backlog-item' or 'tag:api OR owner~=ana'."
+    ),
+    "memory.sync_status": (
+        "Use to check whether the writes reached the remote repository. Writes are safe on the server "
+        "in every state; report 'diverged' and 'failed' to the user."
     ),
 }
 
@@ -262,10 +270,7 @@ class McpAdapter:
             return self._tool_result(ok)
         if name not in COMMAND_BY_TOOL:
             return self._tool_result(_failure(name, project, "unknown_command", f"unknown tool: {name}"))
-        result = await run_in_threadpool(
-            self.memory.service.execute, CommandRequest(command, arguments, author=author)
-        )
-        return self._tool_result(result)
+        return self._tool_result(await self.memory.run_command(CommandRequest(command, arguments, author=author)))
 
 
 __all__ = ["COMMAND_SCHEMA_VERSION", "INSTRUCTIONS", "MCP_PATH", "McpAdapter", "build_tools", "tool_name"]

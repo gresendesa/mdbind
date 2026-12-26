@@ -39,6 +39,24 @@ Record observed problems in the development process, their causes, and how to pr
 
 ---
 
+- ID: EXP-009
+- Date: 2026-12-26
+- Context: SPR-2026-35 / B-076 (S35-T05)
+- Problem: Dulwich `send_pack` replaced a commit pushed by someone else,
+  without a warning, in an experiment with a local Git server.
+- Impact: None in production; used as it is, the server would have destroyed
+  the work of others in the remote.
+- Root cause: The library leaves the fast-forward check to its caller, unlike
+  the `git push` command.
+- Corrective action: Ancestor check before every push; the Git server refuses
+  changes made after the check.
+- Preventive action: Destructive cases are tried in an experiment before the
+  design; tests cover divergence, and removing the check makes 4 of them fail.
+- Status: resolved
+- Owner: gresendesa
+
+---
+
 - ID: EXP-008
 - Date: 2026-12-26
 - Context: SPR-2026-34 / B-066, B-069 (acceptance review)

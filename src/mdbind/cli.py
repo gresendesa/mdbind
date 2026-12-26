@@ -2053,6 +2053,8 @@ serve_app = typer.Typer(
 app.add_typer(serve_app, name="serve")
 token_app = typer.Typer(help="Manage team-mode API tokens (stored hashed in DATA/tokens.yaml).")
 serve_app.add_typer(token_app, name="token")
+remote_app = typer.Typer(help="Publish project memories to remote Git repositories.")
+serve_app.add_typer(remote_app, name="remote")
 index_app = typer.Typer(help="Inspect and rebuild the disposable SQLite projection of a project.")
 app.add_typer(index_app, name="index")
 
@@ -2178,6 +2180,130 @@ def token_revoke(
         typer.echo(f"Error: {exc.args[0]}", err=True)
         raise typer.Exit(code=1)
     typer.echo(f"Revoked {record.id} ({record.name} <{record.email}>)")
+
+
+_REMOTE_PROJECT = typer.Option(..., "--project", help="Project ID.")
+_REMOTE_URL = typer.Option(..., "--url", help="https://host/repo.git, ssh://git@host/repo.git or git@host:repo.git.")
+_REMOTE_BRANCH = typer.Option("main", "--branch", help="Remote branch.")
+_REMOTE_KEY = typer.Option(None, "--ssh-key", help="Private SSH key file.")
+_REMOTE_HOSTS = typer.Option(None, "--known-hosts", help="SSH known_hosts file (default: the one of the user).")
+_REMOTE_TOKEN_FILE = typer.Option(None, "--token-file", help="File with the HTTPS token (mode 600).")
+_REMOTE_TOKEN_ENV = typer.Option(None, "--token-env", help="Environment variable of the server with the HTTPS token.")
+_REMOTE_USER = typer.Option(None, "--username", help="HTTPS user name, when the provider needs a specific one.")
+
+
+def _remote_config(url, branch, ssh_key, known_hosts, token_file, token_env, username):
+    from mdbind.platform.remote import RemoteConfig
+
+    def absolute(path):
+        return str(path.expanduser().absolute()) if path else None
+
+    config = RemoteConfig(url, branch, absolute(ssh_key), absolute(known_hosts), absolute(token_file), token_env, username)
+    config.validate()
+    return config
+
+
+def _echo_sync_status(status: dict) -> None:
+    typer.echo(f"state:   {status['state']}")
+    if not status["configured"]:
+        return
+    typer.echo(f"remote:  {status['url']} ({status['branch']})")
+    typer.echo(f"head:    {status['head']}")
+    typer.echo(f"remote commit: {status['remote_commit'] or '-'}")
+    if status["pending_commits"]:
+        typer.echo(f"pending: {status['pending_commits']} commit(s)")
+    if status["checked_at"]:
+        typer.echo(f"checked: {status['checked_at']}")
+    if status["error"]:
+        typer.echo(f"error:   {status['error']}")
+
+
+@remote_app.command("set")
+def remote_set(
+    data: Path = _DATA_OPTION, project: str = _REMOTE_PROJECT, url: str = _REMOTE_URL,
+    branch: str = _REMOTE_BRANCH, ssh_key: Optional[Path] = _REMOTE_KEY,
+    known_hosts: Optional[Path] = _REMOTE_HOSTS, token_file: Optional[Path] = _REMOTE_TOKEN_FILE,
+    token_env: Optional[str] = _REMOTE_TOKEN_ENV, username: Optional[str] = _REMOTE_USER,
+    check: bool = typer.Option(True, "--check/--no-check", help="Contact the remote before saving."),
+):
+    """Publish a project memory to a dedicated Git repository. A running server applies it in seconds."""
+
+    from mdbind.platform.git import NotFoundError
+    from mdbind.platform.remote import Remote, RemoteError, RemoteStore
+    from mdbind.platform.store import MAIN_REF, MemoryStore
+
+    try:
+        config = _remote_config(url, branch, ssh_key, known_hosts, token_file, token_env, username)
+        repo = MemoryStore(data.resolve()).open_project(project)
+        if check:
+            found = Remote(config).head()
+            if found and not repo.is_ancestor(found, repo.resolve_commit(MAIN_REF)):
+                raise ValueError(
+                    f"the remote branch already has other content (commit {found}); use an empty repository, "
+                    "or 'mdb serve remote clone' to create a project from it"
+                )
+        RemoteStore(data.resolve()).set(project, config)
+    except (NotFoundError, RemoteError, ValueError) as exc:
+        typer.echo(f"Error: {exc}. Nothing was saved.", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"Remote of '{project}' set to {url} ({branch}). The running server pushes in the background.")
+
+
+@remote_app.command("status")
+def remote_status(
+    data: Path = _DATA_OPTION, project: str = _REMOTE_PROJECT,
+    json_output: bool = typer.Option(False, "--json", help="Output JSON."),
+):
+    """Show the synchronization state (last known; does not contact the remote)."""
+
+    from mdbind.platform.git import NotFoundError
+    from mdbind.platform.remote import sync_status
+    from mdbind.platform.store import MemoryStore
+
+    try:
+        status = sync_status(MemoryStore(data.resolve()), project)
+    except (NotFoundError, ValueError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1)
+    if json_output:
+        typer.echo(_json_dumps(status, indent=2))
+    else:
+        _echo_sync_status(status)
+
+
+@remote_app.command("remove")
+def remote_remove(data: Path = _DATA_OPTION, project: str = _REMOTE_PROJECT):
+    """Stop publishing a project. The memory and the remote repository are kept."""
+
+    from mdbind.platform.remote import RemoteStore
+
+    try:
+        found = RemoteStore(data.resolve()).remove(project)
+    except ValueError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"Remote of '{project}' removed." if found else f"'{project}' has no remote.")
+
+
+@remote_app.command("clone")
+def remote_clone(
+    data: Path = _DATA_OPTION, project: str = typer.Option(..., "--project", help="New project ID."),
+    url: str = _REMOTE_URL, branch: str = _REMOTE_BRANCH, ssh_key: Optional[Path] = _REMOTE_KEY,
+    known_hosts: Optional[Path] = _REMOTE_HOSTS, token_file: Optional[Path] = _REMOTE_TOKEN_FILE,
+    token_env: Optional[str] = _REMOTE_TOKEN_ENV, username: Optional[str] = _REMOTE_USER,
+):
+    """Create a project from the remote repository of an existing memory."""
+
+    from mdbind.platform.migration import MigrationError, clone_memory
+    from mdbind.platform.remote import RemoteError
+
+    try:
+        config = _remote_config(url, branch, ssh_key, known_hosts, token_file, token_env, username)
+        report = clone_memory(data.resolve(), project, config)
+    except (MigrationError, RemoteError, ValueError, OSError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"Created project '{project}' with {report['commits']} commit(s), head {report['head']}")
 
 
 def _projection_for(data: Path, project: str):

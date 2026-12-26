@@ -36,6 +36,31 @@ Record the history of decisions about memory architecture and process governance
 
 ---
 
+- ID: DEC-013
+- Date: 2026-12-26
+- Status: approved
+- Context: DEC-012 requires pushing each memory to any Git provider without
+  overwriting commits. An experiment (S35-T05) showed that dulwich pushes over
+  SSH and HTTPS, but replaces commits of others without a warning.
+- Decision:
+  1. Push with dulwich; SSH uses the `ssh` program of the system, in batch mode
+     and with strict host key checking.
+  2. Before each push the server requires the remote commit to be an ancestor of
+     the local one. A change after that check is refused by the Git server.
+  3. Remotes are configured only on the server machine, never through HTTP or
+     MCP. Only the location of the credential is stored; passwords in URLs are
+     refused.
+  4. The push runs after the local commit, in the background. Pending work is
+     derived from the commits.
+- Impact: New `<data>/remotes/`; no new dependency; SSH remotes need the `ssh`
+  program.
+- Files affected: `src/mdbind/platform/remote.py`,
+  `src/mdbind/platform/remote_sync.py`, `src/mdbind/platform/migration.py`.
+- Future review: configuration through the authenticated API when the dashboard
+  (B-070) needs it, limited to administrators.
+
+---
+
 - ID: DEC-012
 - Date: 2026-12-26
 - Status: approved

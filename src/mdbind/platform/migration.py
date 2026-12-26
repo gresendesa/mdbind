@@ -44,6 +44,7 @@ from dulwich.repo import Repo
 
 from .git import CommitMutation, NotFoundError, Signature, format_message
 from .git_dulwich import DulwichGitRepository
+from .remote import Remote, RemoteConfig, RemoteStore
 from .store import DEFAULT_LAYOUT, ID_COUNTERS_PATH, LAYOUT_PATH, MAIN_REF, MemoryStore, validate_project_id
 from .validation import read_tree
 
@@ -299,6 +300,54 @@ def import_memory(
         return report
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+# -- clone ---------------------------------------------------------------------------------------
+
+
+def clone_memory(data_dir: str | Path, project: str, config: RemoteConfig) -> dict[str, Any]:
+    """Create a project from the remote repository of an existing memory (B-076).
+
+    The history is copied as it is and the remote stays configured. The project
+    appears only when complete.
+    """
+
+    data_dir = Path(data_dir)
+    validate_project_id(project)
+    final = data_dir / "projects" / f"{project}.git"
+    if final.exists():
+        raise MigrationError(f"project already exists: {project}")
+    remote = Remote(config)
+    tmp_root = data_dir / "tmp"
+    tmp_root.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=f"clone-{project}-", dir=tmp_root))
+    try:
+        target = DulwichGitRepository.init_bare(work / f"{project}.git")
+        try:
+            head = remote.fetch(target)
+            commits = target.check_portable(head)
+            layout = yaml.safe_load(target.read_blob(head, LAYOUT_PATH).data)
+            types = layout["artifact_types"]
+            if not all(isinstance(t["directory"], str) for t in types.values()):
+                raise TypeError
+        except NotFoundError as exc:
+            hint = " (use 'mdb import' for files that are not an MdBind memory yet)" if LAYOUT_PATH in str(exc) else ""
+            raise MigrationError(f"{exc}{hint}") from exc
+        except (yaml.YAMLError, KeyError, TypeError, AttributeError) as exc:
+            raise MigrationError(f"the remote has an invalid {LAYOUT_PATH}") from exc
+        except ValueError as exc:
+            raise MigrationError(str(exc)) from exc
+        target.compare_and_swap_ref(MAIN_REF, None, head)
+        final.parent.mkdir(parents=True, exist_ok=True)
+        if final.exists():
+            raise MigrationError(f"project already exists: {project}")
+        os.rename(work / f"{project}.git", final)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    remotes = RemoteStore(data_dir)
+    remotes.set(project, config)
+    remotes.write_state(project, config, state="pushed", remote_commit=head, error=None, checked_at=None)
+    return {"project": project, "head": head, "commits": commits, "url": config.url, "branch": config.branch}
 
 
 # -- export --------------------------------------------------------------------------------------

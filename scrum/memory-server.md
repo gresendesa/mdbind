@@ -92,7 +92,7 @@ Git storage -- push --> dedicated memory repository on any Git provider (B-076)
 - **Remote:** each project may configure one remote Git repository. The server
   commits locally first and pushes afterwards, so an unavailable provider does
   not block work. If the remote diverged, the server stops pushing and reports
-  it; it never force-pushes. Not implemented yet (B-076).
+  it; it never force-pushes (DEC-013).
 - **Projection:** index for search, graph, Kanban, and metrics.
 
 The only local file the CLI writes in a code repository is `.mdb/remote.yaml`
@@ -112,6 +112,8 @@ owner: gresendesa
   the server reapplies the command on the new head automatically.
 - If the same section changed, the server returns a typed conflict with the
   current content and a diff. It never overwrites silently.
+- Writes to one project run one at a time in arrival order; reads never wait.
+  A write may carry a `request_id`, so a repeated request is not written twice.
 - Sequential IDs (`B-XXX`, `SPR-YYYY-NN`, ...) are allocated atomically by the
   server.
 - Consolidated files such as `backlog.md` and `sprint.md` are generated from
@@ -220,7 +222,10 @@ owner: gresendesa
 - `B-070`: progress dashboard and Kanban;
 - `B-071`: generated consolidators;
 - `B-072`: end-to-end multi-writer acceptance scenario;
-- `B-076`: remote Git repository for the memory (before `B-067`).
+- `B-076`: remote Git repository for the memory (before `B-067`);
+- `B-077`: per-project write queue and safe retries;
+- `B-078`: read-only memory copy on demand (before `B-067`);
+- `B-079`: metadata formatting preserved on writes.
 
 Deferred: permanent memory branch identities (`BR-XXX`) and cross-memory
 synthesis (`SYN-XXX`) from the replaced plan.
