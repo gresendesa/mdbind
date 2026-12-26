@@ -7,19 +7,56 @@ record_type: architecture-log
 status: active
 owner: gresendesa
 created: "2026-06-09"
-last_updated: "2026-11-17"
+last_updated: "2026-12-26"
 ```
 
 Document status: active
 Owner: gresendesa
 Creation date: 2026-06-09
-Last updated: 2026-11-17
+Last updated: 2026-12-26
 
 ## Purpose
 
 Record relevant changes to components, contracts, and flows.
 
 ## Records
+
+### 2026-11-19 - Memory Server for agents: MCP, graph reads, import/export
+
+- Status: active (awaiting PO acceptance of SPR-2026-34)
+- Owner: gresendesa
+- Context: SPR-2026-34 / B-066, B-069, B-075 (DEC-011).
+- Change:
+  - `src/mdbind/graph_queries.py` (new): JSON builders of `context`,
+    `query`, `tree`, `backlinks`, `impact` extracted from `cli.py`; the CLI
+    and the server share them. `compile_query` takes a `path_of` hook so the
+    server matches `path` on repository-relative paths.
+  - `platform/graph_reads.py` (new): `GraphCache` (section graph of a commit
+    from a checkout in `<data>/tmp`, LRU per `(repository, commit)`) and
+    `run_graph_read` (URI resolution, relative payloads).
+  - `platform/auth.py` (new): `authenticate(headers, ...)` and
+    `parse_identity`, used by `/v1` and `/mcp`.
+  - `platform/mcp_adapter.py` (new): `McpAdapter` (low-level MCP server,
+    stateless streamable HTTP session manager, `/mcp` ASGI endpoint with
+    HTTP-level authentication, tools from `COMMANDS` + `project_list`).
+  - `platform/migration.py` (new): `import_memory` (first-parent replay)
+    and `export_memory`; CLI `mdb import`, `mdb export`.
+  - `platform/server.py`: mounts `/mcp` (when the SDK is installed and
+    `ServerConfig.mcp` is true) and runs the MCP session manager in the app
+    lifespan; `GET /v1/health` adds `mcp`.
+  - `src/mdbind/__init__.py`: version read from the distribution metadata.
+- Contract impact: Command schema 1.2 (additive graph reads). New transport
+  contract `/mcp` (MCP streamable HTTP; tool = command with `.` -> `_`;
+  result = envelope as text + `structuredContent`; `isError` when
+  `ok` is false). New CLI commands `mdb import`, `mdb export`. The `server`
+  extra adds `mcp>=2.3,<3`. No 1.x CLI output change (characterization
+  golden file).
+- Flow impact: MCP request -> HTTP-level authentication (team: bearer token,
+  401/403) -> SDK JSON-RPC -> tool handler re-binds the author -> command
+  service in a worker thread -> envelope. Graph read -> resolve commit ->
+  cached graph or checkout+index -> 1.x builder -> strip checkout prefix.
+  Import -> walk first-parent chain -> copy changed subtrees as commits ->
+  layout commit -> set `main` -> rename into `projects/`.
 
 ### 2026-11-17 - Memory Server process: HTTP/JSON API, tokens, projection
 

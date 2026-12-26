@@ -323,10 +323,12 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 
 ### SPR-2026-34
 
-- Status: todo (planned; implementation in a separate session)
+- Status: done
 - Focus: Agents on the Memory Server - B-066 MCP adapter, B-069 import/export,
   B-075 package version
 - PO Priority of items: B-066 = 1 (critical), B-069 = 2 (high), B-075 = 3
   (medium)
 - Sprint risk: medium (weighted average 2.22)
+- Result: 9/9 tasks done, 415 tests passing; DEC-011 recorded; PO accepted
+  after review corrections (EXP-008)
 - Detailed file: scrum/sprint/SPR-2026-34.md

@@ -456,8 +456,9 @@ def tree(
         raise typer.Exit(code=1)
 
     if json_output:
-        tree_data = _build_tree_outgoing(abs_uri, graph, visited=set(), depth=depth) if not refs else _build_tree_incoming(abs_uri, graph, visited=set(), depth=depth)
-        typer.echo(_json_dumps({"uri": abs_uri, "tree": tree_data}, ensure_ascii=False))
+        from mdbind.graph_queries import tree_payload
+
+        typer.echo(_json_dumps(tree_payload(graph, abs_uri, refs=refs, depth=depth), ensure_ascii=False))
     elif refs:
         _print_tree_incoming(abs_uri, graph, prefix="", visited=set(), depth=depth)
     else:
@@ -500,44 +501,6 @@ def _print_tree_incoming(uri: str, graph, prefix: str, visited: set, depth: Opti
     for i, parent in enumerate(parents):
         connector = "└── " if i == len(parents) - 1 else "├── "
         _print_tree_incoming(parent, graph, prefix + connector, visited, next_depth)
-
-
-def _build_tree_outgoing(uri: str, graph, visited: set, depth: Optional[int] = None) -> list:
-    if uri in visited or (depth is not None and depth <= 0):
-        return []
-    visited = visited | {uri}
-    children = sorted(graph.outgoing_edges.get(uri, set()))
-    next_depth = None if depth is None else depth - 1
-    section = graph.index.sections.get(uri)
-    edge_type = "include"  # default; edges are not typed in current model
-    result = []
-    for child in children:
-        node = {
-            "uri": child,
-            "type": edge_type,
-            "depth": (None if depth is None else depth - 1),
-            "children": _build_tree_outgoing(child, graph, visited, next_depth),
-        }
-        result.append(node)
-    return result
-
-
-def _build_tree_incoming(uri: str, graph, visited: set, depth: Optional[int] = None) -> list:
-    if uri in visited or (depth is not None and depth <= 0):
-        return []
-    visited = visited | {uri}
-    parents = sorted(graph.incoming_edges.get(uri, set()))
-    next_depth = None if depth is None else depth - 1
-    result = []
-    for parent in parents:
-        node = {
-            "uri": parent,
-            "type": "incoming",
-            "depth": (None if depth is None else depth - 1),
-            "children": _build_tree_incoming(parent, graph, visited, next_depth),
-        }
-        result.append(node)
-    return result
 
 
 # ---------------------------------------------------------------------------
@@ -754,27 +717,16 @@ def context(
         typer.echo(f"Error: URI '{abs_uri}' not found in index.", err=True)
         raise typer.Exit(code=1)
 
-    section = graph.index.sections[abs_uri]
+    from mdbind.graph_queries import context_payload
 
-    outgoing = [
-        {"uri": t, "type": _edge_type(abs_uri, t, section)}
-        for t in sorted(graph.outgoing_edges.get(abs_uri, set()))
-    ]
-    incoming = [
-        {"uri": s, "type": "incoming"}
-        for s in sorted(graph.incoming_edges.get(abs_uri, set()))
-    ]
+    payload = context_payload(graph, abs_uri)
+    outgoing, incoming = payload["outgoing"], payload["incoming"]
 
     if json_output:
-        typer.echo(_json_dumps({
-            "uri": abs_uri,
-            "metadata": section.metadata,
-            "outgoing": outgoing,
-            "incoming": incoming,
-        }, ensure_ascii=False, indent=2))
+        typer.echo(_json_dumps(payload, ensure_ascii=False, indent=2))
     else:
         typer.echo(f"URI: {abs_uri}")
-        typer.echo(f"Metadata: {section.metadata}")
+        typer.echo(f"Metadata: {payload['metadata']}")
         if outgoing:
             typer.echo("Outgoing:")
             for e in outgoing:
@@ -786,10 +738,9 @@ def context(
 
 
 def _edge_type(src_uri: str, target_uri: str, section) -> str:
-    for d in section.directives:
-        if d.target_uri == target_uri:
-            return d.type
-    return "ref"
+    from mdbind.graph_queries import edge_type
+
+    return edge_type(src_uri, target_uri, section)
 
 
 # ---------------------------------------------------------------------------
@@ -826,11 +777,13 @@ def backlinks(
         typer.echo(f"Error: URI '{abs_uri}' not found in index.", err=True)
         raise typer.Exit(code=1)
 
-    bl = sorted(graph.incoming_edges.get(abs_uri, set()))
-    result = [{"uri": s, "type": _edge_type(s, abs_uri, graph.index.sections.get(s))} for s in bl]
+    from mdbind.graph_queries import backlinks_payload
+
+    payload = backlinks_payload(graph, abs_uri)
+    result = payload["backlinks"]
 
     if json_output:
-        typer.echo(_json_dumps({"uri": abs_uri, "backlinks": result}, ensure_ascii=False, indent=2))
+        typer.echo(_json_dumps(payload, ensure_ascii=False, indent=2))
     else:
         if not result:
             typer.echo(f"No backlinks found for '{abs_uri}'.")
@@ -919,7 +872,6 @@ def impact(
     """
     Returns all sections that depend (directly or indirectly) on this URI via reverse BFS.
     """
-    from collections import deque
     from mdbind.index import index_repository
 
     file_path_str, section_id = _split_uri(uri)
@@ -938,31 +890,14 @@ def impact(
         typer.echo(f"Error: URI '{abs_uri}' not found in index.", err=True)
         raise typer.Exit(code=1)
 
-    # BFS on reverse graph (incoming edges)
-    direct = sorted(graph.incoming_edges.get(abs_uri, set()))
-    visited = set(direct) | {abs_uri}
-    queue = deque(direct)
-    indirect: list[str] = []
+    from mdbind.graph_queries import impact_payload
 
-    while queue:
-        current = queue.popleft()
-        for parent in graph.incoming_edges.get(current, set()):
-            if parent not in visited:
-                visited.add(parent)
-                indirect.append(parent)
-                queue.append(parent)
-
-    indirect.sort()
-
-    direct_out = [{"uri": u} for u in direct]
-    indirect_out = [{"uri": u} for u in indirect]
+    payload = impact_payload(graph, abs_uri)
+    direct_out, indirect_out = payload["direct"], payload["indirect"]
+    direct, indirect = direct_out, indirect_out
 
     if json_output:
-        typer.echo(_json_dumps({
-            "uri": abs_uri,
-            "direct": direct_out,
-            "indirect": indirect_out,
-        }, ensure_ascii=False, indent=2))
+        typer.echo(_json_dumps(payload, ensure_ascii=False, indent=2))
     else:
         if not direct and not indirect:
             typer.echo(f"No sections depend on '{abs_uri}'.")
@@ -1291,114 +1226,16 @@ def query(
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1)
 
-    # --- Tokenizer ---
-    _TOKEN_RE = re.compile(
-        r'\(|\)|AND\b|OR\b|NOT\b|[^\s()]+',
-        re.IGNORECASE,
-    )
-
-    def _tokenize(expr: str) -> list[str]:
-        return _TOKEN_RE.findall(expr)
-
-    def _field_value(section, key: str):
-        metadata = section.metadata
-        if key in ("section", "id"):
-            return metadata.get("id", "")
-        if key in ("path", "file"):
-            return section.file_path
-        if key == "heading":
-            return section.raw.heading_text
-        return metadata.get(key, "")
-
-    # --- Predicate evaluator (reuses search logic) ---
-    def _eval_predicate(pred: str, section) -> bool:
-        metadata = section.metadata
-        tag_m = re.match(r"^tag:(.+)$", pred)
-        sub_m = re.match(r"^([^~=]+)~=(.+)$", pred)
-        exact_m = re.match(r"^([^~=]+)=(.+)$", pred)
-        if tag_m:
-            tag_val = tag_m.group(1)
-            tags = metadata.get("tags", [])
-            if isinstance(tags, str):
-                tags = [t.strip() for t in tags.split(",")]
-            return tag_val in tags
-        if sub_m:
-            key, val = sub_m.group(1), sub_m.group(2)
-            if val.startswith("/") and val.endswith("/") and len(val) >= 2:
-                pattern = val[1:-1]
-                return re.search(pattern, str(_field_value(section, key))) is not None
-            return val.lower() in str(_field_value(section, key)).lower()
-        if exact_m:
-            key, val = exact_m.group(1), exact_m.group(2)
-            return str(_field_value(section, key)) == val
-        return False
-
-    # --- Recursive descent parser ---
-    class _Parser:
-        def __init__(self, tokens: list[str]) -> None:
-            self.tokens = tokens
-            self.pos = 0
-
-        def peek(self) -> str | None:
-            return self.tokens[self.pos] if self.pos < len(self.tokens) else None
-
-        def consume(self) -> str:
-            tok = self.tokens[self.pos]
-            self.pos += 1
-            return tok
-
-        def parse_expr(self):
-            left = self.parse_term()
-            while self.peek() and self.peek().upper() == "OR":
-                self.consume()
-                right = self.parse_term()
-                left_fn = left
-                right_fn = right
-                left = lambda section, l=left_fn, r=right_fn: l(section) or r(section)
-            return left
-
-        def parse_term(self):
-            left = self.parse_factor()
-            while self.peek() and self.peek().upper() == "AND":
-                self.consume()
-                right = self.parse_factor()
-                left_fn = left
-                right_fn = right
-                left = lambda section, l=left_fn, r=right_fn: l(section) and r(section)
-            return left
-
-        def parse_factor(self):
-            tok = self.peek()
-            if tok is None:
-                return lambda section: True
-            if tok.upper() == "NOT":
-                self.consume()
-                inner = self.parse_factor()
-                return lambda section, f=inner: not f(section)
-            if tok == "(":
-                self.consume()
-                expr = self.parse_expr()
-                if self.peek() == ")":
-                    self.consume()
-                return expr
-            pred = self.consume()
-            return lambda section, p=pred: _eval_predicate(p, section)
+    from mdbind.graph_queries import compile_query, query_results
 
     try:
-        tokens = _tokenize(expression)
-        parser = _Parser(tokens)
-        matcher = parser.parse_expr()
+        matcher = compile_query(expression)
     except Exception as exc:
         typer.echo(f"Error parsing expression: {exc}", err=True)
         raise typer.Exit(code=1)
 
     try:
-        results = sorted(
-            [{"uri": uri, "metadata": section.metadata}
-             for uri, section in graph.index.sections.items()
-             if matcher(section)],
-            key=lambda r: r["uri"],
-        )
+        results = query_results(graph, matcher)
     except re.error as exc:
         typer.echo(f"Error parsing expression: invalid regex: {exc}", err=True)
         raise typer.Exit(code=1)
@@ -2392,3 +2229,78 @@ def index_status(
     """Show which commit the projection was built from, compared with head."""
 
     _echo_projection_status(_projection_for(data, project).status_dict(), json_output)
+
+
+# ---------------------------------------------------------------------------
+# Memory Server migration (B-069): mdb import, mdb export
+# Admin commands on the data directory, like `mdb index`. The remote client
+# (`mdb import` over HTTP) arrives with B-067.
+# ---------------------------------------------------------------------------
+
+
+@app.command("import")
+def import_cmd(
+    data: Path = _DATA_OPTION,
+    project: str = typer.Option(..., "--project", help="New project ID."),
+    source: Path = typer.Option(..., "--source", help="Source Git repository (working tree or bare)."),
+    path: str = typer.Option(..., "--path", help="Directory of the source repository holding the memory, e.g. scrum."),
+    layout: Optional[Path] = typer.Option(None, "--layout", help="YAML layout file (.mdb/memory.yaml) for the project."),
+    ref: str = typer.Option("HEAD", "--ref", help="Source ref whose first-parent history is replayed."),
+    repo_name: Optional[str] = typer.Option(None, "--repo-name", help="Repository name used in Code-Ref trailers (default: source directory name)."),
+    identity: str = typer.Option("MdBind Import <mdb@localhost>", "--identity", help="Author 'Name <email>' of the final layout commit."),
+    json_output: bool = typer.Option(False, "--json", help="Output JSON (includes the commit mapping)."),
+):
+    """Import a directory of a Git repository, with its history, as a new project memory."""
+
+    import yaml
+
+    from mdbind.platform.auth import parse_identity
+    from mdbind.platform.migration import MigrationError, import_memory
+
+    try:
+        importer = parse_identity(identity)
+        layout_data = None
+        if layout is not None:
+            layout_data = yaml.safe_load(layout.read_text(encoding="utf-8")) or {}
+            if not isinstance(layout_data.get("artifact_types"), dict):
+                raise ValueError("--layout must define 'artifact_types'")
+        report = import_memory(
+            data.resolve(), project, source, path, importer,
+            layout=layout_data, ref=ref, repo_name=repo_name,
+        )
+    except (MigrationError, ValueError, OSError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1)
+    for warning in report.warnings:
+        typer.echo(f"Warning: {warning}", err=True)
+    if json_output:
+        typer.echo(_json_dumps(report.to_dict(), indent=2))
+        return
+    typer.echo(f"Imported {len(report.commits)} commit(s) of {report.repo_name}:{report.path} into project '{project}'")
+    typer.echo(f"head: {report.head}")
+    if report.layout_commit:
+        typer.echo(f"layout commit: {report.layout_commit}")
+
+
+@app.command("export")
+def export_cmd(
+    data: Path = _DATA_OPTION,
+    project: str = typer.Option(..., "--project", help="Project ID."),
+    out: Path = typer.Option(..., "--out", help="Output directory (must be empty or absent)."),
+    at: Optional[str] = typer.Option(None, "--at", help="Memory commit or ref (default: head of main)."),
+    include_meta: bool = typer.Option(False, "--include-meta", help="Also write the .mdb/ layout and counters."),
+    json_output: bool = typer.Option(False, "--json", help="Output JSON."),
+):
+    """Write the memory files of a project (head or --at) back to a directory."""
+
+    from mdbind.platform.migration import MigrationError, export_memory
+
+    try:
+        report = export_memory(data.resolve(), project, out, at=at, include_meta=include_meta)
+    except (MigrationError, OSError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1)
+    if json_output:
+        typer.echo(_json_dumps(report.to_dict(), indent=2))
+        return
+    typer.echo(f"Exported {len(report.files)} file(s) of '{project}' at {report.commit} to {report.out}")

@@ -207,9 +207,10 @@ auth
 | `mdb init` | Initialize project workspace/memory from signed zip package |
 | `mdb check-session-hook` | Verify agent session rules hook configuration and display secret canary phrase |
 | `mdb session-hook` | Command group to inject or remove agent session instruction rules hooks |
-| `mdb serve` | Run the Memory Server HTTP/JSON API (preview, needs `mdbind[server]`) |
+| `mdb serve` | Run the Memory Server: HTTP/JSON API and MCP endpoint (preview, needs `mdbind[server]`) |
 | `mdb serve token create/list/revoke` | Manage team-mode API tokens |
 | `mdb index rebuild/status` | Rebuild or inspect a server project's disposable SQLite projection |
+| `mdb import` / `mdb export` | Move an in-repo memory (with its Git history) into the server, and back to files |
 
 All commands accept `--json` for machine-readable output.  
 All outputs are deterministic and JSON-serializable. All URIs are stable across sessions.
@@ -303,14 +304,18 @@ All routes live under `/v1` and return JSON:
 
 | Route | Purpose |
 |---|---|
-| `GET /v1/health` | Liveness, version, mode (always public) |
-| `GET /v1/schema` | Command schema (version 1.1) |
+| `GET /v1/health` | Liveness, version, mode, MCP availability (always public) |
+| `GET /v1/schema` | Command schema (version 1.2) |
 | `GET /v1/projects`, `POST /v1/projects` | List / create projects (`{"project": "demo"}`) |
 | `POST /v1/projects/{project}/commands/{command}` | Run a command; the body holds its parameters |
 
 Commands: `artifact.create`, `artifact.get`, `artifact.update`,
-`artifact.transition`, `artifact.record_execution`, `artifact.list`, and
-`memory.search`. The response body is always the command envelope (`ok`,
+`artifact.transition`, `artifact.record_execution`, `artifact.list`,
+`memory.search`, and the graph reads `memory.context`, `memory.query`,
+`memory.tree`, `memory.backlinks`, `memory.impact` (same payloads as the 1.x
+`--json` commands, with repository-relative URIs such as
+`backlog/B-065.md#B-065` or a bare artifact ID, and an optional `at` commit).
+The response body is always the command envelope (`ok`,
 `new_commit`, `author`, `conflicts`, `error`, `data`); the HTTP status follows
 `error.type` (400 invalid, 401/403 auth, 404 not found, 409 conflict, 422
 validation, 503 retry).
@@ -335,6 +340,40 @@ mdb serve token revoke tok-1a2b3c4d --data ~/.mdb-server   # applies immediately
 ```
 
 Put a TLS-terminating reverse proxy in front of a team server.
+
+**MCP for coding agents.** The same server exposes `/mcp` (MCP streamable
+HTTP). Tools are generated from the command schema (`artifact_create`,
+`artifact_get`, `memory_context`, ..., plus `project_list`) and return the
+same envelopes as HTTP; a failed command, such as a `conflict`, is a tool
+error carrying the typed envelope and the diff. Agents read first, pass the
+returned `commit` as `base_commit` when writing, and may pass `code_ref`
+(`<repo>@<sha>`). Authentication is the HTTP one. With Claude Code:
+
+```bash
+claude mcp add --transport http mdbind http://127.0.0.1:8765/mcp
+# team mode:
+claude mcp add --transport http mdbind https://memory.example.com/mcp \
+  --header "Authorization: Bearer $MDB_TOKEN"
+```
+
+**Import and export.** Move an existing memory such as `scrum/` into the
+server with its history, and back to files at any time:
+
+```bash
+mdb import --data ~/.mdb-server --project mdbind --source . --path scrum \
+  [--layout layout.yaml] [--ref main] [--repo-name mdbind]
+mdb export --data ~/.mdb-server --project mdbind --out /tmp/scrum-copy [--at SHA] [--include-meta]
+```
+
+`mdb import` replays the first-parent history of `--path` (the commits
+`git log --first-parent -- PATH` lists), preserving authors, dates, and
+messages, and adds `Code-Ref: <repo>@<sha>` and `Mdb-Import: <sha>` trailers
+as initial anchors; a final commit adds the `.mdb/` layout (default
+`B -> backlog`) and ID counters. The project appears only when the import is
+complete, and an existing project is refused. `mdb export` writes the files
+of head (or `--at`) to an empty directory, leaving `.mdb/` out unless
+`--include-meta`. Uncommitted files are not imported (a warning lists them);
+shallow clones and directories with submodules are refused.
 
 **Projection.** `artifact.list` and `memory.search` read a disposable SQLite
 index (`<data>/projections/<project>.sqlite`) that the server keeps in step

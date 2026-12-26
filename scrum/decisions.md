@@ -7,7 +7,7 @@ record_type: decision-log
 status: active
 owner: gresendesa
 created: "2026-04-08"
-last_updated: "2026-11-17"
+last_updated: "2026-12-26"
 ```
 
 [@ref: architecture log](architecture.md#project-architecture)
@@ -15,7 +15,7 @@ last_updated: "2026-11-17"
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-11-17
+Last updated: 2026-12-26
 
 ## Purpose
 
@@ -33,6 +33,62 @@ Record the history of decisions about memory architecture and process governance
 - Future review:
 
 ## History
+
+---
+
+- ID: DEC-011
+- Date: 2026-11-19
+- Status: approved (PO accepted SPR-2026-34 on 2026-12-26)
+- Context: B-066 needed an MCP transport that cannot diverge from HTTP, and
+  the graph reads it lists (`context`, `query`, `tree`, `backlinks`,
+  `impact`) did not exist on the server. B-069 needed a reversible way to move
+  `scrum/` with its history into a project memory.
+- Decision:
+  1. MCP stack: official MCP Python SDK (`mcp>=2.3,<3`) in the
+     `mdbind[server]` extra. Low-level `Server` (not the decorator API), so
+     tools are generated from `COMMANDS` with the command parameter schema as
+     `inputSchema`; streamable HTTP mounted at `/mcp` on the same Starlette
+     app, stateless, JSON responses, session manager run in the app lifespan.
+     The SDK's low-level server does not validate `inputSchema`; the command
+     service remains the only validator.
+  2. Tool names replace dots with underscores (`artifact_create`); the
+     adapter adds only `project_list` and agent guidance text. A tool result
+     is the HTTP envelope as JSON text and as `structuredContent`; a failed
+     command is `isError: true` with the same envelope (conflicts carry the
+     diff).
+  3. One authentication helper (`platform/auth.py`) for `/v1` and `/mcp`.
+     Team mode rejects `/mcp` at the HTTP level (401 with
+     `WWW-Authenticate: Bearer`, 403 when revoked) and binds the token owner
+     as author on every call. Local mode enables the SDK's DNS-rebinding
+     protection on `/mcp` (loopback hosts only). OAuth stays out of scope.
+  4. Command schema 1.2 (additive): `memory.context|query|tree|backlinks|impact`
+     with the 1.x `--json` payloads from `mdbind/graph_queries.py` (shared
+     with the CLI), repository-relative URIs, `uri` as `path.md#id` or a bare
+     artifact ID, optional `at`. The section graph of a commit is built from
+     a checkout in `<data>/tmp` and cached per `(repository, commit)` in an
+     in-process LRU (8 entries).
+  5. Import replays the first-parent history of one directory: a source
+     commit is replayed when its subtree differs from its first parent's
+     (the `git log --first-parent -- PATH` set); the memory tree is that
+     subtree copied object by object; author, committer, dates, time zones,
+     and message are kept, plus `Code-Ref: <repo>@<sha>` and
+     `Mdb-Import: <sha>`. A final importer commit adds `.mdb/memory.yaml` and
+     `.mdb/ids.yaml` when absent. Build in `<data>/tmp`, then rename into
+     `projects/`. `mdb import` / `mdb export` are admin commands on the data
+     directory in this sprint; the remote client form arrives with B-067.
+- Impact: Agents can use the Memory Server through MCP with the same
+  semantics as HTTP. The 2.0 client (B-067) can reuse the graph read commands
+  and the import path. The 1.x CLI contract is unchanged; `GET /v1/health`
+  gains an additive `mcp` field and envelopes report `schema_version` 1.2.
+- Files affected: `pyproject.toml`, `src/mdbind/__init__.py`,
+  `src/mdbind/cli.py`, `src/mdbind/graph_queries.py`,
+  `src/mdbind/platform/{auth,graph_reads,mcp_adapter,migration,schema,server,service}.py`,
+  tests `test_cli_version.py`, `test_graph_queries_characterization.py`,
+  `test_platform_graph_reads.py`, `test_platform_mcp.py`,
+  `test_platform_migration.py`, `test_platform_boundaries.py`.
+- Future review: MCP resources/prompts if agents need them; incremental graph
+  updates instead of per-commit rebuilds (B-073); importing several paths or
+  following renames across directories.
 
 ---
 

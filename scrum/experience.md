@@ -7,7 +7,7 @@ record_type: experience-log
 status: active
 owner: gresendesa
 created: "2026-04-08"
-last_updated: "2026-11-17"
+last_updated: "2026-12-26"
 ```
 
 [@ref: schema-backed memory backlog](backlog/B-037.md#B-037)
@@ -16,7 +16,7 @@ last_updated: "2026-11-17"
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-11-17
+Last updated: 2026-12-26
 
 ## Purpose
 
@@ -36,6 +36,50 @@ Record observed problems in the development process, their causes, and how to pr
 - Owner:
 
 ## Records
+
+---
+
+- ID: EXP-008
+- Date: 2026-12-26
+- Context: SPR-2026-34 / B-066, B-069 (acceptance review)
+- Problem: A backtracking regex in `memory.query` froze the whole server; a
+  regex with parentheses, such as `/^(todo|done)$/`, returned no results with
+  `ok: true`; `mdb import` crashed with a traceback on shallow clones and
+  submodules and did not report ignored uncommitted files.
+- Impact: Any client could stop the service for everyone, and an agent could
+  conclude that existing items did not exist.
+- Root cause: The 1.x query code was exposed on a shared server without
+  reviewing it for untrusted input; Python `re` holds the GIL and has no
+  timeout. The tokenizer split regexes at parentheses and leftover tokens were
+  ignored. Characterization tests pinned the existing output, defects included.
+- Corrective action: Regex search with a time limit per query, regex tokens
+  kept whole, malformed expressions rejected by the server, typed import
+  errors, and an uncommitted-files warning; 15 new tests.
+- Preventive action: Reads moved from the CLI to the server are tested with
+  hostile input, and acceptance measures simultaneous clients.
+- Status: resolved
+- Owner: gresendesa
+
+---
+
+- ID: EXP-007
+- Date: 2026-11-19
+- Context: SPR-2026-34 / B-069 (manual validation)
+- Problem: `mdb import` without `--json` crashed with `AttributeError`
+  (`report.repo`) after the import had completed, so the command exited with
+  a traceback although the project was created correctly.
+- Impact: A successful import looked failed to a human operator; a retry
+  would then be refused with "project already exists".
+- Root cause: The human-readable summary used a field name that does not
+  exist on `ImportReport` (`repo_name`). The CLI test only exercised `--json`,
+  so the text branch was never executed by automated tests.
+- Corrective action: Fixed the field name; `test_cli_import_export` now runs
+  the text branch and checks its summary line.
+- Preventive action: CLI tests for new commands cover both the `--json` and
+  the text output branch. Manual validation keeps running the commands as a
+  human would (without `--json`).
+- Status: resolved
+- Owner: gresendesa
 
 ---
 

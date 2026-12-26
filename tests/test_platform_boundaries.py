@@ -46,3 +46,18 @@ def test_projection_port_has_no_authoritative_write_method() -> None:
     assert set(Projection.__dict__) >= {"rebuild", "status", "locate"}
     assert "write" not in Projection.__dict__
     assert "update" not in Projection.__dict__
+
+
+def test_1x_cli_loads_no_server_dependencies() -> None:
+    """`import mdbind.cli` (and the graph builders) must not load Starlette, uvicorn, or MCP."""
+
+    import subprocess
+    import sys
+
+    code = (
+        "import sys, mdbind.cli, mdbind.graph_queries, mdbind.platform; "
+        "bad = [m for m in ('starlette', 'uvicorn', 'mcp', 'mcp_types') if m in sys.modules]; "
+        "print(','.join(bad))"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
+    assert out.strip() == ""

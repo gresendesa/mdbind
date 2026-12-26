@@ -11,22 +11,25 @@ Routes (all JSON, under ``/v1``):
 - ``POST /v1/projects/{project}/commands/{command}``: one generic dispatcher
   for every entry of :data:`mdbind.platform.schema.COMMANDS`. The body holds the
   command parameters; the response body is always the command envelope.
+- ``/mcp``: MCP streamable HTTP endpoint (B-066), tools generated from the same
+  commands; see :mod:`mdbind.platform.mcp_adapter`.
 
 Modes:
 
 - ``local`` (default): loopback only, no authentication. The author comes from
   ``X-Mdb-Author: Name <email>`` or the server identity.
-- ``team``: ``Authorization: Bearer <token>`` on every route except health.
+- ``team``: ``Authorization: Bearer <token>`` on every route except health
+  (including ``/mcp``).
   The token owner is the commit author; ``X-Mdb-Author`` is ignored.
 """
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import ipaddress
 import json
 import logging
-import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -39,6 +42,8 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
+from .auth import Rejected as _Reject
+from .auth import authenticate, parse_identity  # noqa: F401 - parse_identity is public here
 from .commands import CommandError, CommandRequest, CommandResult, ValidationReport
 from .git import Signature
 from .projection_sqlite import ProjectionRegistry
@@ -69,18 +74,8 @@ STATUS_BY_ERROR: dict[str | None, int] = {
     "retry_exhausted": 503,
 }
 
-_AUTHOR = re.compile(r"^\s*([^<>]+?)\s*<([^<>]*)>\s*$")
-
-
 class ServerConfigError(ValueError):
     """The server refuses to start with this configuration."""
-
-
-def parse_identity(value: str) -> Signature:
-    match = _AUTHOR.match(value or "")
-    if not match:
-        raise ValueError(f"identity must be 'Name <email>', got {value!r}")
-    return Signature(match.group(1), match.group(2))
 
 
 def is_loopback(host: str) -> bool:
@@ -100,6 +95,7 @@ class ServerConfig:
     team: bool = False
     identity: Signature = Signature("MdBind Server", "mdb@localhost")
     max_body: int = DEFAULT_MAX_BODY
+    mcp: bool = True
 
     @property
     def mode(self) -> str:
@@ -163,13 +159,6 @@ def _envelope(
     )
 
 
-class _Reject(Exception):
-    def __init__(self, error_type: str, detail: str) -> None:
-        super().__init__(detail)
-        self.error_type = error_type
-        self.detail = detail
-
-
 class MemoryServer:
     """Builds the Starlette application around one command service."""
 
@@ -193,16 +182,35 @@ class MemoryServer:
             )
         self.service = service
         self.store = service.store
+        routes = [
+            Route("/v1/health", self.health, methods=["GET"]),
+            Route("/v1/schema", self.schema, methods=["GET"]),
+            Route("/v1/projects", self.list_projects, methods=["GET"]),
+            Route("/v1/projects", self.create_project, methods=["POST"]),
+            Route("/v1/projects/{project}/commands/{command}", self.command, methods=["POST"]),
+        ]
+        self.mcp = None
+        if config.mcp:
+            try:
+                from .mcp_adapter import MCP_PATH, McpAdapter
+            except ImportError as exc:  # older install of the extra without 'mcp'
+                _log.warning("MCP disabled: %s (pip install 'mdbind[server]')", exc)
+            else:
+                self.mcp = McpAdapter(self)
+                routes.append(Route(MCP_PATH, self.mcp.endpoint, methods=["GET", "POST", "DELETE"]))
         self.app = Starlette(
-            routes=[
-                Route("/v1/health", self.health, methods=["GET"]),
-                Route("/v1/schema", self.schema, methods=["GET"]),
-                Route("/v1/projects", self.list_projects, methods=["GET"]),
-                Route("/v1/projects", self.create_project, methods=["POST"]),
-                Route("/v1/projects/{project}/commands/{command}", self.command, methods=["POST"]),
-            ],
+            routes=routes,
             exception_handlers={HTTPException: self._http_error, Exception: self._internal_error},
+            lifespan=self._lifespan,
         )
+
+    @contextlib.asynccontextmanager
+    async def _lifespan(self, app):
+        if self.mcp is None:
+            yield
+            return
+        async with self.mcp.lifespan():
+            yield
 
     # -- plumbing --------------------------------------------------------------------------
 
@@ -216,27 +224,13 @@ class MemoryServer:
         _log.exception("internal error on %s %s", request.method, request.url.path)
         return _respond(_envelope("http", error=("internal_error", "internal server error")))
 
-    def _author(self, request: Request) -> Signature:
-        """Authenticate the caller and return the commit author."""
+    def authenticate(self, headers) -> Signature:
+        """Authenticate the caller (shared by /v1 and /mcp) and return the commit author."""
 
-        if self.config.team:
-            header = request.headers.get("authorization", "")
-            scheme, _, token = header.partition(" ")
-            check = self.tokens.check(token.strip() if scheme.lower() == "bearer" else None)
-            if check.status == "missing":
-                raise _Reject("unauthorized", "missing bearer token")
-            if check.status == "invalid":
-                raise _Reject("unauthorized", "invalid token")
-            if check.status == "revoked":
-                raise _Reject("forbidden", "token revoked")
-            return check.record.owner
-        header = request.headers.get("x-mdb-author")
-        if header:
-            try:
-                return parse_identity(header)
-            except ValueError as exc:
-                raise _Reject("invalid_request", f"X-Mdb-Author: {exc}") from exc
-        return self.config.identity
+        return authenticate(headers, team=self.config.team, tokens=self.tokens, identity=self.config.identity)
+
+    def _author(self, request: Request) -> Signature:
+        return self.authenticate(request.headers)
 
     async def _body(self, request: Request) -> dict[str, Any]:
         limit = self.config.max_body
@@ -262,7 +256,7 @@ class MemoryServer:
 
     async def health(self, request: Request) -> Response:
         return _document({"status": "ok", "version": self.version, "mode": self.config.mode,
-                          "schema_version": command_schema()["version"]})
+                          "schema_version": command_schema()["version"], "mcp": self.mcp is not None})
 
     async def schema(self, request: Request) -> Response:
         try:

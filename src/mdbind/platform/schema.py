@@ -11,6 +11,11 @@ Version history:
   disposable SQLite projection; transport error types ``unauthorized``,
   ``forbidden``, ``project_exists``, ``payload_too_large`` and ``internal_error``. Every 1.0
   request is accepted unchanged and returns the same envelope.
+- 1.2 (SPR-2026-34, additive): graph reads ``memory.context``, ``memory.query``,
+  ``memory.tree``, ``memory.backlinks`` and ``memory.impact`` with the 1.x
+  ``--json`` payloads, repository-relative URIs, and an optional ``at``
+  commit. Every 1.1 request is accepted unchanged and returns the same
+  envelope apart from ``schema_version``.
 """
 
 from __future__ import annotations
@@ -20,7 +25,7 @@ from typing import Any, Mapping
 
 import jsonschema
 
-COMMAND_SCHEMA_VERSION = "1.1"
+COMMAND_SCHEMA_VERSION = "1.2"
 
 _ARTIFACT_ID = {"type": "string", "pattern": "^[A-Z][A-Z0-9]*-[0-9]+$"}
 _SECTIONS = {
@@ -36,6 +41,16 @@ _COMMON = {
         "pattern": r"^[^\s@]+@[0-9a-f]{7,64}(\+dirty)?$",
     },
 }
+_SECTION_URI = {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 1000,
+    "description": (
+        "Section to start from: a repository-relative URI 'path.md#section-id' "
+        "(for example 'backlog/B-065.md#B-065') or a bare artifact ID ('B-065')."
+    ),
+}
+_AT = {"type": "string", "description": "Commit SHA or ref to read; default: head of main."}
 _BASE_COMMIT = {
     "type": "string",
     "pattern": "^[0-9a-f]{40}$",
@@ -155,6 +170,77 @@ COMMANDS: dict[str, dict[str, Any]] = {
                 "project": _COMMON["project"],
                 "query": {"type": "string", "minLength": 1, "maxLength": 1000},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 20},
+            },
+        },
+    },
+
+    # -- 1.2: graph reads over the section graph of one commit ------------------------------
+    "memory.context": {
+        "mutating": False,
+        "graph": True,
+        "description": "Metadata, outgoing and incoming edges of one section (1.x 'mdb context --json').",
+        "parameters": {
+            "type": "object",
+            "required": ["project", "uri"],
+            "additionalProperties": False,
+            "properties": {"project": _COMMON["project"], "uri": _SECTION_URI, "at": _AT},
+        },
+    },
+    "memory.backlinks": {
+        "mutating": False,
+        "graph": True,
+        "description": "Sections that reference a section, with the edge type (1.x 'mdb backlinks --json').",
+        "parameters": {
+            "type": "object",
+            "required": ["project", "uri"],
+            "additionalProperties": False,
+            "properties": {"project": _COMMON["project"], "uri": _SECTION_URI, "at": _AT},
+        },
+    },
+    "memory.impact": {
+        "mutating": False,
+        "graph": True,
+        "description": "Direct and indirect dependents of a section (1.x 'mdb impact --json').",
+        "parameters": {
+            "type": "object",
+            "required": ["project", "uri"],
+            "additionalProperties": False,
+            "properties": {"project": _COMMON["project"], "uri": _SECTION_URI, "at": _AT},
+        },
+    },
+    "memory.tree": {
+        "mutating": False,
+        "graph": True,
+        "description": "Dependency tree of a section; 'refs' walks incoming edges (1.x 'mdb tree --json').",
+        "parameters": {
+            "type": "object",
+            "required": ["project", "uri"],
+            "additionalProperties": False,
+            "properties": {
+                "project": _COMMON["project"],
+                "uri": _SECTION_URI,
+                "at": _AT,
+                "refs": {"type": "boolean", "default": False},
+                "depth": {"type": "integer", "minimum": 0, "maximum": 50},
+            },
+        },
+    },
+    "memory.query": {
+        "mutating": False,
+        "graph": True,
+        "description": (
+            "Boolean metadata query over all sections (1.x 'mdb query --json'): predicates "
+            "key=value, key~=value, key~=/regex/, tag:value combined with AND, OR, NOT, parentheses. "
+            "'path' is repository-relative. A regex cannot contain spaces (use \\s) and has a time limit."
+        ),
+        "parameters": {
+            "type": "object",
+            "required": ["project", "expression"],
+            "additionalProperties": False,
+            "properties": {
+                "project": _COMMON["project"],
+                "expression": {"type": "string", "maxLength": 1000},
+                "at": _AT,
             },
         },
     },

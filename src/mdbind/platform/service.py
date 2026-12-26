@@ -47,6 +47,7 @@ from .git import (
     RefLockedError,
     Signature,
 )
+from .graph_reads import GraphCache, GraphReadError, run_graph_read
 from .identity import ArtifactIdentity, MemoryIdentity, RepositoryIdentity
 from .markdown_doc import append_to_section, replace_section, section_map, split_sections
 from .projection_sqlite import ProjectionQueryError, ProjectionRegistry
@@ -96,12 +97,14 @@ class MemoryCommandService:
         clock: Callable[[], float] = time.time,
         max_attempts: int = 25,
         projections: ProjectionRegistry | None = None,
+        graphs: GraphCache | None = None,
     ) -> None:
         self.store = store
         self.validator = validator or TreeValidator()
         self.clock = clock
         self.max_attempts = max_attempts
         self.projections = projections or ProjectionRegistry(store.data_dir / "projections")
+        self.graphs = graphs or GraphCache(store.data_dir / "tmp")
 
     # -- entry point ----------------------------------------------------------
 
@@ -122,6 +125,8 @@ class MemoryCommandService:
 
         if COMMANDS[request.name].get("projection"):
             return self._read_projection(request, repo, params)
+        if COMMANDS[request.name].get("graph"):
+            return self._read_graph(request, repo, params)
         if not COMMANDS[request.name]["mutating"]:
             return self._read(request, repo, params)
         if request.author is None:
@@ -188,6 +193,36 @@ class MemoryCommandService:
         return CommandResult(
             command=request.name,
             identities=tuple(self._identity(project, i) for i in ids),
+            affected_files=(),
+            previous_commit=None,
+            new_commit=None,
+            validation=ValidationReport(valid=True),
+            project=project,
+            attempts=1,
+            data=data,
+        )
+
+    def _read_graph(self, request: CommandRequest, repo: GitRepository, params: dict) -> CommandResult:
+        project = params["project"]
+        try:
+            commit = repo.resolve_commit(params.get("at") or MAIN_REF)
+            try:
+                types = self._layout(repo, commit)
+            except NotFoundError:
+                types = {}  # only bare artifact IDs need the layout
+            data = run_graph_read(request.name, self.graphs.get(repo, commit), params, types)
+        except NotFoundError as exc:
+            return self._failure(request, project, "not_found", str(exc))
+        except GraphReadError as exc:
+            return self._failure(request, project, exc.error_type, exc.detail)
+        target = data.get("uri", "")
+        fragment = target.rpartition("#")[2] if "#" in target else ""
+        identities = (
+            (self._identity(project, fragment),) if re.match(r"^[A-Z][A-Z0-9]*-[0-9]+$", fragment) else ()
+        )
+        return CommandResult(
+            command=request.name,
+            identities=identities,
             affected_files=(),
             previous_commit=None,
             new_commit=None,

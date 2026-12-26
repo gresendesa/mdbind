@@ -1,0 +1,58 @@
+{
+  "context-intro": {
+    "exit_code": 0,
+    "output": "{\n  \"uri\": \"<ROOT>/intro.md#intro\",\n  \"metadata\": {\n    \"title\": \"Introducao\",\n    \"id\": \"intro\"\n  },\n  \"outgoing\": [\n    {\n      \"uri\": \"<ROOT>/conceitos.md#conceito-a\",\n      \"type\": \"ref\"\n    }\n  ],\n  \"incoming\": []\n}\n"
+  },
+  "context-conceito-a": {
+    "exit_code": 0,
+    "output": "{\n  \"uri\": \"<ROOT>/conceitos.md#conceito-a\",\n  \"metadata\": {\n    \"title\": \"Conceito A\",\n    \"id\": \"conceito-a\"\n  },\n  \"outgoing\": [\n    {\n      \"uri\": \"<ROOT>/sub/detalhe.md#detalhe\",\n      \"type\": \"include\"\n    }\n  ],\n  \"incoming\": [\n    {\n      \"uri\": \"<ROOT>/intro.md#intro\",\n      \"type\": \"incoming\"\n    }\n  ]\n}\n"
+  },
+  "backlinks-conceito-a": {
+    "exit_code": 0,
+    "output": "{\n  \"uri\": \"<ROOT>/conceitos.md#conceito-a\",\n  \"backlinks\": [\n    {\n      \"uri\": \"<ROOT>/intro.md#intro\",\n      \"type\": \"ref\"\n    }\n  ]\n}\n"
+  },
+  "backlinks-detalhe": {
+    "exit_code": 0,
+    "output": "{\n  \"uri\": \"<ROOT>/sub/detalhe.md#detalhe\",\n  \"backlinks\": [\n    {\n      \"uri\": \"<ROOT>/conceitos.md#conceito-a\",\n      \"type\": \"include\"\n    }\n  ]\n}\n"
+  },
+  "impact-detalhe": {
+    "exit_code": 0,
+    "output": "{\n  \"uri\": \"<ROOT>/sub/detalhe.md#detalhe\",\n  \"direct\": [\n    {\n      \"uri\": \"<ROOT>/conceitos.md#conceito-a\"\n    }\n  ],\n  \"indirect\": [\n    {\n      \"uri\": \"<ROOT>/intro.md#intro\"\n    }\n  ]\n}\n"
+  },
+  "impact-intro": {
+    "exit_code": 0,
+    "output": "{\n  \"uri\": \"<ROOT>/intro.md#intro\",\n  \"direct\": [],\n  \"indirect\": []\n}\n"
+  },
+  "tree-intro": {
+    "exit_code": 0,
+    "output": "{\"uri\": \"<ROOT>/intro.md#intro\", \"tree\": [{\"uri\": \"<ROOT>/conceitos.md#conceito-a\", \"type\": \"include\", \"depth\": null, \"children\": [{\"uri\": \"<ROOT>/sub/detalhe.md#detalhe\", \"type\": \"include\", \"depth\": null, \"children\": []}]}]}\n"
+  },
+  "tree-intro-depth1": {
+    "exit_code": 0,
+    "output": "{\"uri\": \"<ROOT>/intro.md#intro\", \"tree\": [{\"uri\": \"<ROOT>/conceitos.md#conceito-a\", \"type\": \"include\", \"depth\": 0, \"children\": []}]}\n"
+  },
+  "tree-detalhe-refs": {
+    "exit_code": 0,
+    "output": "{\"uri\": \"<ROOT>/sub/detalhe.md#detalhe\", \"tree\": [{\"uri\": \"<ROOT>/conceitos.md#conceito-a\", \"type\": \"incoming\", \"depth\": null, \"children\": [{\"uri\": \"<ROOT>/intro.md#intro\", \"type\": \"incoming\", \"depth\": null, \"children\": []}]}]}\n"
+  },
+  "query-and-not": {
+    "exit_code": 0,
+    "output": "{\n  \"expression\": \"section~=conceito AND NOT section=conceito-b\",\n  \"results\": [\n    {\n      \"uri\": \"<ROOT>/conceitos.md#conceito-a\",\n      \"metadata\": {\n        \"title\": \"Conceito A\",\n        \"id\": \"conceito-a\"\n      }\n    }\n  ]\n}\n"
+  },
+  "query-or-paren": {
+    "exit_code": 0,
+    "output": "{\n  \"expression\": \"(section=intro OR heading~=detalhe)\",\n  \"results\": [\n    {\n      \"uri\": \"<ROOT>/intro.md#intro\",\n      \"metadata\": {\n        \"title\": \"Introducao\",\n        \"id\": \"intro\"\n      }\n    },\n    {\n      \"uri\": \"<ROOT>/sub/detalhe.md#detalhe\",\n      \"metadata\": {\n        \"title\": \"Detalhe Tecnico\",\n        \"id\": \"detalhe\"\n      }\n    }\n  ]\n}\n"
+  },
+  "query-path-regex": {
+    "exit_code": 0,
+    "output": "{\n  \"expression\": \"path~=/sub/\",\n  \"results\": [\n    {\n      \"uri\": \"<ROOT>/sub/detalhe.md#detalhe\",\n      \"metadata\": {\n        \"title\": \"Detalhe Tecnico\",\n        \"id\": \"detalhe\"\n      }\n    }\n  ]\n}\n"
+  },
+  "query-empty": {
+    "exit_code": 0,
+    "output": "{\n  \"expression\": \"\",\n  \"results\": [\n    {\n      \"uri\": \"<ROOT>/conceitos.md#conceito-a\",\n      \"metadata\": {\n        \"title\": \"Conceito A\",\n        \"id\": \"conceito-a\"\n      }\n    },\n    {\n      \"uri\": \"<ROOT>/conceitos.md#conceito-b\",\n      \"metadata\": {\n        \"title\": \"Conceito B\",\n        \"id\": \"conceito-b\"\n      }\n    },\n    {\n      \"uri\": \"<ROOT>/intro.md#intro\",\n      \"metadata\": {\n        \"title\": \"Introducao\",\n        \"id\": \"intro\"\n      }\n    },\n    {\n      \"uri\": \"<ROOT>/sub/detalhe.md#detalhe\",\n      \"metadata\": {\n        \"title\": \"Detalhe Tecnico\",\n        \"id\": \"detalhe\"\n      }\n    }\n  ]\n}\n"
+  },
+  "get-intro": {
+    "exit_code": 0,
+    "output": "{\"uri\": \"<ROOT>/intro.md#intro\", \"file_path\": \"<ROOT>/intro.md\", \"source_start_line\": 1, \"source_end_line\": 8, \"content\": \"# Introducao\\n\\n```yaml\\nsection: intro\\ntitle: Introducao\\n```\\n\\nTexto de introducao. Veja [@ref: conceito-a](conceitos.md#conceito-a).\\n\"}\n"
+  }
+}

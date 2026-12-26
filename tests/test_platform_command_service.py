@@ -308,7 +308,9 @@ def test_command_schema_is_exportable():
     assert schema["version"] == COMMAND_SCHEMA_VERSION
     v10 = {"artifact.create", "artifact.get", "artifact.update", "artifact.transition",
            "artifact.record_execution"}
-    assert v10 | {"artifact.list", "memory.search"} == set(schema["commands"])  # 1.1 is additive
+    v11 = v10 | {"artifact.list", "memory.search"}  # 1.1 is additive
+    v12 = v11 | {"memory.context", "memory.query", "memory.tree", "memory.backlinks", "memory.impact"}
+    assert v12 == set(schema["commands"])  # 1.2 is additive
     json.dumps(schema)
 
 
