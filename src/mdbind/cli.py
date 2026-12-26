@@ -2072,6 +2072,9 @@ def serve(
         None, "--identity", help="Local-mode default author 'Name <email>'."
     ),
     max_body: int = typer.Option(1024 * 1024, "--max-body", help="Maximum JSON body size in bytes."),
+    public_url: Optional[str] = typer.Option(
+        None, "--public-url", help="External address of the server behind a proxy, used in download links."
+    ),
 ):
     """Start the Memory Server: HTTP/JSON API under /v1."""
 
@@ -2103,7 +2106,7 @@ def serve(
             raise typer.Exit(code=2)
     config = ServerConfig(
         data_dir=data.resolve(), host=host, port=port, team=team,
-        max_body=max_body or DEFAULT_MAX_BODY, **kwargs,
+        max_body=max_body or DEFAULT_MAX_BODY, public_url=public_url, **kwargs,
     )
     config.data_dir.mkdir(parents=True, exist_ok=True)
     server = MemoryServer(config)

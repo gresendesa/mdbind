@@ -93,6 +93,8 @@ Git storage -- push --> dedicated memory repository on any Git provider (B-076)
   commits locally first and pushes afterwards, so an unavailable provider does
   not block work. If the remote diverged, the server stops pushing and reports
   it; it never force-pushes (DEC-013).
+- **Read-only copies:** agents download the memory at one commit as plain
+  files, only when they ask. A copy is never a source of writes (B-078).
 - **Projection:** index for search, graph, Kanban, and metrics.
 
 The only local file the CLI writes in a code repository is `.mdb/remote.yaml`
@@ -189,6 +191,9 @@ owner: gresendesa
 - Local mode binds to localhost and needs no authentication.
 - Team mode requires a per-user token. The token owner becomes the author of
   each memory commit.
+- A download ticket gives access to one commit of one project for 5 minutes,
+  without the user token. It never appears in a URL and is refused after a
+  restart or after the token is revoked.
 - SaaS concerns (multi-tenancy, OAuth, billing) are out of scope.
 
 ## Migration

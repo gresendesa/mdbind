@@ -21,6 +21,25 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-26 - Read-only memory copy on demand
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-36 / B-078. Agents needed the memory as plain files and a
+  way to verify what a write changed.
+- Change: `platform/snapshots.py` (new): deterministic archive of a commit,
+  cache in memory, signed tickets. `authenticate` returns a `Caller` (author
+  and token ID), and `MemoryServer.run_command` receives it with the request.
+  The Git port gains `read_files` and `check_portable_tree`.
+- Contract impact: Command schema 1.4 (additive): read `memory.snapshot`, and
+  optional `return_diff` on mutating commands (`data.diff`,
+  `data.diff_truncated`). New route
+  `GET /v1/projects/{project}/snapshots/{commit}` with the header
+  `X-Mdb-Ticket`; new option `mdb serve --public-url`.
+- Flow impact: `memory.snapshot` -> archive built in one of two reserved
+  threads -> ticket -> download outside MCP -> signature, expiry, project,
+  commit, and token revocation checked. Nothing is written to the server disk.
+
 ### 2026-12-26 - Remote Git repository of the memory
 
 - Status: active

@@ -54,7 +54,7 @@ def _errors_for_tree(files: Files, work_dir: str | Path | None = None) -> frozen
 
 
 def read_tree(repo: GitRepository, commit_sha: str) -> dict[str, bytes]:
-    return {e.path: repo.read_blob(commit_sha, e.path).data for e in repo.list_tree(commit_sha)}
+    return repo.read_files(commit_sha)
 
 
 class TreeValidator:

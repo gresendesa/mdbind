@@ -3,7 +3,7 @@
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 ## Purpose
 
@@ -95,7 +95,7 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-075 | Single source for the package version | 3 | 1 (low) | done | [B-075](backlog/B-075.md) |
 | B-076 | Remote Git repository for the memory | 1 | 3 (high) | done | [B-076](backlog/B-076.md) |
 | B-077 | Per-project write queue and safe retries | 1 | 2 (medium) | done | [B-077](backlog/B-077.md) |
-| B-078 | Read-only memory copy on demand | 1 | 2 (medium) | todo (SPR-2026-36, before B-067) | [B-078](backlog/B-078.md) |
+| B-078 | Read-only memory copy on demand | 1 | 2 (medium) | done | [B-078](backlog/B-078.md) |
 | B-079 | Preserve metadata formatting on server writes | 1 | 2 (medium) | done | [B-079](backlog/B-079.md) |
 
 ### Obsolete

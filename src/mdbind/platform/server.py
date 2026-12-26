@@ -11,6 +11,9 @@ Routes (all JSON, under ``/v1``):
 - ``POST /v1/projects/{project}/commands/{command}``: one generic dispatcher
   for every entry of :data:`mdbind.platform.schema.COMMANDS`. The body holds the
   command parameters; the response body is always the command envelope.
+- ``GET  /v1/projects/{project}/snapshots/{commit}``: archive prepared by
+  ``memory.snapshot``. It takes the ticket in ``X-Mdb-Ticket``, in both modes,
+  and never the bearer token.
 - ``/mcp``: MCP streamable HTTP endpoint (B-066), tools generated from the same
   commands; see :mod:`mdbind.platform.mcp_adapter`.
 
@@ -19,13 +22,14 @@ Modes:
 - ``local`` (default): loopback only, no authentication. The author comes from
   ``X-Mdb-Author: Name <email>`` or the server identity.
 - ``team``: ``Authorization: Bearer <token>`` on every route except health
-  (including ``/mcp``).
+  and snapshot downloads (including ``/mcp``).
   The token owner is the commit author; ``X-Mdb-Author`` is ignored.
 """
 
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import functools
 import ipaddress
 import json
@@ -35,6 +39,8 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Mapping
 
+import anyio
+import anyio.to_thread
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
@@ -43,13 +49,22 @@ from starlette.responses import Response
 from starlette.routing import Route
 
 from .auth import Rejected as _Reject
-from .auth import authenticate, parse_identity  # noqa: F401 - parse_identity is public here
+from .auth import Caller, authenticate, parse_identity  # noqa: F401 - parse_identity is public here
 from .commands import CommandError, CommandRequest, CommandResult, ValidationReport
-from .git import Signature
+from .git import NotFoundError, Signature
 from .projection_sqlite import ProjectionRegistry
 from .remote_sync import RemoteSync
 from .schema import COMMANDS, InvalidRequest, command_schema, validate_parameters
 from .service import MemoryCommandService
+from .snapshots import (
+    COPY_ROOT,
+    TICKET_HEADER,
+    TicketError,
+    TicketSigner,
+    download_command,
+    parse_public_url,
+    request_base_url,
+)
 from .store import MemoryStore, ProjectExistsError, validate_project_id
 from .tokens import TokenStore
 from .validation import TreeValidator, _errors_for_tree
@@ -59,6 +74,7 @@ _log = logging.getLogger("mdbind.server")
 
 DEFAULT_PORT = 8765
 DEFAULT_MAX_BODY = 1024 * 1024  # 1 MiB
+MAX_SNAPSHOT_THREADS = 2  # downloads never take the threads of other reads
 
 STATUS_BY_ERROR: dict[str | None, int] = {
     None: 200,
@@ -101,6 +117,7 @@ class ServerConfig:
     max_body: int = DEFAULT_MAX_BODY
     mcp: bool = True
     write_queue_limit: int = DEFAULT_WRITE_QUEUE_LIMIT  # accepted writes per project (running + waiting)
+    public_url: str | None = None  # external address, when a proxy hides it from the requests
 
     @property
     def mode(self) -> str:
@@ -108,7 +125,13 @@ class ServerConfig:
 
 
 def check_config(config: ServerConfig, tokens: TokenStore) -> None:
-    """Refuse configurations that would expose memory without authentication."""
+    """Refuse invalid configurations and those that expose memory without authentication."""
+
+    if config.public_url is not None:
+        try:
+            parse_public_url(config.public_url)
+        except ValueError as exc:
+            raise ServerConfigError(str(exc)) from exc
 
     if not config.team and not is_loopback(config.host):
         raise ServerConfigError(
@@ -188,6 +211,9 @@ class MemoryServer:
         self.service = service
         self.store = service.store
         self.writes = WriteQueue(config.write_queue_limit)
+        self.tickets = TicketSigner()
+        self._snapshot_limiter: anyio.CapacityLimiter | None = None
+        self._snapshots_running = 0
         self.sync = RemoteSync(self.store)
         service.on_commit = self.sync.notify
         routes = [
@@ -196,6 +222,7 @@ class MemoryServer:
             Route("/v1/projects", self.list_projects, methods=["GET"]),
             Route("/v1/projects", self.create_project, methods=["POST"]),
             Route("/v1/projects/{project}/commands/{command}", self.command, methods=["POST"]),
+            Route("/v1/projects/{project}/snapshots/{commit}", self.snapshot, methods=["GET"]),
         ]
         self.mcp = None
         if config.mcp:
@@ -236,15 +263,23 @@ class MemoryServer:
         _log.exception("internal error on %s %s", request.method, request.url.path)
         return _respond(_envelope("http", error=("internal_error", "internal server error")))
 
-    def authenticate(self, headers) -> Signature:
-        """Authenticate the caller (shared by /v1 and /mcp) and return the commit author."""
+    def authenticate(self, headers) -> Caller:
+        """Authenticate the caller (shared by /v1 and /mcp): commit author and token ID."""
 
         return authenticate(headers, team=self.config.team, tokens=self.tokens, identity=self.config.identity)
 
-    async def run_command(self, request: CommandRequest) -> CommandResult:
-        """Execute a command for any transport: writes wait in the project queue, reads do not."""
+    async def run_command(
+        self, name: str, parameters: Mapping[str, Any], caller: Caller, http: Request
+    ) -> CommandResult:
+        """Execute a command for any transport: writes wait in the project queue, reads do not.
 
+        ``http`` is the request that carried the command; its address is used in download links.
+        """
+
+        request = CommandRequest(name, parameters, author=caller.author)
         execute = functools.partial(self.service.execute, request)
+        if name == "memory.snapshot":
+            return self._with_ticket(await self._run_snapshot(execute), caller, http)
         if not COMMANDS[request.name]["mutating"]:
             return await run_in_threadpool(execute)
         try:
@@ -257,8 +292,43 @@ class MemoryServer:
         except WriteQueueFull as exc:
             return _envelope(request.name, project=project, author=request.author, error=(exc.error_type, str(exc)))
 
+    async def _run_snapshot(self, work):
+        """Run ``work`` in one of the few threads reserved for snapshots."""
+
+        if self._snapshots_running == 0:  # idle: bind to the current event loop
+            self._snapshot_limiter = anyio.CapacityLimiter(MAX_SNAPSHOT_THREADS)
+        self._snapshots_running += 1
+        try:
+            return await anyio.to_thread.run_sync(work, limiter=self._snapshot_limiter)
+        finally:
+            self._snapshots_running -= 1
+
+    def _with_ticket(self, result: CommandResult, caller: Caller, http: Request) -> CommandResult:
+        """Add the address, the ticket, and the download command to a ``memory.snapshot`` result."""
+
+        if not result.ok:
+            return result
+        try:
+            if self.config.public_url:
+                base = parse_public_url(self.config.public_url)
+            else:
+                base = request_base_url(http.url.scheme, http.headers.get("host"))
+        except ValueError as exc:
+            return _envelope(result.command, project=result.project, error=("invalid_request", str(exc)))
+        commit = result.data["commit"]
+        url = f"{base}/v1/projects/{result.project}/snapshots/{commit}"
+        ticket, expires_at = self.tickets.issue(result.project, commit, caller.token_id)
+        return dataclasses.replace(result, data={
+            **result.data,
+            "url": url,
+            "ticket": ticket,
+            "expires_at": expires_at,
+            "download_command": download_command(url, ticket),
+            "directory": f"{COPY_ROOT}/{result.project}-{commit[:12]}/memory",
+        })
+
     def _author(self, request: Request) -> Signature:
-        return self.authenticate(request.headers)
+        return self.authenticate(request.headers).author
 
     async def _body(self, request: Request) -> dict[str, Any]:
         limit = self.config.max_body
@@ -335,7 +405,7 @@ class MemoryServer:
         name = request.path_params["command"]
         project = request.path_params["project"]
         try:
-            author = self._author(request)
+            caller = self.authenticate(request.headers)
             if name not in COMMANDS:
                 raise _Reject("unknown_command", f"unknown command: {name}")
             params = await self._body(request)
@@ -343,7 +413,26 @@ class MemoryServer:
                 raise _Reject("invalid_request", "body 'project' differs from the URL project")
         except _Reject as exc:
             return _respond(_envelope(name, project=project, error=(exc.error_type, exc.detail)))
-        return _respond(await self.run_command(CommandRequest(name, params, author=author)))
+        return _respond(await self.run_command(name, params, caller, request))
+
+    async def snapshot(self, request: Request) -> Response:
+        project, commit = request.path_params["project"], request.path_params["commit"]
+        try:
+            token_id = self.tickets.check(request.headers.get(TICKET_HEADER), project, commit)
+            if self.config.team and not (token_id and self.tokens.is_active(token_id)):
+                raise TicketError("forbidden", "the token that asked for this ticket was revoked")
+            repo = await run_in_threadpool(self.store.open_project, project)
+            snapshot = await self._run_snapshot(
+                functools.partial(self.service.snapshots.get, repo, project, commit)
+            )
+        except TicketError as exc:
+            return _respond(_envelope("memory.snapshot", error=(exc.error_type, str(exc))))
+        except NotFoundError as exc:
+            return _respond(_envelope("memory.snapshot", project=project, error=("not_found", str(exc))))
+        return Response(snapshot.archive, media_type="application/gzip", headers={
+            "Content-Disposition": f'attachment; filename="{snapshot.directory}.tar.gz"',
+            "Cache-Control": "no-store",
+        })
 
 
 def create_app(config: ServerConfig, **kwargs) -> Starlette:

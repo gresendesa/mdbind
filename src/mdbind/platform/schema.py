@@ -22,6 +22,11 @@ Version history:
   ``data.replayed: true`` and ``attempts: 0``. New read
   ``memory.sync_status`` (state of the remote Git repository). Every 1.2 request is accepted
   unchanged and returns the same envelope apart from ``schema_version``.
+- 1.4 (SPR-2026-36, additive): new read ``memory.snapshot`` (temporary download
+  of the memory at one commit) and optional ``return_diff`` on every mutating
+  command, returning ``data.diff`` and ``data.diff_truncated``. Every 1.3
+  request is accepted unchanged and returns the same envelope apart from
+  ``schema_version``.
 """
 
 from __future__ import annotations
@@ -31,7 +36,7 @@ from typing import Any, Mapping
 
 import jsonschema
 
-COMMAND_SCHEMA_VERSION = "1.3"
+COMMAND_SCHEMA_VERSION = "1.4"
 
 _ARTIFACT_ID = {"type": "string", "pattern": "^[A-Z][A-Z0-9]*-[0-9]+$"}
 _SECTIONS = {
@@ -54,6 +59,11 @@ _COMMON = {
             "Use a new one for every different write."
         ),
         "pattern": r"^[A-Za-z0-9._:-]{8,100}(?!\n)$",
+    },
+    "return_diff": {
+        "type": "boolean",
+        "default": False,
+        "description": "Return in data.diff exactly what this write changed, as a unified diff (limited in size).",
     },
 }
 _SECTION_URI = {
@@ -273,6 +283,21 @@ COMMANDS: dict[str, dict[str, Any]] = {
             "required": ["project"],
             "additionalProperties": False,
             "properties": {"project": _COMMON["project"]},
+        },
+    },
+
+    # -- 1.4 ----------------------------------------------------------------------------------
+    "memory.snapshot": {
+        "mutating": False,
+        "description": (
+            "Prepare a download of the whole memory at one commit, as plain read-only files. Returns the commit "
+            "and a ready-to-run download_command, valid for 5 minutes (expires_at); the files are not in the result."
+        ),
+        "parameters": {
+            "type": "object",
+            "required": ["project"],
+            "additionalProperties": False,
+            "properties": {"project": _COMMON["project"], "at": _AT},
         },
     },
 }

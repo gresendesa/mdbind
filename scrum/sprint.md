@@ -346,8 +346,9 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 
 ### SPR-2026-36
 
-- Status: todo (plan approved by the PO)
+- Status: done
 - Focus: Read-only memory copy downloaded on demand - B-078
 - PO Priority of items: B-078 = 1 (critical)
 - Sprint risk: medium (weighted average 1.83)
+- Result: 6/6 tasks done, 557 tests passing; PO accepted
 - Detailed file: scrum/sprint/SPR-2026-36.md

@@ -190,6 +190,17 @@ class DulwichGitRepository:
             raise NotFoundError(f"not a file at {commit_sha[:12]}: {path}")
         return Blob(sha.decode(), obj.data)
 
+    def read_files(self, commit_sha: str) -> dict[str, bytes]:
+        """Content of every file, reading each tree and blob only once."""
+
+        store = self._repo.object_store
+        entries = iter_tree_contents(store, self._commit(commit_sha).tree)
+        found = {e.path.decode(): store[e.sha] for e in entries}
+        for path, obj in found.items():
+            if not isinstance(obj, DulwichBlob):
+                raise NotFoundError(f"not a file at {commit_sha[:12]}: {path}")
+        return {path: found[path].data for path in sorted(found)}
+
     def history(
         self, ref_or_commit: str, path: str | None = None, limit: int | None = None
     ) -> Sequence[HistoryEntry]:
@@ -265,24 +276,32 @@ class DulwichGitRepository:
 
         commits, seen = self.commits_since(commit_sha, None), set()
         for entry in commits:
-            stack = [self._commit(entry.commit_sha).tree]
-            while stack:
-                tree_id = stack.pop()
-                if tree_id in seen:
-                    continue
-                seen.add(tree_id)
-                for item in self._repo.object_store[tree_id].iteritems():
-                    try:
-                        name = item.path.decode("utf-8")
-                    except UnicodeDecodeError:
-                        name = ""
-                    if name.lower() in ("", ".", "..", ".git") or "/" in name or "\0" in name:
-                        raise ValueError(f"commit {entry.commit_sha[:12]} has an unsafe file name: {item.path!r}")
-                    if item.mode == _TREE_MODE:
-                        stack.append(item.sha)
-                    elif item.mode == 0o160000:
-                        raise ValueError(f"'{name}' is a Git submodule; a memory holds only files")
+            self._check_portable_tree(entry.commit_sha, seen)
         return len(commits)
+
+    def check_portable_tree(self, commit_sha: str) -> None:
+        """Refuse a single commit whose files cannot be stored safely (``ValueError``)."""
+
+        self._check_portable_tree(commit_sha, set())
+
+    def _check_portable_tree(self, commit_sha: str, seen: set[bytes]) -> None:
+        stack = [self._commit(commit_sha).tree]
+        while stack:
+            tree_id = stack.pop()
+            if tree_id in seen:
+                continue
+            seen.add(tree_id)
+            for item in self._repo.object_store[tree_id].iteritems():
+                try:
+                    name = item.path.decode("utf-8")
+                except UnicodeDecodeError:
+                    name = ""
+                if name.lower() in ("", ".", "..", ".git") or "/" in name or "\0" in name:
+                    raise ValueError(f"commit {commit_sha[:12]} has an unsafe file name: {item.path!r}")
+                if item.mode == _TREE_MODE:
+                    stack.append(item.sha)
+                elif item.mode == 0o160000:
+                    raise ValueError(f"'{name}' is a Git submodule; a memory holds only files")
 
     # -- writes --------------------------------------------------------------
 

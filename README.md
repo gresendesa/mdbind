@@ -305,9 +305,10 @@ All routes live under `/v1` and return JSON:
 | Route | Purpose |
 |---|---|
 | `GET /v1/health` | Liveness, version, mode, MCP availability (always public) |
-| `GET /v1/schema` | Command schema (version 1.3) |
+| `GET /v1/schema` | Command schema (version 1.4) |
 | `GET /v1/projects`, `POST /v1/projects` | List / create projects (`{"project": "demo"}`) |
 | `POST /v1/projects/{project}/commands/{command}` | Run a command; the body holds its parameters |
+| `GET /v1/projects/{project}/snapshots/{commit}` | Download prepared by `memory.snapshot` (needs its ticket) |
 
 Commands: `artifact.create`, `artifact.get`, `artifact.update`,
 `artifact.transition`, `artifact.record_execution`, `artifact.list`,
@@ -363,6 +364,33 @@ claude mcp add --transport http mdbind http://127.0.0.1:8765/mcp
 claude mcp add --transport http mdbind https://memory.example.com/mcp \
   --header "Authorization: Bearer $MDB_TOKEN"
 ```
+
+**Read-only copy.** `memory.snapshot` (MCP: `memory_snapshot`) prepares a
+download of the whole memory at one commit: the head, or the commit given in
+`at`. The result has a ready-to-run `download_command` (needs `curl` and
+`tar`), so the files never pass through the agent's context:
+
+```text
+~/.cache/mdbind/demo-1a2b3c4d5e6f/
+  SNAPSHOT.json   project, full commit, date of the commit
+  memory/         exact files of that commit, read-only
+```
+
+The copy never changes by itself, and nothing edited in it returns to the
+server. To see what changed between two versions, download both and run
+`diff -r` on their `memory/` directories. For a single write, pass
+`return_diff: true` and read `data.diff` (up to 20,000 characters;
+`data.diff_truncated` tells whether it was cut). The 1.x read commands, such
+as `mdb query --root <copy>/memory`, work on the copy.
+
+- The link needs the ticket in the `X-Mdb-Ticket` header. The ticket works for
+  5 minutes and for one commit, and stops working if the server restarts or
+  the token that asked for it is revoked. Treat it as a temporary password.
+- Links use the address of the request. If a proxy changes it, start the server
+  with `--public-url https://memory.example.com`.
+- File names that differ only in case collide on macOS and Windows.
+- An agent may need permission to write in `~/.cache/mdbind`; any directory
+  outside the code repository works.
 
 **Remote Git repository.** Publish each project memory to its own repository
 on any Git provider, over SSH or HTTPS. Run on the server machine:

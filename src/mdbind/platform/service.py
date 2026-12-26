@@ -59,6 +59,7 @@ from .projection_sqlite import ProjectionQueryError, ProjectionRegistry
 from .remote import sync_status
 from .request_ids import DIGEST_TRAILER, REQUEST_TRAILER, RequestIndex, request_digest
 from .schema import COMMANDS, InvalidRequest, validate_parameters
+from .snapshots import SnapshotCache
 from .store import ID_COUNTERS_PATH, LAYOUT_PATH, MAIN_REF, MemoryStore
 from .validation import TreeValidator, read_tree
 
@@ -66,6 +67,8 @@ _log = logging.getLogger(__name__)
 
 EXECUTION_LOG = "Execution log"
 _SERVER_MANAGED = {"last_updated"}
+MAX_DIFF_CHARS = 20_000
+MAX_DIFF_LINES = 4_000  # per side of one file: comparing lines is quadratic and the write queue waits
 
 
 class _Conflict(Exception):
@@ -93,6 +96,40 @@ def _diff(base: str, current: str, label: str) -> str:
     )
 
 
+def _lines(data: bytes) -> list[str]:
+    lines = data.decode("utf-8", "replace").split("\n")
+    last = lines.pop()
+    return [f"{line}\n" for line in lines] + ([f"{last}\n\\ No newline at end of file\n"] if last else [])
+
+
+def commit_diff(repo: GitRepository, previous: str, commit: str) -> dict[str, Any]:
+    """Unified diff between two commits, cut at whole lines when it is too long."""
+
+    def read(sha: str, path: str) -> bytes | None:
+        try:
+            return repo.read_blob(sha, path).data
+        except NotFoundError:
+            return None
+
+    output: list[str] = []
+    size, truncated = 0, False
+    for path in repo.changed_paths(previous, commit):
+        before, after = read(previous, path), read(commit, path)
+        old, new = _lines(before or b""), _lines(after or b"")
+        source = "/dev/null" if before is None else f"a/{path}"
+        target = "/dev/null" if after is None else f"b/{path}"
+        if max(len(old), len(new)) > MAX_DIFF_LINES:
+            output.append(f"--- {source}\n+++ {target}\n(file too long to compare)\n")
+            truncated = True
+            continue
+        for line in difflib.unified_diff(old, new, fromfile=source, tofile=target):
+            size += len(line)
+            if size > MAX_DIFF_CHARS:
+                return {"diff": "".join(output), "diff_truncated": True}
+            output.append(line)
+    return {"diff": "".join(output), "diff_truncated": truncated}
+
+
 class MemoryCommandService:
     """Implements :class:`CommandService` on top of :class:`MemoryStore`."""
 
@@ -113,6 +150,7 @@ class MemoryCommandService:
         self.projections = projections or ProjectionRegistry(store.data_dir / "projections")
         self.graphs = graphs or GraphCache(store.data_dir / "tmp")
         self.requests = RequestIndex()
+        self.snapshots = SnapshotCache()
         self.on_commit: Callable[[str], None] | None = None  # called with the project after a commit
 
     # -- entry point ----------------------------------------------------------
@@ -134,6 +172,8 @@ class MemoryCommandService:
 
         if request.name == "memory.sync_status":
             return self._read_sync_status(request, project)
+        if request.name == "memory.snapshot":
+            return self._read_snapshot(request, repo, params)
         if COMMANDS[request.name].get("projection"):
             return self._read_projection(request, repo, params)
         if COMMANDS[request.name].get("graph"):
@@ -256,6 +296,42 @@ class MemoryCommandService:
             data=sync_status(self.store, project),
         )
 
+    def _read_snapshot(self, request: CommandRequest, repo: GitRepository, params: dict) -> CommandResult:
+        """Describe the archive; the transport adds the address and the ticket."""
+
+        project = params["project"]
+        try:
+            snapshot = self.snapshots.get(repo, project, repo.resolve_commit(params.get("at") or MAIN_REF))
+        except NotFoundError as exc:
+            return self._failure(request, project, "not_found", str(exc))
+        except ValueError as exc:
+            return self._failure(request, project, "validation_failed", str(exc))
+        return CommandResult(
+            command=request.name,
+            identities=(),
+            affected_files=(),
+            previous_commit=None,
+            new_commit=None,
+            validation=ValidationReport(valid=True),
+            project=project,
+            attempts=1,
+            data={
+                "commit": snapshot.commit,
+                "file_count": snapshot.file_count,
+                "size": len(snapshot.archive),
+                "sha256": snapshot.sha256,
+            },
+        )
+
+    def _return_diff(self, repo: GitRepository, params: dict, previous: str, commit: str) -> dict[str, Any]:
+        if not params.get("return_diff"):
+            return {}
+        try:
+            return commit_diff(repo, previous, commit)
+        except Exception:  # noqa: BLE001 - never fail an accepted commit
+            _log.warning("diff of commit %s failed", commit, exc_info=True)
+            return {"diff": "", "diff_truncated": True}
+
     def _refresh_projection(self, project: str, repo: GitRepository, update) -> None:
         """Best effort: a failed refresh only leaves the projection behind head."""
 
@@ -343,7 +419,7 @@ class MemoryCommandService:
                 author=request.author,
                 code_ref=params.get("code_ref"),
                 attempts=attempt,
-                data={"id": plan.artifact_id, **plan.data},
+                data={"id": plan.artifact_id, **plan.data, **self._return_diff(repo, params, head, commit)},
             )
         return self._failure(
             request, project, "retry_exhausted",
@@ -382,7 +458,7 @@ class MemoryCommandService:
             author=done.author,
             code_ref=params.get("code_ref"),
             attempts=0,
-            data={**data, "replayed": True},
+            data={**data, **self._return_diff(repo, params, parent, done.commit_sha), "replayed": True},
         )
 
     # -- planners -------------------------------------------------------------------

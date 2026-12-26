@@ -14,6 +14,7 @@ same commit author:
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import Mapping
 
 from .git import Signature
@@ -33,6 +34,14 @@ class Rejected(Exception):
         self.detail = detail
 
 
+@dataclass(frozen=True, slots=True)
+class Caller:
+    """An authenticated caller; ``token_id`` is ``None`` in local mode."""
+
+    author: Signature
+    token_id: str | None = None
+
+
 def parse_identity(value: str) -> Signature:
     match = _AUTHOR.match(value or "")
     if not match:
@@ -42,8 +51,8 @@ def parse_identity(value: str) -> Signature:
 
 def authenticate(
     headers: Mapping[str, str], *, team: bool, tokens: TokenStore, identity: Signature
-) -> Signature:
-    """Authenticate the caller from ``headers`` (case-insensitive mapping) and return the author."""
+) -> Caller:
+    """Authenticate the caller from ``headers`` (case-insensitive mapping)."""
 
     if team:
         header = headers.get("authorization", "") or ""
@@ -55,11 +64,11 @@ def authenticate(
             raise Rejected("unauthorized", "invalid token")
         if check.status == "revoked":
             raise Rejected("forbidden", "token revoked")
-        return check.record.owner
+        return Caller(check.record.owner, check.record.id)
     header = headers.get("x-mdb-author")
     if header:
         try:
-            return parse_identity(header)
+            return Caller(parse_identity(header))
         except ValueError as exc:
             raise Rejected("invalid_request", f"X-Mdb-Author: {exc}") from exc
-    return identity
+    return Caller(identity)

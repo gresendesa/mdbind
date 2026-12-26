@@ -21,12 +21,12 @@ DIGEST_TRAILER = "Mdb-Request-Digest"
 
 
 def request_digest(command: str, parameters: Mapping[str, Any], author: Signature) -> str:
-    """Digest of everything that defines the write, except the identifier itself."""
+    """Digest of everything that defines the write (not the identifier, nor what to return)."""
 
     payload = {
         "command": command,
         "author": author.git_identity,
-        "parameters": {k: v for k, v in parameters.items() if k != "request_id"},
+        "parameters": {k: v for k, v in parameters.items() if k not in ("request_id", "return_diff")},
     }
     canonical = json.dumps(payload, sort_keys=True, ensure_ascii=True, separators=(",", ":"), default=str)
     return hashlib.sha256(canonical.encode()).hexdigest()

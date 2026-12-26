@@ -164,6 +164,9 @@ class TokenStore:
     def active_count(self) -> int:
         return sum(1 for r in self.list() if not r.revoked)
 
+    def is_active(self, token_id: str) -> bool:
+        return any(r.id == token_id and not r.revoked for r in self.list())
+
     # -- authentication --------------------------------------------------------------
 
     def check(self, raw: str | None) -> TokenCheck:

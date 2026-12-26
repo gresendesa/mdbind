@@ -36,7 +36,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import Response
 
 from .auth import HTTP_STATUS, Rejected
-from .commands import CommandError, CommandRequest, CommandResult, ValidationReport
+from .commands import CommandError, CommandResult, ValidationReport
 from .schema import COMMANDS, COMMAND_SCHEMA_VERSION
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -63,6 +63,12 @@ Workflow:
    'request_id' on each write; if the call times out, repeat it unchanged
    with the same 'request_id' and nothing is written twice. On
    error.type 'queue_full' nothing was written: wait and retry.
+6. To work with plain files, or to verify what writes changed, call
+   memory_snapshot and run the returned 'download_command'. The copy is
+   read-only: editing it never changes the memory. Keep it outside the code
+   repository, one directory per commit. To compare two versions, download
+   both ('at' = previous_commit and new_commit of a write) and run `diff -r`
+   on their 'directory' values. For one write, 'return_diff': true is enough.
 Results are JSON envelopes: check 'ok', then 'data'; on failure 'error.type'.
 """
 
@@ -104,6 +110,12 @@ _GUIDANCE: dict[str, str] = {
     "memory.sync_status": (
         "Use to check whether the writes reached the remote repository. Writes are safe on the server "
         "in every state; report 'diverged' and 'failed' to the user."
+    ),
+    "memory.snapshot": (
+        "Use to read many files at once or to compare versions. Run download_command in a shell (needs curl "
+        "and tar); the files land in 'directory', outside the code repository. If you may not "
+        "write there, use another directory outside the repository. The copy never changes by itself: "
+        "call again for a newer version. If the link expired (HTTP 401), call again."
     ),
 }
 
@@ -252,7 +264,7 @@ class McpAdapter:
         project = arguments.get("project") if isinstance(arguments.get("project"), str) else None
         headers = ctx.request.headers if ctx.request is not None else {}
         try:
-            author = self.memory.authenticate(headers)
+            caller = self.memory.authenticate(headers)
         except Rejected as exc:
             return self._tool_result(_failure(command, project, exc.error_type, exc.detail))
 
@@ -270,7 +282,7 @@ class McpAdapter:
             return self._tool_result(ok)
         if name not in COMMAND_BY_TOOL:
             return self._tool_result(_failure(name, project, "unknown_command", f"unknown tool: {name}"))
-        return self._tool_result(await self.memory.run_command(CommandRequest(command, arguments, author=author)))
+        return self._tool_result(await self.memory.run_command(command, arguments, caller, ctx.request))
 
 
 __all__ = ["COMMAND_SCHEMA_VERSION", "INSTRUCTIONS", "MCP_PATH", "McpAdapter", "build_tools", "tool_name"]
