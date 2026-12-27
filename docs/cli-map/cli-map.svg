@@ -1,0 +1,248 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2010 1486" width="2010" height="1486">
+<title>Mind map of the mdb command line</title>
+<!-- Generated from cli-map.yaml by render.py. Do not edit. -->
+<rect width="2010" height="1486" fill="#ffffff"/>
+<path d="M1005 788 C957.5 788 957.5 788 910 788" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M720 788 C697.5 788 697.5 205 675 205" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 205 C447.5 205 447.5 153 430 153" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 205 C447.5 205 447.5 205 430 205" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 205 C447.5 205 447.5 257 430 257" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M720 788 C697.5 788 697.5 431 675 431" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 431 C447.5 431 447.5 327 430 327" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 431 C447.5 431 447.5 379 430 379" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 431 C447.5 431 447.5 431 430 431" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 431 C447.5 431 447.5 483 430 483" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 431 C447.5 431 447.5 535 430 535" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M720 788 C697.5 788 697.5 631 675 631" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 631 C447.5 631 447.5 605 430 605" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 631 C447.5 631 447.5 657 430 657" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M720 788 C697.5 788 697.5 753 675 753" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 753 C447.5 753 447.5 727 430 727" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 753 C447.5 753 447.5 779 430 779" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M720 788 C697.5 788 697.5 901 675 901" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 901 C447.5 901 447.5 849 430 849" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 901 C447.5 901 447.5 901 430 901" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 901 C447.5 901 447.5 953 430 953" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M720 788 C697.5 788 697.5 1049 675 1049" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 1049 C447.5 1049 447.5 1023 430 1023" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 1049 C447.5 1049 447.5 1075 430 1075" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M720 788 C697.5 788 697.5 1197 675 1197" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 1197 C447.5 1197 447.5 1145 430 1145" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 1197 C447.5 1197 447.5 1197 430 1197" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 1197 C447.5 1197 447.5 1249 430 1249" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M720 788 C697.5 788 697.5 1371 675 1371" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 1371 C447.5 1371 447.5 1319 430 1319" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 1371 C447.5 1371 447.5 1371 430 1371" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 1371 C447.5 1371 447.5 1423 430 1423" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1005 788 C1052.5 788 1052.5 485 1100 485" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1290 485 C1312.5 485 1312.5 163 1335 163" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1545 163 C1562.5 163 1562.5 163 1580 163" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1290 485 C1312.5 485 1312.5 259 1335 259" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1545 259 C1562.5 259 1562.5 233 1580 233" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1545 259 C1562.5 259 1562.5 285 1580 285" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1290 485 C1312.5 485 1312.5 407 1335 407" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1545 407 C1562.5 407 1562.5 355 1580 355" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1545 407 C1562.5 407 1562.5 407 1580 407" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1545 407 C1562.5 407 1562.5 459 1580 459" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1290 485 C1312.5 485 1312.5 607 1335 607" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1545 607 C1562.5 607 1562.5 529 1580 529" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1545 607 C1562.5 607 1562.5 581 1580 581" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1545 607 C1562.5 607 1562.5 633 1580 633" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1545 607 C1562.5 607 1562.5 685 1580 685" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1290 485 C1312.5 485 1312.5 781 1335 781" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1545 781 C1562.5 781 1562.5 755 1580 755" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1545 781 C1562.5 781 1562.5 807 1580 807" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<rect x="720" y="756" width="190" height="64" rx="12" fill="#1f2933" stroke="#1f2933" stroke-width="1.5"/>
+<text x="815" y="784" font-size="17" fill="#ffffff" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Memory files</text>
+<text x="815" y="804" font-size="10.5" fill="#dde3e9" font-weight="400" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Markdown in a local folder</text>
+<rect x="465" y="186" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
+<text x="570" y="210" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Read one section</text>
+<rect x="30" y="130" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="42" y="149" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb get</text>
+<text x="418" y="148" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="42" y="167" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Its exact text</text>
+<rect x="30" y="182" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="42" y="201" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb context</text>
+<text x="418" y="200" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="42" y="219" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Its metadata and direct links, in and out</text>
+<rect x="30" y="234" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="42" y="253" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb metadata get</text>
+<text x="418" y="252" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="42" y="271" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Its YAML metadata, or one field</text>
+<rect x="465" y="412" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
+<text x="570" y="436" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Follow the links</text>
+<rect x="30" y="304" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="42" y="323" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb tree</text>
+<text x="418" y="322" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="42" y="341" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">What it links to, level by level (--refs: reverse)</text>
+<rect x="30" y="356" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="42" y="375" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb backlinks</text>
+<text x="418" y="374" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="42" y="393" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Who links directly to it</text>
+<rect x="30" y="408" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="42" y="427" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb impact</text>
+<text x="418" y="426" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="42" y="445" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Who depends on it, directly or not</text>
+<rect x="30" y="460" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="42" y="479" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb neighbors</text>
+<text x="418" y="478" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="42" y="497" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Everything within N links, both directions</text>
+<rect x="30" y="512" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="42" y="531" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb explain</text>
+<text x="418" y="530" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="42" y="549" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Every path from one section to another</text>
+<rect x="465" y="612" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
+<text x="570" y="636" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Find sections</text>
+<rect x="30" y="582" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="42" y="601" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb search</text>
+<text x="418" y="600" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="42" y="619" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">One condition: status=todo, title~=api, tag:x</text>
+<rect x="30" y="634" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="42" y="653" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb query</text>
+<text x="418" y="652" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="42" y="671" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Several conditions with AND, OR, NOT</text>
+<rect x="465" y="734" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
+<text x="570" y="758" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Build one document</text>
+<rect x="30" y="704" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="42" y="723" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb compose</text>
+<text x="418" y="722" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="42" y="741" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Joins a section and all that it includes</text>
+<rect x="30" y="756" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="42" y="775" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb context-compose</text>
+<text x="418" y="774" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="42" y="793" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">The same, cut to a token budget for an AI</text>
+<rect x="465" y="882" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
+<text x="570" y="906" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Check the memory</text>
+<rect x="30" y="826" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="42" y="845" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb validate</text>
+<text x="418" y="844" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="42" y="863" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Broken links, cycles, schemas, lost files</text>
+<rect x="30" y="878" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="42" y="897" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb diff</text>
+<text x="418" y="896" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="42" y="915" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Sections and links added or removed since a commit</text>
+<rect x="30" y="930" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="42" y="949" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb next-id</text>
+<text x="418" y="948" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="42" y="967" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Next free ID, such as B-082</text>
+<rect x="465" y="1030" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
+<text x="570" y="1054" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Change metadata</text>
+<rect x="30" y="1000" width="400" height="46" rx="8" fill="#ffffff" stroke="#b3541e" stroke-width="1.5"/>
+<text x="42" y="1019" font-size="14" fill="#b3541e" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb metadata update</text>
+<text x="418" y="1018" font-size="10.5" fill="#b3541e" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes files</text>
+<text x="42" y="1037" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Sets one field</text>
+<rect x="30" y="1052" width="400" height="46" rx="8" fill="#ffffff" stroke="#b3541e" stroke-width="1.5"/>
+<text x="42" y="1071" font-size="14" fill="#b3541e" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb metadata unset</text>
+<text x="418" y="1070" font-size="10.5" fill="#b3541e" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes files</text>
+<text x="42" y="1089" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Removes one field</text>
+<rect x="465" y="1178" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
+<text x="570" y="1202" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Start a memory</text>
+<rect x="30" y="1122" width="400" height="46" rx="8" fill="#ffffff" stroke="#b3541e" stroke-width="1.5"/>
+<text x="42" y="1141" font-size="14" fill="#b3541e" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb init</text>
+<text x="418" y="1140" font-size="10.5" fill="#b3541e" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes files</text>
+<text x="42" y="1159" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Creates a memory from a template</text>
+<rect x="30" y="1174" width="400" height="46" rx="8" fill="#ffffff" stroke="#b3541e" stroke-width="1.5"/>
+<text x="42" y="1193" font-size="14" fill="#b3541e" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb pack</text>
+<text x="418" y="1192" font-size="10.5" fill="#b3541e" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes files</text>
+<text x="42" y="1211" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Turns a folder into a template (.zip)</text>
+<rect x="30" y="1226" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="42" y="1245" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb validate-template</text>
+<text x="418" y="1244" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="42" y="1263" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Checks the rules that a template must follow</text>
+<rect x="465" y="1352" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
+<text x="570" y="1376" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Guide AI agents</text>
+<rect x="30" y="1296" width="400" height="46" rx="8" fill="#ffffff" stroke="#b3541e" stroke-width="1.5"/>
+<text x="42" y="1315" font-size="14" fill="#b3541e" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb session-hook inject</text>
+<text x="418" y="1314" font-size="10.5" fill="#b3541e" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes files</text>
+<text x="42" y="1333" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Adds the memory rules to AGENTS.md and similar</text>
+<rect x="30" y="1348" width="400" height="46" rx="8" fill="#ffffff" stroke="#b3541e" stroke-width="1.5"/>
+<text x="42" y="1367" font-size="14" fill="#b3541e" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb session-hook remove</text>
+<text x="418" y="1366" font-size="10.5" fill="#b3541e" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes files</text>
+<text x="42" y="1385" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Takes those rules out</text>
+<rect x="30" y="1400" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="42" y="1419" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb check-session-hook</text>
+<text x="418" y="1418" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="42" y="1437" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Confirms that the rules are in place</text>
+<rect x="1100" y="453" width="190" height="64" rx="12" fill="#1f2933" stroke="#1f2933" stroke-width="1.5"/>
+<text x="1195" y="481" font-size="17" fill="#ffffff" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Memory Server</text>
+<text x="1195" y="501" font-size="10.5" fill="#dde3e9" font-weight="400" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Shared memory, for its operator</text>
+<rect x="1335" y="144" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
+<text x="1440" y="168" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Run it</text>
+<rect x="1580" y="140" width="400" height="46" rx="8" fill="#ffffff" stroke="#2e7d4f" stroke-width="1.5"/>
+<text x="1592" y="159" font-size="14" fill="#2e7d4f" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb serve</text>
+<text x="1968" y="158" font-size="10.5" fill="#2e7d4f" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">keeps running</text>
+<text x="1592" y="177" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Starts the server: HTTP and MCP</text>
+<rect x="1335" y="240" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
+<text x="1440" y="264" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Move a memory</text>
+<rect x="1580" y="210" width="400" height="46" rx="8" fill="#ffffff" stroke="#7b3fa0" stroke-width="1.5"/>
+<text x="1592" y="229" font-size="14" fill="#7b3fa0" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb import</text>
+<text x="1968" y="228" font-size="10.5" fill="#7b3fa0" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes on the server</text>
+<text x="1592" y="247" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Folder of a Git repository to the server</text>
+<rect x="1580" y="262" width="400" height="46" rx="8" fill="#ffffff" stroke="#b3541e" stroke-width="1.5"/>
+<text x="1592" y="281" font-size="14" fill="#b3541e" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb export</text>
+<text x="1968" y="280" font-size="10.5" fill="#b3541e" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes files</text>
+<text x="1592" y="299" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Server to a folder</text>
+<rect x="1335" y="388" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
+<text x="1440" y="412" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Give access to people</text>
+<rect x="1580" y="332" width="400" height="46" rx="8" fill="#ffffff" stroke="#7b3fa0" stroke-width="1.5"/>
+<text x="1592" y="351" font-size="14" fill="#7b3fa0" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb serve token create</text>
+<text x="1968" y="350" font-size="10.5" fill="#7b3fa0" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes on the server</text>
+<text x="1592" y="369" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">New access token for a person</text>
+<rect x="1580" y="384" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="1592" y="403" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb serve token list</text>
+<text x="1968" y="402" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="1592" y="421" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Who has a token (never shows it)</text>
+<rect x="1580" y="436" width="400" height="46" rx="8" fill="#ffffff" stroke="#7b3fa0" stroke-width="1.5"/>
+<text x="1592" y="455" font-size="14" fill="#7b3fa0" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb serve token revoke</text>
+<text x="1968" y="454" font-size="10.5" fill="#7b3fa0" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes on the server</text>
+<text x="1592" y="473" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Cancels a token at once</text>
+<rect x="1335" y="588" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
+<text x="1440" y="612" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Copy to GitHub or similar</text>
+<rect x="1580" y="506" width="400" height="46" rx="8" fill="#ffffff" stroke="#7b3fa0" stroke-width="1.5"/>
+<text x="1592" y="525" font-size="14" fill="#7b3fa0" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb serve remote set</text>
+<text x="1968" y="524" font-size="10.5" fill="#7b3fa0" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes on the server</text>
+<text x="1592" y="543" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Publishes the memory to a Git repository</text>
+<rect x="1580" y="558" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="1592" y="577" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb serve remote status</text>
+<text x="1968" y="576" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="1592" y="595" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Is the copy up to date?</text>
+<rect x="1580" y="610" width="400" height="46" rx="8" fill="#ffffff" stroke="#7b3fa0" stroke-width="1.5"/>
+<text x="1592" y="629" font-size="14" fill="#7b3fa0" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb serve remote remove</text>
+<text x="1968" y="628" font-size="10.5" fill="#7b3fa0" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes on the server</text>
+<text x="1592" y="647" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Stops publishing; deletes nothing</text>
+<rect x="1580" y="662" width="400" height="46" rx="8" fill="#ffffff" stroke="#7b3fa0" stroke-width="1.5"/>
+<text x="1592" y="681" font-size="14" fill="#7b3fa0" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb serve remote clone</text>
+<text x="1968" y="680" font-size="10.5" fill="#7b3fa0" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes on the server</text>
+<text x="1592" y="699" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Recreates a project from that repository</text>
+<rect x="1335" y="762" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
+<text x="1440" y="786" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Repair the search index</text>
+<rect x="1580" y="732" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="1592" y="751" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb index status</text>
+<text x="1968" y="750" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="1592" y="769" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Is the index up to date?</text>
+<rect x="1580" y="784" width="400" height="46" rx="8" fill="#ffffff" stroke="#7b3fa0" stroke-width="1.5"/>
+<text x="1592" y="803" font-size="14" fill="#7b3fa0" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb index rebuild</text>
+<text x="1968" y="802" font-size="10.5" fill="#7b3fa0" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes on the server</text>
+<text x="1592" y="821" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Builds it again from the memory</text>
+<circle cx="1005" cy="788" r="52" fill="#1f2933"/>
+<text x="1005" y="797" font-size="27" fill="#ffffff" font-weight="700" text-anchor="middle" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb</text>
+<text x="30" y="48" font-size="27" fill="#1f2933" font-weight="700" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">The mdb command line</text>
+<text x="30" y="76" font-size="15" fill="#52606d" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">35 commands, two worlds</text>
+<rect x="1335" y="34" width="16" height="16" rx="4" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="1359" y="47" font-size="13" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<rect x="1431" y="34" width="16" height="16" rx="4" fill="#ffffff" stroke="#b3541e" stroke-width="1.5"/>
+<text x="1455" y="47" font-size="13" fill="#b3541e" font-weight="700" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">writes files</text>
+<rect x="1591.4" y="34" width="16" height="16" rx="4" fill="#ffffff" stroke="#7b3fa0" stroke-width="1.5"/>
+<text x="1615.4" y="47" font-size="13" fill="#7b3fa0" font-weight="700" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">writes on the server</text>
+<rect x="1825.4" y="34" width="16" height="16" rx="4" fill="#ffffff" stroke="#2e7d4f" stroke-width="1.5"/>
+<text x="1849.4" y="47" font-size="13" fill="#2e7d4f" font-weight="700" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">keeps running</text>
+<text x="1335" y="892" font-size="17" fill="#1f2933" font-weight="700" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Good to know</text>
+<text x="1335" y="920" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• Section: a heading with a YAML block. Its address is file.md#id.</text>
+<text x="1335" y="946" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• Links between sections: @ref (mentions) and @include (embeds).</text>
+<text x="1335" y="972" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• --root is the folder of the memory. Without it, most link commands see only</text>
+<text x="1349" y="992" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">the folder of the file.</text>
+<text x="1335" y="1018" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• --data is the folder where a Memory Server keeps its projects. These commands</text>
+<text x="1349" y="1038" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">run on that machine.</text>
+<text x="1335" y="1064" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• Creating and changing items on the server has no mdb command yet: agents use</text>
+<text x="1349" y="1084" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">MCP, programs use HTTP.</text>
+</svg>

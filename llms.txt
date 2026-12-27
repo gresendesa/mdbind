@@ -38,6 +38,8 @@ Rules:
 
 ## CLI reference
 
+Tree of all commands, with their effect, arguments, and options: `docs/cli-map/cli-map.yaml`.
+
 All commands are invoked as `mdb <command> [args] [options]`.  
 All commands accept `--json` to emit machine-readable JSON to stdout.  
 Exit code `0` = success; `1` = error or validation failure.

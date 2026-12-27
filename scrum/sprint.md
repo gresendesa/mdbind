@@ -370,3 +370,11 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 - Sprint risk: low (weighted average 1.33)
 - Result: 3/3 tasks done, 604 tests passing; PO accepted
 - Detailed file: scrum/sprint/SPR-2026-38.md
+
+### SPR-2026-39
+
+- Status: todo (plan approved by the PO)
+- Focus: `mdb` connected to a Memory Server, main reads - B-067 (first of two sprints)
+- PO Priority of items: B-067 = 1 (critical)
+- Sprint risk: medium (weighted average 2.17)
+- Detailed file: scrum/sprint/SPR-2026-39.md

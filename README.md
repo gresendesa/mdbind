@@ -187,6 +187,10 @@ auth
 
 ### Quick reference
 
+[Mind map of all commands](docs/cli-map/cli-map.svg), drawn from
+[`cli-map.yaml`](docs/cli-map/cli-map.yaml), which agents can read. After changing
+a command, edit the YAML and run `python docs/cli-map/render.py`.
+
 | Command | Description |
 |---|---|
 | `mdb get <URI>` | Extract a section with full documentary fidelity |

@@ -1,0 +1,92 @@
+# Mind map of the `mdb` command line. Source of cli-map.svg:
+#
+#   python docs/cli-map/render.py
+#
+# tests/test_cli_map.py fails when this file or the image differs from the real CLI.
+#
+# effect:  reads         changes nothing
+#          writes-files  changes files of the project or creates files
+#          writes-server changes the data directory of a Memory Server
+#          runs          stays running
+# needs:   required arguments and options; options: optional ones.
+# --json (machine-readable output) and --help are options like any other;
+# --help exists everywhere and is not listed.
+
+title: mdb
+subtitle: 35 commands, two worlds
+concepts:
+  - "Section: a heading with a YAML block. Its address is file.md#id."
+  - "Links between sections: @ref (mentions) and @include (embeds)."
+  - "--root is the folder of the memory. Without it, most link commands see only the folder of the file."
+  - "--data is the folder where a Memory Server keeps its projects. These commands run on that machine."
+  - "Creating and changing items on the server has no mdb command yet: agents use MCP, programs use HTTP."
+
+areas:
+  - name: Memory files
+    about: Markdown in a local folder
+    groups:
+      - name: Read one section
+        commands:
+          - {command: get, does: "Its exact text", effect: reads, needs: [URI], options: [--json]}
+          - {command: context, does: "Its metadata and direct links, in and out", effect: reads, needs: [URI], options: [--root, --json]}
+          - {command: metadata get, does: "Its YAML metadata, or one field", effect: reads, needs: [URI], options: [PATH, --json]}
+      - name: Follow the links
+        commands:
+          - {command: tree, does: "What it links to, level by level (--refs: reverse)", effect: reads, needs: [URI], options: [--root, --refs, --depth, --json]}
+          - {command: backlinks, does: "Who links directly to it", effect: reads, needs: [URI], options: [--root, --json]}
+          - {command: impact, does: "Who depends on it, directly or not", effect: reads, needs: [URI], options: [--root, --json]}
+          - {command: neighbors, does: "Everything within N links, both directions", effect: reads, needs: [URI], options: [--root, --depth, --json]}
+          - {command: explain, does: "Every path from one section to another", effect: reads, needs: [URI_A, URI_B], options: [--root, --json]}
+      - name: Find sections
+        commands:
+          - {command: search, does: "One condition: status=todo, title~=api, tag:x", effect: reads, needs: [PREDICATE, --root], options: [--json]}
+          - {command: query, does: "Several conditions with AND, OR, NOT", effect: reads, needs: [EXPRESSION, --root], options: [--json]}
+      - name: Build one document
+        commands:
+          - {command: compose, does: "Joins a section and all that it includes", effect: reads, needs: [URI], options: [--root, --strict, --deduplicate, --depth, --json]}
+          - {command: context-compose, does: "The same, cut to a token budget for an AI", effect: reads, needs: [URI], options: [--root, --depth, --token-limit, --json]}
+      - name: Check the memory
+        commands:
+          - {command: validate, does: "Broken links, cycles, schemas, lost files", effect: reads, needs: [], options: [--root, --file, --since, --no-cache, --json]}
+          - {command: diff, does: "Sections and links added or removed since a commit", effect: reads, needs: [--root], options: [--since, --json]}
+          - {command: next-id, does: "Next free ID, such as B-082", effect: reads, needs: [--prefix, --pattern], options: [--root, --no-cache, --json]}
+      - name: Change metadata
+        commands:
+          - {command: metadata update, does: "Sets one field", effect: writes-files, needs: [URI, PATH, VALUE], options: [--json]}
+          - {command: metadata unset, does: "Removes one field", effect: writes-files, needs: [URI, PATH], options: [--json]}
+      - name: Start a memory
+        commands:
+          - {command: init, does: "Creates a memory from a template", effect: writes-files, needs: [], options: [--template, --root, --force, --memory-root, --profile, --context, --var, --checksum, --no-cache, --hook-placement, --hook-secret, --lang]}
+          - {command: pack, does: "Turns a folder into a template (.zip)", effect: writes-files, needs: [DIRECTORY, --output], options: [--force]}
+          - {command: validate-template, does: "Checks the rules that a template must follow", effect: reads, needs: [], options: [--root, --json]}
+      - name: Guide AI agents
+        commands:
+          - {command: session-hook inject, does: "Adds the memory rules to AGENTS.md and similar", effect: writes-files, needs: [], options: [--root, --file, --placement, --secret]}
+          - {command: session-hook remove, does: "Takes those rules out", effect: writes-files, needs: [], options: [--root, --file]}
+          - {command: check-session-hook, does: "Confirms that the rules are in place", effect: reads, needs: [], options: [--root]}
+
+  - name: Memory Server
+    about: Shared memory, for its operator
+    groups:
+      - name: Run it
+        commands:
+          - {command: serve, does: "Starts the server: HTTP and MCP", effect: runs, needs: [], options: [--data, --host, --port, --team, --identity, --max-body, --public-url]}
+      - name: Move a memory
+        commands:
+          - {command: import, does: "Folder of a Git repository to the server", effect: writes-server, needs: [--data, --project, --source, --path], options: [--layout, --ref, --repo-name, --identity, --json]}
+          - {command: export, does: "Server to a folder", effect: writes-files, needs: [--data, --project, --out], options: [--at, --include-meta, --json]}
+      - name: Give access to people
+        commands:
+          - {command: serve token create, does: "New access token for a person", effect: writes-server, needs: [--data, --name, --email], options: [--json]}
+          - {command: serve token list, does: "Who has a token (never shows it)", effect: reads, needs: [--data], options: [--json]}
+          - {command: serve token revoke, does: "Cancels a token at once", effect: writes-server, needs: [TOKEN_ID, --data], options: []}
+      - name: Copy to GitHub or similar
+        commands:
+          - {command: serve remote set, does: "Publishes the memory to a Git repository", effect: writes-server, needs: [--data, --project, --url], options: [--branch, --ssh-key, --known-hosts, --token-file, --token-env, --username, --check]}
+          - {command: serve remote status, does: "Is the copy up to date?", effect: reads, needs: [--data, --project], options: [--json]}
+          - {command: serve remote remove, does: "Stops publishing; deletes nothing", effect: writes-server, needs: [--data, --project], options: []}
+          - {command: serve remote clone, does: "Recreates a project from that repository", effect: writes-server, needs: [--data, --project, --url], options: [--branch, --ssh-key, --known-hosts, --token-file, --token-env, --username]}
+      - name: Repair the search index
+        commands:
+          - {command: index status, does: "Is the index up to date?", effect: reads, needs: [--data, --project], options: [--json]}
+          - {command: index rebuild, does: "Builds it again from the memory", effect: writes-server, needs: [--data, --project], options: [--json]}

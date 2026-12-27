@@ -1,6 +1,6 @@
 # CONSTITUTION - graph.md
 
-Version: 1.1
+Version: 1.2
 Status: Active
 Owner: gresendesa
 Official language: English
@@ -25,6 +25,8 @@ Build a CLI tool as specified in specification.md.
 3. Automated tests are mandatory in the development process.
 4. Sprint commits only occur after explicit PO acceptance.
 5. Technical closure must follow one commit per sprint per repository involved.
+6. Every new `mdb` command must be added to `docs/cli-map/cli-map.yaml`, and the
+   image regenerated from it, in the same change.
 
 ## 3. Strategic Priority
 

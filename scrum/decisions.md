@@ -36,6 +36,41 @@ Record the history of decisions about memory architecture and process governance
 
 ---
 
+- ID: DEC-016
+- Date: 2026-12-27
+- Status: approved
+- Context: The PO learned from a mind map of the CLI that `mdb` has no command to
+  create artifacts. The text documentation had not made it visible.
+- Decision: Every new `mdb` command goes to `docs/cli-map/cli-map.yaml`, the
+  source for agents, and the image for people is generated from it. The
+  creation of artifacts through `mdb` stays in B-080.
+- Impact: Constitution 1.2, section 2, rule 6. `tests/test_cli_map.py` fails when
+  the map or the image differs from the real CLI.
+- Files affected: `CONSTITUTION.md`, `docs/cli-map/`, `tests/test_cli_map.py`,
+  `README.md`, `llms.txt`.
+- Future review: None.
+
+---
+
+- ID: DEC-015
+- Date: 2026-12-27
+- Status: approved
+- Context: Planning of B-067 (SPR-2026-39).
+- Decision:
+  1. B-067 takes two sprints: connection and main reads, then the other reads
+     and the release of the 1.x version.
+  2. The client stores the user token in `~/.config/mdbind/credentials.yaml` (or
+     under `XDG_CONFIG_HOME`), readable only by the user. Each token belongs to
+     one server address and is sent only there. No system keychain.
+  3. `memory.tree` gains a limit in the first of these sprints: a memory of 2.4 KB
+     made it take 5.6 s and return 17 MB.
+- Impact: No new dependency. A repository cannot redirect a token by changing
+  `.mdb/remote.yaml`.
+- Files affected: `scrum/sprint/SPR-2026-39.md`, `scrum/backlog/B-067.md`.
+- Future review: limits of `explain` and `compose`, in the second sprint.
+
+---
+
 - ID: DEC-014
 - Date: 2026-12-27
 - Status: approved
