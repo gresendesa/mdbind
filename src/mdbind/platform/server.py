@@ -67,7 +67,6 @@ from .snapshots import (
 )
 from .store import MemoryStore, ProjectExistsError, validate_project_id
 from .tokens import TokenStore
-from .validation import TreeValidator, _errors_for_tree
 from .write_queue import DEFAULT_WRITE_QUEUE_LIMIT, WriteQueue, WriteQueueFull
 
 _log = logging.getLogger("mdbind.server")
@@ -204,10 +203,7 @@ class MemoryServer:
         self.tokens = tokens or TokenStore(config.data_dir)
         if service is None:
             store = MemoryStore(config.data_dir)
-            validator = TreeValidator(functools.partial(_errors_for_tree, work_dir=config.data_dir / "tmp"))
-            service = MemoryCommandService(
-                store, validator=validator, projections=ProjectionRegistry(config.data_dir / "projections")
-            )
+            service = MemoryCommandService(store, projections=ProjectionRegistry(config.data_dir / "projections"))
         self.service = service
         self.store = service.store
         self.writes = WriteQueue(config.write_queue_limit)

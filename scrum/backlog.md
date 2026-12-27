@@ -84,19 +84,20 @@ Full details for each item are in dedicated files under scrum/backlog/.
 |-------|-----------------------------------------------------|-------------|------------|--------|---------------|
 | B-065 | Server process, HTTP/JSON API, and tokens | 1 | 3 (high) | done | [B-065](backlog/B-065.md) |
 | B-066 | MCP adapter | 1 | 2 (medium) | done | [B-066](backlog/B-066.md) |
-| B-067 | `mdb` 2.0 client mode | 1 | 3 (high) | todo | [B-067](backlog/B-067.md) |
+| B-067 | `mdb` client mode: connection and reads | 1 | 3 (high) | todo | [B-067](backlog/B-067.md) |
 | B-068 | Code and memory version synchronization | 2 | 3 (high) | todo | [B-068](backlog/B-068.md) |
 | B-069 | Import and export of existing memories | 2 | 2 (medium) | done | [B-069](backlog/B-069.md) |
 | B-070 | Progress dashboard and Kanban | 2 | 2 (medium) | todo | [B-070](backlog/B-070.md) |
 | B-071 | Generated consolidators | 3 | 1 (low) | todo | [B-071](backlog/B-071.md) |
 | B-072 | End-to-end multi-writer acceptance scenario | 1 | 2 (medium) | todo | [B-072](backlog/B-072.md) |
-| B-073 | Incremental validation for server writes | 2 | 2 (medium) | todo | [B-073](backlog/B-073.md) |
+| B-073 | Incremental validation for server writes | 1 | 2 (medium) | done | [B-073](backlog/B-073.md) |
 | B-074 | Clean up legacy validation errors in project memory | 3 | 1 (low) | todo | [B-074](backlog/B-074.md) |
 | B-075 | Single source for the package version | 3 | 1 (low) | done | [B-075](backlog/B-075.md) |
 | B-076 | Remote Git repository for the memory | 1 | 3 (high) | done | [B-076](backlog/B-076.md) |
 | B-077 | Per-project write queue and safe retries | 1 | 2 (medium) | done | [B-077](backlog/B-077.md) |
 | B-078 | Read-only memory copy on demand | 1 | 2 (medium) | done | [B-078](backlog/B-078.md) |
 | B-079 | Preserve metadata formatting on server writes | 1 | 2 (medium) | done | [B-079](backlog/B-079.md) |
+| B-080 | `mdb` 2.0: writes through the server | 1 | 3 (high) | todo | [B-080](backlog/B-080.md) |
 
 ### Obsolete
 

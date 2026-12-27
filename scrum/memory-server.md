@@ -7,7 +7,7 @@ title: Memory Server
 status: active
 owner: gresendesa
 created: "2026-11-17"
-last_updated: "2026-12-26"
+last_updated: "2026-12-27"
 ```
 
 This document defines the target architecture of MdBind 2.0: a self-hosted
@@ -221,7 +221,7 @@ owner: gresendesa
 - `B-064`: semantic command service, concurrency, and ID allocation;
 - `B-065`: server process, HTTP/JSON API, and tokens;
 - `B-066`: MCP adapter;
-- `B-067`: `mdb` 2.0 client mode;
+- `B-067`: `mdb` client mode: connection and reads (after `B-073`);
 - `B-068`: code and memory version synchronization;
 - `B-069`: import and export of existing memories;
 - `B-070`: progress dashboard and Kanban;
@@ -230,7 +230,9 @@ owner: gresendesa
 - `B-076`: remote Git repository for the memory (before `B-067`);
 - `B-077`: per-project write queue and safe retries;
 - `B-078`: read-only memory copy on demand (before `B-067`);
-- `B-079`: metadata formatting preserved on writes.
+- `B-079`: metadata formatting preserved on writes;
+- `B-073`: incremental validation for server writes;
+- `B-080`: `mdb` 2.0: writes through the server.
 
 Deferred: permanent memory branch identities (`BR-XXX`) and cross-memory
 synthesis (`SYN-XXX`) from the replaced plan.

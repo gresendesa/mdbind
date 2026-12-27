@@ -21,6 +21,7 @@ def index_repository(
     *,
     no_cache: bool = False,
     persist_cache: bool = False,
+    parsed_files=None,
 ) -> SectionGraph:
     """
     Varre recursivamente root_path buscando arquivos .md,
@@ -29,13 +30,17 @@ def index_repository(
     Parametros:
       no_cache: ignorar cache existente e reprocessar tudo
       persist_cache: gravar cache em .mdgraph/index.json apos indexar
+      parsed_files: optional in-memory reuse of parsed files, used by the
+        Memory Server (mdbind.platform.parsed_files.ParsedFileCache)
 
     Raises ParseError se houver URIs duplicadas.
     """
     root = Path(root_path).resolve()
     md_files = sorted(root.rglob("*.md"))
 
-    sections, file_hashes = build_index_with_cache(root, md_files, no_cache=no_cache)
+    sections, file_hashes = build_index_with_cache(
+        root, md_files, no_cache=no_cache, parsed_files=parsed_files
+    )
 
     index = SectionIndex()
     graph = SectionGraph(index=index)

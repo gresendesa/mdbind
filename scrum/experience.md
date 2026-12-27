@@ -7,7 +7,7 @@ record_type: experience-log
 status: active
 owner: gresendesa
 created: "2026-04-08"
-last_updated: "2026-12-26"
+last_updated: "2026-12-27"
 ```
 
 [@ref: schema-backed memory backlog](backlog/B-037.md#B-037)
@@ -16,7 +16,7 @@ last_updated: "2026-12-26"
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 ## Purpose
 
@@ -36,6 +36,26 @@ Record observed problems in the development process, their causes, and how to pr
 - Owner:
 
 ## Records
+
+---
+
+- ID: EXP-010
+- Date: 2026-12-27
+- Context: SPR-2026-37 / B-073 (S37-T01)
+- Problem: Two validations of the same memory could describe an old error
+  differently: an include cycle was reported at any of its sections, and a link
+  to the memory root (`..#x`) showed the random name of the checkout.
+- Impact: The server compares errors as text, so a memory with one of these
+  errors could refuse writes that had nothing to do with it. Found by reading
+  the code; not observed in use.
+- Root cause: The cycle search followed the order of a set, which changes with
+  the checkout path; only the paths below the checkout were made relative.
+- Corrective action: The cycle search follows the order of the files, and the
+  checkout path is always removed.
+- Preventive action: Equivalence tests compare two validations of each tree in
+  different checkouts, including cycles and links to the root.
+- Status: resolved
+- Owner: gresendesa
 
 ---
 
@@ -115,7 +135,9 @@ Record observed problems in the development process, their causes, and how to pr
   can confirm the outcome by reading the artifact.
 - Preventive action: The live-server test reports p50/p95 on every run;
   B-073 (incremental validation) carries the fix.
-- Status: mitigated
+- Update 2026-12-27: B-073 implemented in SPR-2026-37; writes on `scrum/` went
+  from 1.3 s to 0.14 s.
+- Status: resolved
 - Owner: gresendesa
 
 ---

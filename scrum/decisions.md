@@ -7,7 +7,7 @@ record_type: decision-log
 status: active
 owner: gresendesa
 created: "2026-04-08"
-last_updated: "2026-12-26"
+last_updated: "2026-12-27"
 ```
 
 [@ref: architecture log](architecture.md#project-architecture)
@@ -15,7 +15,7 @@ last_updated: "2026-12-26"
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 ## Purpose
 
@@ -33,6 +33,26 @@ Record the history of decisions about memory architecture and process governance
 - Future review:
 
 ## History
+
+---
+
+- ID: DEC-014
+- Date: 2026-12-27
+- Status: approved
+- Context: DEC-007 makes `mdb` a client of the server, but did not say what
+  happens to people who use it on local files. The read-only copies of B-078
+  are also read with `mdb`.
+- Decision:
+  1. In version 2.0, `mdb` still reads local files when `--root` is given,
+     including downloaded copies.
+  2. Writing memory requires a server. No `mdb` command changes local memory
+     files.
+  3. The client mode is delivered in two items: connection and reads as an
+     additive 1.x version (B-067), then writes and version 2.0.0 (B-080).
+- Impact: `mdb metadata update` and `unset` stop writing files in version 2.0.
+  Users without a server keep the 1.x versions, or run a local server.
+- Files affected: `scrum/backlog/B-067.md`, `scrum/backlog/B-080.md`.
+- Future review: `mdb init`, `mdb pack`, and `mdb next-id`, when B-080 is planned.
 
 ---
 
@@ -225,7 +245,8 @@ Record the history of decisions about memory architecture and process governance
 - Files affected: `src/mdbind/platform/*`, `pyproject.toml`,
   `scrum/sprint/SPR-2026-32.md`.
 - Future review: Replace full-tree validation with incremental validation
-  when write latency matters (about 1.2 s per write with 118 files).
+  when write latency matters (about 1.2 s per write with 118 files). Done in
+  SPR-2026-37 by reusing parsed files; every rule still runs on the full tree.
 
 ---
 

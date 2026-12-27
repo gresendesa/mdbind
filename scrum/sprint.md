@@ -3,7 +3,7 @@
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 ## Purpose
 
@@ -352,3 +352,12 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 - Sprint risk: medium (weighted average 1.83)
 - Result: 6/6 tasks done, 557 tests passing; PO accepted
 - Detailed file: scrum/sprint/SPR-2026-36.md
+
+### SPR-2026-37
+
+- Status: done
+- Focus: Fast validation of server writes - B-073
+- PO Priority of items: B-073 = 1 (critical)
+- Sprint risk: medium (weighted average 1.5)
+- Result: 6/6 tasks done, 577 tests passing; PO accepted
+- Detailed file: scrum/sprint/SPR-2026-37.md

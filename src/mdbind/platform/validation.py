@@ -18,6 +18,7 @@ from typing import Callable, Mapping
 from mdbind.parser import ParseError
 
 from .git import GitRepository
+from .parsed_files import ParsedFileCache
 
 Files = Mapping[str, bytes]
 
@@ -29,8 +30,16 @@ def _materialize(files: Files, root: Path) -> None:
         target.write_bytes(data)
 
 
-def _errors_for_tree(files: Files, work_dir: str | Path | None = None) -> frozenset[str]:
-    """Validate ``files``; ``work_dir`` hosts the transient checkout (default: system temp)."""
+def _errors_for_tree(
+    files: Files,
+    work_dir: str | Path | None = None,
+    parsed_files: ParsedFileCache | None = None,
+) -> frozenset[str]:
+    """Validate ``files``; ``work_dir`` hosts the transient checkout (default: system temp).
+
+    Every rule runs on the whole tree. ``parsed_files`` only avoids parsing again
+    a file whose content is already known.
+    """
 
     from mdbind.cli import _validation_report
     from mdbind.index import index_repository
@@ -40,15 +49,18 @@ def _errors_for_tree(files: Files, work_dir: str | Path | None = None) -> frozen
     with tempfile.TemporaryDirectory(prefix="mdb-validate-", dir=work_dir) as tmp:
         root = Path(tmp).resolve()
         _materialize(files, root)
-        prefix = str(root) + "/"
+
+        def text(value: object) -> str:
+            # The checkout name is random: it must not make equal errors differ.
+            return str(value).replace(f"{root}/", "").replace(str(root), ".")
+
         try:
-            graph = index_repository(root, no_cache=True)
+            graph = index_repository(root, no_cache=True, parsed_files=parsed_files)
         except ParseError as exc:
-            return frozenset({f"[parse_error] {str(exc).replace(prefix, '')}"})
+            return frozenset({f"[parse_error] {text(exc)}"})
         errors, _warnings, _summary = _validation_report(graph, repo_root=root, no_cache=False)
         return frozenset(
-            f"[{e['type']}] {str(e.get('uri', '')).replace(prefix, '')}: "
-            f"{str(e.get('detail', '')).replace(prefix, '')}"
+            f"[{e['type']}] {text(e.get('uri', ''))}: {text(e.get('detail', ''))}"
             for e in errors
         )
 

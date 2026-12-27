@@ -24,6 +24,7 @@ file is deleted.
 from __future__ import annotations
 
 import difflib
+import functools
 import logging
 import re
 import time
@@ -55,13 +56,14 @@ from .git import (
 from .graph_reads import GraphCache, GraphReadError, run_graph_read
 from .identity import ArtifactIdentity, MemoryIdentity, RepositoryIdentity
 from .markdown_doc import append_to_section, replace_section, section_map, split_sections
+from .parsed_files import ParsedFileCache
 from .projection_sqlite import ProjectionQueryError, ProjectionRegistry
 from .remote import sync_status
 from .request_ids import DIGEST_TRAILER, REQUEST_TRAILER, RequestIndex, request_digest
 from .schema import COMMANDS, InvalidRequest, validate_parameters
 from .snapshots import SnapshotCache
 from .store import ID_COUNTERS_PATH, LAYOUT_PATH, MAIN_REF, MemoryStore
-from .validation import TreeValidator, read_tree
+from .validation import TreeValidator, _errors_for_tree, read_tree
 
 _log = logging.getLogger(__name__)
 
@@ -144,11 +146,14 @@ class MemoryCommandService:
         graphs: GraphCache | None = None,
     ) -> None:
         self.store = store
-        self.validator = validator or TreeValidator()
+        self.parsed_files = ParsedFileCache()  # shared by validation and graph reads
+        self.validator = validator or TreeValidator(
+            functools.partial(_errors_for_tree, work_dir=store.data_dir / "tmp", parsed_files=self.parsed_files)
+        )
         self.clock = clock
         self.max_attempts = max_attempts
         self.projections = projections or ProjectionRegistry(store.data_dir / "projections")
-        self.graphs = graphs or GraphCache(store.data_dir / "tmp")
+        self.graphs = graphs or GraphCache(store.data_dir / "tmp", parsed_files=self.parsed_files)
         self.requests = RequestIndex()
         self.snapshots = SnapshotCache()
         self.on_commit: Callable[[str], None] | None = None  # called with the project after a commit

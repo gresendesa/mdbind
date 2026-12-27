@@ -25,6 +25,7 @@ from mdbind import graph_queries
 from mdbind.parser import ParseError
 
 from .git import GitRepository
+from .parsed_files import ParsedFileCache
 from .validation import _materialize, read_tree
 
 _ARTIFACT_ID = re.compile(r"^[A-Z][A-Z0-9]*-[0-9]+$")
@@ -103,9 +104,16 @@ def _bounded_regex_search(budget: float):
 class GraphCache:
     """LRU of section graphs keyed by ``(repository root, commit)``."""
 
-    def __init__(self, work_dir: str | Path | None = None, *, max_entries: int = 8) -> None:
+    def __init__(
+        self,
+        work_dir: str | Path | None = None,
+        *,
+        max_entries: int = 8,
+        parsed_files: ParsedFileCache | None = None,
+    ) -> None:
         self.work_dir = Path(work_dir) if work_dir is not None else None
         self.max_entries = max_entries
+        self.parsed_files = parsed_files
         self._entries: OrderedDict[tuple[str, str], CommitGraph] = OrderedDict()
         self._lock = threading.Lock()
         self.builds = 0
@@ -137,7 +145,7 @@ class GraphCache:
             _materialize(files, root)
             prefix = str(root) + "/"
             try:
-                graph = index_repository(root, no_cache=True)
+                graph = index_repository(root, no_cache=True, parsed_files=self.parsed_files)
             except ParseError as exc:
                 raise GraphReadError(
                     "validation_failed", f"memory cannot be indexed: {str(exc).replace(prefix, '')}"

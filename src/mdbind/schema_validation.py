@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import copy
 import functools
 from pathlib import Path
 from typing import Any
@@ -43,8 +42,8 @@ def validate_section_schemas(
             continue
         if _is_web_uri(schema_ref):
             try:
-                schema = _load_web_schema(schema_ref, repo_root, no_cache)
-                _validate_with_jsonschema(section.metadata, schema)
+                schema, text = _load_web_schema(schema_ref, repo_root, no_cache)
+                _validate_with_jsonschema(section.metadata, schema, text)
             except SchemaValidationError as exc:
                 errors.append(_error(
                     uri=uri,
@@ -59,8 +58,8 @@ def validate_section_schemas(
         schema_base = Path(section.file_path).resolve().parent
         schema_path = _resolve_schema_path(schema_base, schema_ref)
         try:
-            schema = _load_schema(schema_path)
-            _validate_with_jsonschema(section.metadata, schema)
+            schema, text = _load_schema(schema_path)
+            _validate_with_jsonschema(section.metadata, schema, text)
         except SchemaValidationError as exc:
             errors.append(_error(
                 uri=uri,
@@ -74,7 +73,7 @@ def validate_section_schemas(
     return errors
 
 
-def _load_web_schema(schema_ref: str, repo_root: Path | None, no_cache: bool) -> dict[str, Any]:
+def _load_web_schema(schema_ref: str, repo_root: Path | None, no_cache: bool) -> tuple[dict[str, Any], str]:
     import urllib.request
     import urllib.error
     import hashlib
@@ -137,7 +136,7 @@ def _load_web_schema(schema_ref: str, repo_root: Path | None, no_cache: bool) ->
     except Exception:
         pass
 
-    return data
+    return data, content_str
 
 
 def _error(
@@ -172,12 +171,27 @@ def _resolve_schema_path(repo_root: Path, schema_ref: str) -> Path:
 
 @functools.lru_cache(maxsize=128)
 def _parse_schema_text(text: str) -> Any:
-    """Parse a schema document once per distinct content."""
+    """Parse a schema document once per distinct content. The result is shared: never change it."""
 
     return yaml.safe_load(text) or {}
 
 
-def _load_schema(path: Path) -> dict[str, Any]:
+@functools.lru_cache(maxsize=128)
+def _schema_problem(text: str) -> tuple[str, str] | None:
+    """Check a schema document once per distinct content: ``(message, path)`` or ``None``."""
+
+    from jsonschema import Draft202012Validator, SchemaError
+
+    try:
+        Draft202012Validator.check_schema(_parse_schema_text(text))
+    except SchemaError as err:
+        return err.message, _json_path(list(err.path))
+    return None
+
+
+def _load_schema(path: Path) -> tuple[dict[str, Any], str]:
+    """Return the schema document and its text."""
+
     if not path.exists():
         raise SchemaValidationError(
             f"schema file not found: {path}",
@@ -186,7 +200,8 @@ def _load_schema(path: Path) -> dict[str, Any]:
         )
 
     try:
-        data = copy.deepcopy(_parse_schema_text(path.read_text(encoding="utf-8")))
+        text = path.read_text(encoding="utf-8")
+        data = _parse_schema_text(text)
     except yaml.YAMLError as err:
         raise SchemaValidationError(
             f"invalid schema document: {err}",
@@ -200,19 +215,21 @@ def _load_schema(path: Path) -> dict[str, Any]:
             path="schema",
             error_type="schema_invalid",
         )
-    return data
+    return data, text
 
 
-def _validate_with_jsonschema(instance: dict[str, Any], schema: dict[str, Any]) -> None:
+def _validate_with_jsonschema(instance: dict[str, Any], schema: dict[str, Any], text: str) -> None:
+    """Validate ``instance``; ``text`` is the document that ``schema`` was read from."""
+
     try:
-        from jsonschema import Draft202012Validator, SchemaError
+        from jsonschema import Draft202012Validator
 
-        try:
-            Draft202012Validator.check_schema(schema)
-        except SchemaError as err:
+        problem = _schema_problem(text)
+        if problem is not None:
+            message, path = problem
             raise SchemaValidationError(
-                f"invalid schema document: {err.message}",
-                path=_json_path(list(err.path)),
+                f"invalid schema document: {message}",
+                path=path,
                 error_type="schema_invalid",
             )
 

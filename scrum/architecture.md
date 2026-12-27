@@ -7,19 +7,34 @@ record_type: architecture-log
 status: active
 owner: gresendesa
 created: "2026-06-09"
-last_updated: "2026-12-26"
+last_updated: "2026-12-27"
 ```
 
 Document status: active
 Owner: gresendesa
 Creation date: 2026-06-09
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 ## Purpose
 
 Record relevant changes to components, contracts, and flows.
 
 ## Records
+
+### 2026-12-27 - Parsed files reused by validation and graph reads
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-37 / B-073. Every write parsed the whole memory again.
+- Change: `platform/parsed_files.py` (new): cache in memory of the sections of a
+  file, limited to 64 MB, one per `MemoryCommandService`. The key is the file
+  content, its path in the memory, and the directory of the checkouts. Schema
+  documents are checked once per content. The conformity check groups sections
+  by file (`_reachable_files` in `cli.py`).
+- Contract impact: None. `index_repository` gains the optional argument
+  `parsed_files`; the 1.x commands do not use it.
+- Flow impact: Every rule still runs on the whole candidate memory; only parsing
+  is skipped. Nothing new is stored on the server disk.
 
 ### 2026-12-26 - Read-only memory copy on demand
 

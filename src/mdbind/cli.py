@@ -79,6 +79,37 @@ def _resolve_section_file(uri: str) -> tuple[Path, str, str]:
     return file_path, section_id, abs_uri
 
 
+def _reachable_files(graph, constitution_path: Path) -> set[Path]:
+    """Files reachable from the constitution through refs and includes."""
+
+    links: dict[Path, list[str]] = {}
+    resolved: dict[str, Path] = {}  # many sections and links share few paths
+
+    def resolve(path: str) -> Path:
+        if path not in resolved:
+            resolved[path] = Path(path).resolve()
+        return resolved[path]
+
+    for section in graph.index.sections.values():
+        links.setdefault(resolve(section.file_path), []).extend(
+            directive.target_uri.split("#", 1)[0]
+            for directive in section.directives
+            if directive.type in ("ref", "include")
+        )
+
+    start = constitution_path.resolve()
+    reachable = {start}
+    pending = [start]
+    while pending:
+        for target in links.get(pending.pop(), ()):
+            if target:
+                file = resolve(target)
+                if file not in reachable and file.exists():
+                    reachable.add(file)
+                    pending.append(file)
+    return reachable
+
+
 def _validation_report(
     graph,
     *,
@@ -133,7 +164,7 @@ def _validation_report(
                 _dfs_cycle(directive.target_uri, new_path, visited_global)
 
     visited_global: set[str] = set()
-    for uri in all_uris:
+    for uri in graph.index.sections:  # stable order: a cycle is always reported at the same section
         _dfs_cycle(uri, frozenset(), visited_global)
 
     # 3. Per-section local schema validation.
@@ -199,31 +230,11 @@ def _validation_report(
                     continue
                 expected_files.add(path.resolve())
 
-            # Reachability traversal using file-level search
-            reachable_files = {constitution_path.resolve()}
-            queue = [constitution_path.resolve()]
-            
-            while queue:
-                curr_file = queue.pop(0)
-                # Find all sections in this file
-                sections_in_file = [
-                    sec for sec in graph.index.sections.values()
-                    if Path(sec.file_path).resolve() == curr_file
-                ]
-                for sec in sections_in_file:
-                    for directive in sec.directives:
-                        if directive.type in ("ref", "include"):
-                            # Resolve target file path
-                            tgt_path_str = directive.target_uri.split("#", 1)[0]
-                            if tgt_path_str:
-                                tgt_file = Path(tgt_path_str).resolve()
-                                if tgt_file.exists() and tgt_file not in reachable_files:
-                                    reachable_files.add(tgt_file)
-                                    queue.append(tgt_file)
+            reachable_files = _reachable_files(graph, constitution_path)
 
             # Any expected file not in reachable_files is an error
             for f in sorted(expected_files):
-                if f.resolve() not in reachable_files:
+                if f not in reachable_files:  # already resolved
                     # Relativize for cleaner reporting
                     rel_uri = os.path.relpath(f, repo_root) if repo_root else str(f)
                     errors.append({
@@ -1739,25 +1750,7 @@ def validate_template(
             graph = None
 
         if graph:
-            # Reachability traversal using file-level search
-            reachable_files.add(constitution_path.resolve())
-            queue = [constitution_path.resolve()]
-
-            while queue:
-                curr_file = queue.pop(0)
-                sections_in_file = [
-                    sec for sec in graph.index.sections.values()
-                    if Path(sec.file_path).resolve() == curr_file
-                ]
-                for sec in sections_in_file:
-                    for directive in sec.directives:
-                        if directive.type in ("ref", "include"):
-                            tgt_path_str = directive.target_uri.split("#", 1)[0]
-                            if tgt_path_str:
-                                tgt_file = Path(tgt_path_str).resolve()
-                                if tgt_file.exists() and tgt_file not in reachable_files:
-                                    reachable_files.add(tgt_file)
-                                    queue.append(tgt_file)
+            reachable_files = _reachable_files(graph, constitution_path)
 
             # Rule 2
             unreachable = []

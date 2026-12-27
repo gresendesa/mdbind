@@ -118,6 +118,7 @@ def build_index_with_cache(
     root: Path,
     md_files: list[Path],
     no_cache: bool = False,
+    parsed_files=None,
 ) -> tuple[list, Dict[str, str]]:
     """
     Retorna (sections_list, file_hashes) usando cache quando possivel.
@@ -128,6 +129,10 @@ def build_index_with_cache(
     from mdbind.parser import parse_file
 
     current_hashes: Dict[str, str] = {str(f): file_hash(f) for f in md_files}
+
+    if parsed_files is not None:
+        def parse_file(path):  # noqa: F811 - same result, reused by content
+            return parsed_files.parse(root, path, current_hashes[str(path)])
 
     # Sem cache ou --no-cache: reprocessar tudo
     cached = None if no_cache else load_cache(root)
