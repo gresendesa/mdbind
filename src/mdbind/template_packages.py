@@ -950,9 +950,11 @@ def resolve_template_package_path(
 
         # Download remote package
         try:
+            from mdbind import USER_AGENT
+
             req = urllib.request.Request(
                 package_path_or_url,
-                headers={"User-Agent": "MdBind-CLI/0.1.18"},
+                headers={"User-Agent": USER_AGENT},
             )
             with urllib.request.urlopen(req, timeout=20) as response:
                 content_bytes = response.read()

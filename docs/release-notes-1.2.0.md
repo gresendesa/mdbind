@@ -21,6 +21,8 @@ Nothing breaks: without a Memory Server, every command keeps its behavior.
   give different outputs in different runs.
 - `explain` answers at once when there is no path; it could take minutes.
 
+- The license metadata says Apache-2.0 everywhere, and the package includes its text.
+
 ## Good to know
 
 - `mdb` does not write to the server yet: agents use MCP, and programs use HTTP.

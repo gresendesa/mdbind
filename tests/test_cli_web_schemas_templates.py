@@ -8,6 +8,7 @@ from unittest.mock import patch, MagicMock
 from typer.testing import CliRunner
 import yaml
 
+from mdbind import __version__
 from mdbind.cli import app
 from mdbind.template_packages import resolve_template_package_path, pack_template_package
 
@@ -94,11 +95,13 @@ class TestWebSchemas:
         data = json.loads(result.output)
         assert data["summary"]["errors"] == 0
         assert mock_urlopen.call_count == 1
+        assert mock_urlopen.call_args.args[0].get_header("User-agent") == f"MdBind-CLI/{__version__}"
 
         # Second validation should use cached schema, so call count remains 1
         result2 = runner.invoke(app, ["validate", "--root", str(tmp_path), "--json"])
         assert result2.exit_code == 0
         assert mock_urlopen.call_count == 1
+        assert mock_urlopen.call_args.args[0].get_header("User-agent") == f"MdBind-CLI/{__version__}"
 
         # Bypassing cache should increment call count
         result3 = runner.invoke(app, ["validate", "--root", str(tmp_path), "--json", "--no-cache"])
@@ -175,6 +178,7 @@ class TestWebTemplates:
         assert (target_dir / "scrum" / "CONSTITUTION.md").exists()
         assert "Project: RemoteApp" in (target_dir / "scrum" / "CONSTITUTION.md").read_text(encoding="utf-8")
         assert mock_urlopen.call_count == 1
+        assert mock_urlopen.call_args.args[0].get_header("User-agent") == f"MdBind-CLI/{__version__}"
 
         # Calling again with cache enabled should not trigger urlopen
         result2 = runner.invoke(app, [
@@ -188,6 +192,7 @@ class TestWebTemplates:
         ])
         assert result2.exit_code == 0
         assert mock_urlopen.call_count == 1
+        assert mock_urlopen.call_args.args[0].get_header("User-agent") == f"MdBind-CLI/{__version__}"
 
         # Calling with --no-cache should download again
         result3 = runner.invoke(app, [

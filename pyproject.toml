@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mdbind"
 version = "1.2.0"
-description = "MdBind — Structured memory in plain Markdown"
+description = "Shared project memory for people and AI agents, in plain Markdown and Git"
 readme = "README.md"
 requires-python = ">=3.11"
 

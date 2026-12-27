@@ -94,9 +94,11 @@ def _load_web_schema(schema_ref: str, repo_root: Path | None, no_cache: bool) ->
             pass
 
     try:
+        from mdbind import USER_AGENT
+
         req = urllib.request.Request(
             schema_ref,
-            headers={"User-Agent": "MdBind-CLI/0.1.18"},
+            headers={"User-Agent": USER_AGENT},
         )
         with urllib.request.urlopen(req, timeout=5) as response:
             content_bytes = response.read()

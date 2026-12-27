@@ -20,7 +20,7 @@ from mdbind.parser import ParseError, parse_file, section_lines
 
 app = typer.Typer(
     name="mdb",
-    help="MdBind — Structured memory in plain Markdown.",
+    help="MdBind — Shared project memory for people and AI agents, in plain Markdown and Git.",
     add_completion=False,
 )
 metadata_app = typer.Typer(help="Read and edit structured YAML metadata blocks.")
@@ -51,7 +51,7 @@ def main(
     ),
 ):
     """
-    MdBind — Structured memory in plain Markdown.
+    MdBind — Shared project memory for people and AI agents, in plain Markdown and Git.
     """
     pass
 
