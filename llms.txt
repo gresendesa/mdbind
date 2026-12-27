@@ -53,7 +53,7 @@ mdb remote add https://memory.example.com --project demo   # token: prompt or st
 mdb remote show --json
 ```
 
-With `.mdb/remote.yaml` in the Git repository, `get`, `metadata get`, `context`, `backlinks`, `impact`, `tree`, and `query` read from the server with the same output. URIs are relative to the memory (`backlog/B-065.md#B-065`), or only the artifact ID (`B-065`). `--root` always reads local files. `search`, `compose`, `context-compose`, `neighbors`, `explain`, and `diff` need `--root` there.
+With `.mdb/remote.yaml` in the Git repository, `get`, `metadata get`, `context`, `backlinks`, `impact`, `tree`, `neighbors`, `explain`, `query`, `search`, `compose`, `context-compose`, and `diff` read from the server with the same output. URIs are relative to the memory (`backlog/B-065.md#B-065`), or only the artifact ID (`B-065`). `--root` always reads local files. `mdb diff --since` then names a commit of the memory, not of the code. A read over the limits of the server is an error, never a partial answer: use `--depth`, or `context-compose --token-limit`.
 
 ### mdb get <URI>
 

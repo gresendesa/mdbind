@@ -9,7 +9,7 @@ without databases, embeddings, or proprietary formats.
 
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue?logo=python&logoColor=white)](https://www.python.org/)
 [![Tests](https://img.shields.io/badge/tests-278%20passing-brightgreen?logo=pytest&logoColor=white)](#development)
-[![Version](https://img.shields.io/badge/version-1.1.19-informational)](#installation)
+[![Version](https://img.shields.io/badge/version-1.2.0-informational)](#installation)
 [![License](https://img.shields.io/badge/License-Apache_2.0-lightgreen.svg)](https://opensource.org/licenses/Apache-2.0)
 [![PyPI](https://img.shields.io/pypi/v/mdbind?logo=pypi&logoColor=white&color=orange)](https://pypi.org/project/mdbind/)
 
@@ -310,7 +310,7 @@ All routes live under `/v1` and return JSON:
 | Route | Purpose |
 |---|---|
 | `GET /v1/health` | Liveness, version, mode, MCP availability (always public) |
-| `GET /v1/schema` | Command schema (version 1.5) |
+| `GET /v1/schema` | Command schema (version 1.6) |
 | `GET /v1/projects`, `POST /v1/projects` | List / create projects (`{"project": "demo"}`) |
 | `POST /v1/projects/{project}/commands/{command}` | Run a command; the body holds its parameters |
 | `GET /v1/projects/{project}/snapshots/{commit}` | Download prepared by `memory.snapshot` (needs its ticket) |
@@ -318,12 +318,17 @@ All routes live under `/v1` and return JSON:
 Commands: `artifact.create`, `artifact.get`, `artifact.update`,
 `artifact.transition`, `artifact.record_execution`, `artifact.list`,
 `memory.search`, and the graph reads `memory.context`, `memory.query`,
-`memory.tree`, `memory.backlinks`, `memory.impact` (same payloads as the 1.x
+`memory.tree`, `memory.backlinks`, `memory.impact`, `memory.neighbors`,
+`memory.explain`, `memory.diff`, and `memory.compose` (same payloads as the 1.x
 `--json` commands, with repository-relative URIs such as
 `backlog/B-065.md#B-065` or a bare artifact ID, and an optional `at` commit).
-`memory.get` returns the exact lines of one section. A tree of more than
-2,000,000 characters or 100 levels fails with `result_too_large`: ask for fewer
-levels with `depth`.
+`memory.get` returns the exact lines of one section. `memory.compose` also
+returns its `warnings`; with `max_chars` it cuts the text and says so in
+`truncated`. `memory.diff` needs `since`: a commit of the memory (full or
+short), or `main~N`. Reads that grow too much fail with `result_too_large`,
+never with a partial answer: a tree or a document over 2,000,000 characters or
+100 levels, a document with more than 2,000 includes or 100,000 lines, and an
+`explain` with more than 200,000 steps. Ask for fewer levels with `depth`.
 The response body is always the command envelope (`ok`,
 `new_commit`, `author`, `conflicts`, `error`, `data`); the HTTP status follows
 `error.type` (400 invalid, 401/403 auth, 404 not found, 409 conflict, 422
@@ -368,13 +373,16 @@ mdb get B-065                                              # or backlog/B-065.md
 mdb query "status=doing"
 ```
 
-- `get`, `metadata get`, `context`, `backlinks`, `impact`, `tree`, and `query`
-  read from the server, with the output of the local commands. Addresses are
-  relative to the memory.
-- `--root` always means local files. `search`, `compose`, `context-compose`,
-  `neighbors`, `explain`, and `diff` cannot use the server yet: they stop with an
-  error until you add `--root`. `validate`, `next-id`, `init`, `pack`, and
+- `get`, `metadata get`, `context`, `backlinks`, `impact`, `tree`, `neighbors`,
+  `explain`, `query`, `search`, `compose`, `context-compose`, and `diff` read from
+  the server, with the output of the local commands. Addresses are relative to
+  the memory.
+- `--root` always means local files. `validate`, `next-id`, `init`, `pack`, and
   `metadata update|unset` stay local.
+- `mdb diff` on the server compares versions of the memory, not of your code:
+  `HEAD~1` is the commit before the last one of the memory.
+- A document over the limit of the server is an error; `context-compose
+  --token-limit` still works on it.
 - `mdb remote add` writes `.mdb/remote.yaml` (address and project, no secret):
   commit it. It is found from any folder of the Git repository; outside Git, only
   in the current directory. Each person runs `mdb remote add` once to give a

@@ -382,8 +382,9 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 
 ### SPR-2026-40
 
-- Status: todo (plan approved by the PO)
+- Status: done
 - Focus: Remaining reads and version 1.2.0 - B-067 (second of two sprints)
 - PO Priority of items: B-067 = 1 (critical)
 - Sprint risk: medium (weighted average 2.0)
+- Result: 7/7 tasks done, 696 tests passing; PO accepted
 - Detailed file: scrum/sprint/SPR-2026-40.md

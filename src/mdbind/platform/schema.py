@@ -32,6 +32,10 @@ Version history:
   ``memory.query``, a larger maximum ``depth``, and the error type
   ``result_too_large``. The only 1.4 requests with another answer are trees over
   the limit, which could stop the server.
+- 1.6 (SPR-2026-40, additive): new reads ``memory.compose``,
+  ``memory.neighbors``, ``memory.explain`` and ``memory.diff``, and optional
+  ``single_predicate`` in ``memory.query``. Every 1.5 request is accepted
+  unchanged and returns the same envelope apart from ``schema_version``.
 """
 
 from __future__ import annotations
@@ -41,7 +45,7 @@ from typing import Any, Mapping
 
 import jsonschema
 
-COMMAND_SCHEMA_VERSION = "1.5"
+COMMAND_SCHEMA_VERSION = "1.6"
 
 _ARTIFACT_ID = {"type": "string", "pattern": "^[A-Z][A-Z0-9]*-[0-9]+$"}
 _SECTIONS = {
@@ -284,6 +288,14 @@ COMMANDS: dict[str, dict[str, Any]] = {
                     "default": "iso",
                     "description": "Format of dates with time: ISO 8601 ('T' separator), or as 'mdb query' (space).",
                 },
+                "single_predicate": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": (
+                        "Read the whole expression as one key=value, key~=value or tag:value (1.x 'mdb search'): "
+                        "values may contain spaces; no operators, regex, 'section' or 'path'."
+                    ),
+                },
             },
         },
     },
@@ -331,6 +343,108 @@ COMMANDS: dict[str, dict[str, Any]] = {
             "required": ["project", "uri"],
             "additionalProperties": False,
             "properties": {"project": _COMMON["project"], "uri": _SECTION_URI, "at": _AT},
+        },
+    },
+
+    # -- 1.6 ----------------------------------------------------------------------------------
+    "memory.compose": {
+        "mutating": False,
+        "graph": True,
+        "description": (
+            "One Markdown document: a section with every @include replaced by the text of its target "
+            "(1.x 'mdb compose'), and 'warnings' about broken includes and cycles. A document over the size "
+            "limit fails with 'result_too_large': pass a smaller 'depth', or 'max_chars'."
+        ),
+        "parameters": {
+            "type": "object",
+            "required": ["project", "uri"],
+            "additionalProperties": False,
+            "properties": {
+                "project": _COMMON["project"],
+                "uri": _SECTION_URI,
+                "at": _AT,
+                "strict": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Fail when the target of an @include does not exist.",
+                },
+                "deduplicate": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Write a section only once; later includes become '@ref(uri)'.",
+                },
+                "depth": {
+                    "type": "integer", "minimum": 0, "maximum": 1000,
+                    "description": "Levels of @include to expand; deeper ones are left out.",
+                },
+                "max_chars": {
+                    "type": "integer", "minimum": 0, "maximum": 1_000_000_000,
+                    "description": "Cut the text at this length; 'truncated' tells whether it was cut.",
+                },
+            },
+        },
+    },
+    "memory.neighbors": {
+        "mutating": False,
+        "graph": True,
+        "description": (
+            "Sections within 'depth' links of a section, in both directions, with distance and direction "
+            "(1.x 'mdb neighbors --json')."
+        ),
+        "parameters": {
+            "type": "object",
+            "required": ["project", "uri"],
+            "additionalProperties": False,
+            "properties": {
+                "project": _COMMON["project"],
+                "uri": _SECTION_URI,
+                "at": _AT,
+                "depth": {"type": "integer", "minimum": 0, "maximum": 1_000_000, "default": 1},
+            },
+        },
+    },
+    "memory.explain": {
+        "mutating": False,
+        "graph": True,
+        "description": (
+            "Every path of links from one section to another (1.x 'mdb explain --json'); an empty 'paths' means "
+            "that there is none. Too many paths to explore fail with 'result_too_large'."
+        ),
+        "parameters": {
+            "type": "object",
+            "required": ["project", "from", "to"],
+            "additionalProperties": False,
+            "properties": {
+                "project": _COMMON["project"],
+                "from": _SECTION_URI,
+                "to": {**_SECTION_URI, "description": "Section to arrive at, in the same format as 'from'."},
+                "at": _AT,
+            },
+        },
+    },
+    "memory.diff": {
+        "mutating": False,
+        "graph": True,
+        "description": (
+            "Sections and links added or removed in the memory since one of its commits (1.x 'mdb diff --json'). "
+            "It does not compare text. The commits are those of the memory, not of the code."
+        ),
+        "parameters": {
+            "type": "object",
+            "required": ["project", "since"],
+            "additionalProperties": False,
+            "properties": {
+                "project": _COMMON["project"],
+                "since": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "description": (
+                        "Older version: a memory commit (full or short), 'main', or 'main~N' for N commits before it."
+                    ),
+                },
+                "at": {**_AT, "description": "Newer version: commit SHA or ref; default: head of main."},
+            },
         },
     },
 }

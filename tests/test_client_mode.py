@@ -1,10 +1,11 @@
-"""B-067 / SPR-2026-39: `mdb` reading from a Memory Server, compared with the 1.x output."""
+"""B-067 / SPR-2026-39 and 40: `mdb` reading from a Memory Server, compared with the 1.x output."""
 
 import json
 import os
 import shutil
 import socket
 import stat
+import subprocess
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -21,7 +22,7 @@ uvicorn = pytest.importorskip("uvicorn")
 from mdbind import remote_client as rc  # noqa: E402
 from mdbind.cli import app  # noqa: E402
 from mdbind.index import index_repository  # noqa: E402
-from mdbind.platform.git import Signature  # noqa: E402
+from mdbind.platform.git import CommitMutation, Signature  # noqa: E402
 from mdbind.platform.server import MemoryServer, ServerConfig  # noqa: E402
 
 SCRUM = Path(__file__).parents[1] / "scrum"
@@ -175,6 +176,11 @@ READS = [
     ("backlinks",), ("backlinks", "--json"), ("impact",), ("impact", "--json"), ("tree",), ("tree", "--json"),
     ("tree", "--refs"), ("tree", "--refs", "--json"), ("tree", "--depth", "1"), ("tree", "--depth", "2", "--json"),
     ("tree", "--depth", "0"), ("tree", "--depth", "-1", "--json"), ("tree", "--depth", "60", "--json"),
+    ("compose",), ("compose", "--json"), ("compose", "--deduplicate", "--json"), ("compose", "--depth", "1"),
+    ("compose", "--depth", "-1"), ("context-compose",), ("context-compose", "--json"),
+    ("context-compose", "--token-limit", "50", "--json"), ("context-compose", "--token-limit", "0"),
+    ("context-compose", "--token-limit", "-3", "--json"), ("context-compose", "--depth", "2000", "--token-limit", "9"),
+    ("neighbors",), ("neighbors", "--depth", "3", "--json"), ("neighbors", "--depth", "-1", "--json"),
 ]
 
 
@@ -183,10 +189,20 @@ def compare(repo, live, project, folder):
     prefix = f"{folder.resolve()}/"
     uris = [uri[len(prefix):] for uri in index_repository(folder).index.sections]
     different = []
+
+    def neutral(read, text):
+        """1.x counts the characters of absolute paths written in the text."""
+
+        if read[0] == "context-compose" and "--json" in read:
+            payload = json.loads(text)
+            assert payload.pop("token_estimate") >= len(payload["content"]) // 4
+            text = payload if "--token-limit" not in read or payload["truncated"] else payload["content"]
+        return text
+
     for uri in uris:
         for read in READS:
             expected = good(*read, prefix + uri, "--root", folder).replace(prefix, "")
-            if good(*read, uri) != expected:
+            if neutral(read, good(*read, uri)) != neutral(read, expected):
                 different.append((read, uri))
     assert not different
     return uris
@@ -240,9 +256,142 @@ def test_query(repo, local, tmp_path, project, expression):
         assert good("query", expression, *extra) == expected
 
 
+@pytest.mark.parametrize("predicate", [
+    "status=done", "title~=Memory Server", "title=`mdb` 2.0: writes through the server", "section=B-067", "path~=backlog",
+    "id~=/B/", "nothing", "", "created~=2026-12", "tag:a", "a AND b=c",
+])
+def test_search(repo, local, tmp_path, predicate):
+    shutil.copytree(SCRUM, tmp_path / "export")
+    configure(repo, local.url, "scrum")
+    for extra in ((), ("--json",)):
+        expected = good("search", predicate, "--root", tmp_path / "export", *extra)
+        assert good("search", predicate, *extra) == expected.replace(f"{(tmp_path / 'export').resolve()}/", "")
+
+
+def test_explain_every_section(repo, local, tmp_path, monkeypatch):
+    folder = tmp_path / "export"
+    shutil.copytree(SCRUM, folder)
+    everything = index_repository(folder)
+    configure(repo, local.url, "scrum")
+    good("tree", "B-067")
+    monkeypatch.setattr("mdbind.index.index_repository", lambda root, **kw: everything)
+    prefix, uris, found = f"{folder.resolve()}/", sorted(everything.index.sections), 0
+    for n, source in enumerate(uris):
+        linked = sorted(everything.outgoing_edges.get(source, ()))
+        far = sorted(t for u in linked for t in everything.outgoing_edges.get(u, ()))
+        targets = {uris[n - 1], source, *(t for t in (*linked[:1], *far[-1:]) if t in everything.index.sections)}
+        for target in targets:
+            for extra in ((), ("--json",)):
+                expected = good("explain", source, target, "--root", folder, *extra).replace(prefix, "")
+                assert good("explain", source[len(prefix):], target[len(prefix):], *extra) == expected
+                found += "path(s)" in expected
+    assert found > len(uris)
+
+
+COMPOSED = {
+    "top.md": "## Top\n\n```yaml\nsection: top\n```\n\n[@include: a](sub/a.md#a)\n[@include](sub/a.md#a)\n"
+              "[@include](gone.md#x)\ntext /etc/x \f form\n",
+    "sub/a.md": "# A\r\n\r\n```yaml\r\nsection: a\r\n```\r\n" + "filler " * 30 + "\r\n\r\n### Deep\r\n[@include](../top.md#top)\r\n[@include](#b)\r\n\r\n"
+                "# B\r\n\r\n```yaml\r\nsection: b\r\n```\r\nend\u2028é",
+}
+
+
+def test_compose_includes_cycles_and_missing_targets(repo, local, tmp_path):
+    folder = tmp_path / "x" / "export"
+    for name, text in COMPOSED.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_bytes(text.encode())
+    local.memory.store.create_project("composed", ALICE, layout=LAYOUT, files={k: v.encode() for k, v in COMPOSED.items()})
+    assert len(compare(repo, local, "composed", folder)) == 3
+    text = good("compose", "top.md#top", "--deduplicate")
+    for part in ("Ciclo detectado: 'top.md#top'", "@ref(sub/a.md#a)", 'uri="gone.md#x"', "text /etc/x"):
+        assert part in text, part
+    assert "URI nao encontrada: 'gone.md#x'" in fails("compose", "top.md#top", "--strict")
+
+
+def test_links_out_of_the_memory_do_not_show_the_data_directory(repo, local):
+    data = local.memory.config.data_dir.resolve()
+    body = f"[@include](.)\n[@include](..#a)\n[@include](../../x.md#x)\n[@include](/etc/x.md#x)\n[@ref: r](.)\n{data}/tmp/mine\n"
+    files = {"o.md": f"# O\n\n```yaml\nsection: o\n```\n{body}".encode(), "p.md": linked("p", "o")}
+    local.memory.store.create_project("outside", ALICE, layout=LAYOUT, files=files)
+    configure(repo, local.url, "outside")
+    text = good("compose", "o.md#o")
+    assert text.count(str(data)) == 1 and f"{data}/tmp/mine" in text  # only what the user wrote
+    for uri in (".", "..#a", "../../x.md#x", "/etc/x.md#x"):
+        assert f'uri="{uri}"' in text and f"URI nao encontrada: '{uri}'" in text
+    for args in (("context", "o.md#o"), ("neighbors", "o.md#o"), ("neighbors", "p.md#p", "--depth", "2"), ("tree", "o.md#o"),
+                 ("explain", "p.md#p", "o.md#o"), ("impact", "o.md#o"), ("diff", "--since", "HEAD~0")):
+        assert str(data) not in good(*args, "--json"), args
+    assert str(data) not in fails("compose", "o.md#o", "--strict")
+
+
+def commit(store, project, files):
+    """Replace the whole content of a project, without validation."""
+
+    git = store.open_project(project)
+    head = git.resolve_commit("main")
+    changes = {e.path: None for e in git.list_tree(head) if e.path not in files and not e.path.startswith(".mdb")}
+    new = git.create_commit(CommitMutation(head, "change", {**changes, **files}, ALICE))
+    git.compare_and_swap_ref("refs/heads/main", head, new)
+    return new
+
+
+def test_diff(repo, local, tmp_path):
+    first = {k: v for k, v in scrum_files().items() if k.startswith(("backlog/B-0", "decisions"))}
+    first = dict(list(first.items())[-30:]) | {"backlog/B-001.md": first["backlog/B-001.md"]}
+    second = {k: v for k, v in first.items() if k != "backlog/B-001.md"}
+    second["backlog/B-067.md"] = first["backlog/B-067.md"].replace(b"section: B-067", b"section: B-967")
+    broken = {**second, "bad.md": (ODD + ODD).encode(), "date.md": b"# D\n\n```yaml\nsection: d\nday: 2026-13-45\n```\n",
+              "latin.md": b"# L\n\n```yaml\nsection: l\n```\n\xff\n"}
+    versions = [first, second, broken, {**second, "new.md": b"# N\n\n```yaml\nsection: n\n```\n[@ref: b](mdb.md#x)\n"}]
+    folder = tmp_path / "export"
+
+    def git(*args):
+        command = ["git", "-c", "user.name=a", "-c", "user.email=a@example.com", "-C", str(folder), *args]
+        subprocess.run(command, check=True, capture_output=True)
+
+    folder.mkdir()
+    git("init", "-q")
+    local.memory.store.create_project("versions", ALICE, layout=LAYOUT, files={})
+    shas = []
+    for files in versions:
+        shutil.copytree(folder / ".git", tmp_path / "git")
+        shutil.rmtree(folder)
+        folder.mkdir()
+        shutil.move(tmp_path / "git", folder / ".git")
+        for name, data in files.items():
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (folder / name).write_bytes(data)
+        git("add", "-A")
+        git("commit", "-qm", "x")
+        shas.append(commit(local.memory.store, "versions", files))
+    configure(repo, local.url, "versions")
+    for back in ("HEAD", "HEAD~1", "HEAD~", "HEAD~2", "HEAD~1~2"):
+        for extra in ((), ("--json",)):
+            expected = good("diff", "--root", folder, "--since", back, *extra).replace(f"{folder.resolve()}/", "")
+            assert good("diff", "--since", back, *extra) == expected
+    assert good("diff") == good("diff", "--since", "HEAD~1") and "+1 sections" in good("diff")
+    whole = json.loads(good("diff", "--since", "HEAD~3", "--json"))
+    for since in (shas[0], shas[0][:10], shas[0][:10].upper(), "main~3", f"{shas[1]}~1"):
+        assert {**json.loads(good("diff", "--since", since, "--json")), "since": "HEAD~3"} == whole
+
+    for since in ("nope", "HEAD~99", "0" * 40, "abcdef0123", "-x", "a b", "HEAD@{1}", "../../x", "HEAD^{tree}", "\u00e9", "~1"):
+        message = fails("diff", "--since", since)
+        assert "of the memory, not of the code" in message and len(message) < 300, message
+    assert "has only 4 earlier commit" in fails("diff", "--since", "HEAD~99")
+    store = local.memory.store.open_project("versions")
+    head = shas[-1]
+    prefixes = {}
+    while not any(len(found) > 1 for found in prefixes.values()):  # two commits with the same first digits
+        head = store.create_commit(CommitMutation(head, "more", {"n.txt": str(len(prefixes)).encode()}, ALICE))
+        prefixes.setdefault(head[:4], set()).add(head)
+    ambiguous = next(p for p, found in prefixes.items() if len(found) > 1)
+    assert "ambiguous short commit" in fails("diff", "--since", ambiguous)
+
+
 def test_short_address_of_an_artifact(repo, local):
     configure(repo, local.url, "scrum")
-    for command in ("get", "context", "tree", "impact", "backlinks"):
+    for command in ("get", "context", "tree", "impact", "backlinks", "compose", "context-compose", "neighbors"):
         assert good(command, "B-067", "--json") == good(command, "backlog/B-067.md#B-067", "--json")
     assert json.loads(good("get", "B-067", "--json"))["file_path"] == "backlog/B-067.md"
 
@@ -261,19 +410,7 @@ def test_root_reads_local_files_and_sends_nothing(repo, local):
     good("explain", "x.md#x", "x.md#x", "--root", ".")
     good("query", "section=x", "--root", ".")
     good("search", "section=x", "--root", ".")
-    assert len(local.requests) == before
-
-
-@pytest.mark.parametrize("args", [
-    ("search", "a=b"), ("compose", "x.md#x"), ("context-compose", "x.md#x"), ("neighbors", "x.md#x"),
-    ("explain", "x.md#x", "x.md#x"), ("diff",),
-])
-def test_commands_not_ported_never_read_local_files(repo, local, args):
-    (repo / "x.md").write_text("# X\n\n```yaml\nsection: x\n```\n")
-    configure(repo, local.url)
-    before = len(local.requests)
-    message = fails(*args)
-    assert f"'mdb {args[0]}' cannot read from the Memory Server yet" in message and "--root" in message
+    assert "not a git repository" in fails("diff", "--root", ".")
     assert len(local.requests) == before
 
 
@@ -432,7 +569,7 @@ def fake():
 
 
 def envelope(**fields):
-    return json.dumps({"schema_version": "1.5", "ok": True, "error": None, "data": None, **fields}).encode()
+    return json.dumps({"schema_version": "1.6", "ok": True, "error": None, "data": None, **fields}).encode()
 
 
 def test_token_goes_only_to_its_own_address(repo, team, fake):
@@ -479,6 +616,9 @@ def test_proxy_of_the_environment_is_not_used_for_the_local_machine(repo, local,
     (200, {}, b"[" * 200_000), (200, {}, b"\xff\xfe"), (200, {}, envelope()), (200, {}, envelope(data={})),
     (200, {}, envelope(data={"uri": 1, "outgoing": 3, "tree": 4, "results": [1], "content": 5, "metadata_yaml": "["})),
     (200, {}, envelope(data={"uri": "a", "outgoing": [{}], "incoming": [], "metadata_yaml": "- 1", "commit": "x"})),
+    (200, {}, envelope(data={"uri": "a", "content": "x", "warnings": [2], "truncated": False, "neighbors": [{"uri": "b"}],
+                             "from": "a", "to": "b", "paths": [[{}]], "added_sections": [{"uri": "a"}],
+                             "removed_sections": [], "added_edges": [{}], "removed_edges": []})),
     (200, {"Content-Length": "500"}, b'{"ok": tr'), (500, {}, envelope(ok=False, error="boom")),
 ])
 def test_answers_that_are_not_from_a_memory_server(repo, fake, reply):
@@ -486,6 +626,8 @@ def test_answers_that_are_not_from_a_memory_server(repo, fake, reply):
     fake.reply = reply
     for args in (("get", "a#a"), ("metadata", "get", "a#a"), ("context", "a#a"), ("backlinks", "a#a"), ("impact", "a#a"),
                  ("tree", "a#a"), ("tree", "a#a", "--json"), ("query", "a=b"), ("query", "a=b", "--json"),
+                 ("search", "a=b"), ("compose", "a#a"), ("context-compose", "a#a"), ("neighbors", "a#a"),
+                 ("explain", "a#a", "b#b"), ("diff",),
                  ("remote", "add", fake.url, "--project", "odd")):
         fails(*args)
     assert "error:" in mdb("remote", "show").output
@@ -493,11 +635,12 @@ def test_answers_that_are_not_from_a_memory_server(repo, fake, reply):
 
 def test_old_and_new_servers(repo, fake):
     configure(repo, fake.url)
-    fake.reply = 404, {}, envelope(ok=False, schema_version="1.4", error={"type": "unknown_command", "detail": "x"})
+    fake.reply = 404, {}, envelope(ok=False, schema_version="1.5", error={"type": "unknown_command", "detail": "x"})
     assert "too old" in fails("get", "a#a")
-    fake.reply = 400, {}, envelope(ok=False, schema_version="1.4", error={"type": "invalid_request", "detail": "x"})
-    assert "too old" in fails("tree", "a#a")
-    for version, words in (("1.4", "too old"), ("2.0", "too new"), (None, "version")):
+    fake.reply = 400, {}, envelope(ok=False, schema_version="1.5", error={"type": "invalid_request", "detail": "x"})
+    for args in (("tree", "a#a"), ("search", "a=b"), ("compose", "a#a"), ("diff",)):
+        assert "too old" in fails(*args) and "needs 1.6" in fails(*args)
+    for version, words in (("1.5", "too old"), ("2.0", "too new"), (None, "version")):
         fake.reply = 200, {}, json.dumps({"status": "ok", "mode": "local", "schema_version": version}).encode()
         assert words in fails("remote", "add", fake.url, "--project", "odd")
 
@@ -561,6 +704,81 @@ def test_long_chain_gets_a_typed_error(local):
     assert caught.value.kind == "result_too_large"
     data = client.command("chain", "memory.tree", {"uri": "c60.md#c60", "titles": True})
     assert len(data["titles"]) == 90  # the last link has no target
+
+
+# -- limits of the reads of schema 1.6 -------------------------------------------------------------------------
+
+
+def linked(name, *targets, kind="include"):
+    links = "\n".join(f"[@{kind}]({t}.md#{t})" for t in targets)
+    return f"# {name}\n\n```yaml\nsection: {name}\n```\n\n{links}\n".encode()
+
+
+def hostile_memories():
+    layers = {f"{s}{n}.md": linked(f"{s}{n}", *([f"a{n + 1}", f"b{n + 1}"] if n < 25 else [])) for n in range(26) for s in "ab"}
+    chain = {f"c{n}.md": linked(f"c{n}", f"c{n + 1}" if n < 1099 else "c0") for n in range(1100)}
+    names = [f"m{n}" for n in range(24)]
+    mesh = {f"{n}.md": linked(n, *(m for m in names if m != n)) for n in names}
+    return {
+        "layers": ({**layers, "z.md": linked("z")}, "a0", "z"),  # nothing leads to z
+        "chain-long": (chain, "c0", "c1099"),
+        "mesh": ({**mesh, "z.md": linked("z")}, "m0", "z"),
+        "mesh-path": ({**mesh, "m23.md": linked("m23", *names[:23], "z"), "z.md": linked("z")}, "m0", "z"),
+        "wide": ({"w.md": linked("w", *["w"] * 60_000)}, "w", "w"),
+        "dropped": ({"w.md": linked("w", *["v"] * 60_000), "v.md": linked("v")}, "w", "v"),
+        "blank": ({"w.md": linked("w", *["v"] * 60), "v.md": linked("v") + b"\n" * 50_000 + b"end\n"}, "w", "v"),
+    }
+
+
+@pytest.mark.parametrize("name", list(hostile_memories()))
+def test_hostile_memories_get_a_typed_error_and_do_not_stop_the_others(local, name):
+    files, source, target = hostile_memories()[name]
+    local.memory.store.create_project(name, ALICE, layout=LAYOUT, files=files)
+    client = rc.Client(rc.Address.parse(local.url))
+    ends = {"from": f"{source}.md#{source}", "to": f"{target}.md#{target}"}
+    client.command(name, "memory.neighbors", {"uri": ends["from"], "depth": 1})  # builds the graph
+    waits, stop = [], threading.Event()
+
+    def other():
+        while not stop.is_set():
+            started = time.monotonic()
+            client.command("odd", "memory.get", {"uri": "odd.md#odd"})
+            waits.append(time.monotonic() - started)
+
+    thread = threading.Thread(target=other)
+    thread.start()
+    kinds = {}
+    try:
+        for command, parameters in (("explain", ends), ("compose", {"uri": ends["from"]}),
+                                    ("compose", {"uri": ends["from"], "depth": 0}),
+                                    ("compose", {"uri": ends["from"], "deduplicate": True}),
+                                    ("compose", {"uri": ends["from"], "max_chars": 40}),
+                                    ("neighbors", {"uri": ends["from"], "depth": 1_000_000})):
+            started = time.monotonic()
+            try:
+                client.command(name, f"memory.{command}", parameters)
+                kinds[command, len(parameters)] = "ok"
+            except rc.RemoteError as error:
+                kinds[command, len(parameters)] = error.kind
+            assert time.monotonic() - started < 1.5, (command, parameters)  # 1 s, with room for the other tests
+    finally:
+        stop.set()
+        thread.join()
+    assert waits and max(waits) < 1.5
+    assert set(kinds.values()) <= {"ok", "result_too_large"}
+    assert kinds["neighbors", 2] == "ok"
+    assert kinds["compose", 1] == "result_too_large"
+    expected = {"chain-long": "result_too_large", "mesh-path": "result_too_large"}
+    assert kinds["explain", 2] == expected.get(name, "ok")
+
+
+def test_token_limit_works_on_a_document_over_the_limit(repo, local):
+    files = {"t.md": linked("t", *["big"] * 60), "big.md": linked("big") + b"0123456789" * 5000 + b"\n"}
+    local.memory.store.create_project("over", ALICE, layout=LAYOUT, files=files)
+    configure(repo, local.url, "over")
+    assert "too large" in fails("compose", "t.md#t") and "too large" in fails("context-compose", "t.md#t")
+    payload = json.loads(good("context-compose", "t.md#t", "--token-limit", "20000", "--json"))
+    assert payload["truncated"] is True and len(payload["content"]) == 80_000 and payload["token_estimate"] == 20_000
 
 
 # -- server read ------------------------------------------------------------------------------------------------

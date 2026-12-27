@@ -1,8 +1,8 @@
-"""JSON builders of the graph read commands (S34-T03).
+"""JSON builders of the graph read commands (S34-T03, S40-T01).
 
-Shared by the 1.x CLI (``mdb context|query|tree|backlinks|impact --json``) and
-the Memory Server read commands (``memory.context|query|tree|backlinks|impact``,
-schema 1.2). The builders take an already indexed :class:`SectionGraph` and an
+Shared by the 1.x CLI (``mdb context|query|search|tree|backlinks|impact|neighbors|
+explain|diff --json``) and the Memory Server read commands (``memory.context|query|
+tree|backlinks|impact|neighbors|explain|diff``). The builders take an already indexed :class:`SectionGraph` and an
 absolute section URI; they never read files, print, or exit, so transports
 decide how errors are reported. Output shapes are the 1.x ``--json`` contracts
 and must not change (see ``tests/test_graph_queries_characterization.py``).
@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 from collections import deque
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Iterable, Optional
 
 # ---------------------------------------------------------------------------
 # edges
@@ -79,13 +79,163 @@ def impact_payload(graph, uri: str) -> dict[str, Any]:
     }
 
 
+def neighbors_payload(graph, uri: str, *, depth: int = 1) -> dict[str, Any]:
+    """Sections within ``depth`` links in both directions, each at its shortest distance.
+
+    A section can be reached in both directions at the same distance; the sorted
+    walk makes the one it reports always the same.
+    """
+
+    visited: dict[str, tuple[int, str]] = {uri: (0, "self")}
+    queue = deque([uri])
+    while queue:
+        current = queue.popleft()
+        distance = visited[current][0]
+        if distance >= depth:
+            continue
+        for direction, edges in (("outgoing", graph.outgoing_edges), ("incoming", graph.incoming_edges)):
+            for neighbor in sorted(edges.get(current, ())):
+                if neighbor not in visited:
+                    visited[neighbor] = (distance + 1, direction)
+                    queue.append(neighbor)
+    del visited[uri]
+    neighbors = [{"uri": u, "distance": distance, "direction": direction}
+                 for u, (distance, direction) in visited.items()]
+    neighbors.sort(key=lambda n: (n["distance"], n["uri"]))
+    return {"uri": uri, "depth": depth, "neighbors": neighbors}
+
+
+# ---------------------------------------------------------------------------
+# explain
+# ---------------------------------------------------------------------------
+
+
+class ReadTooLarge(ValueError):
+    """The read passes the limits given by the caller."""
+
+
+class ExplainLimit:
+    """Limits of one ``explain``: the search can be long even when it finds nothing."""
+
+    def __init__(self, max_steps: int, max_chars: int, max_levels: int) -> None:
+        self.max_steps, self.max_chars, self.max_levels = max_steps, max_chars, max_levels
+        self.steps = self.chars = 0
+
+    def step(self, level: int) -> None:
+        self.steps += 1
+        if self.steps > self.max_steps or level > self.max_levels:
+            self._fail()
+
+    def found(self, path: list[str]) -> None:
+        self.chars += sum(len(uri) + 60 for uri in path)  # 60: the other fields of a step
+        if self.chars > self.max_chars:
+            self._fail()
+
+    def _fail(self) -> None:
+        raise ReadTooLarge(
+            f"there are too many paths to explore (limits: {self.max_levels} levels, {self.max_steps} steps, "
+            f"{self.max_chars} characters)"
+        )
+
+
+def _edges_towards(graph, target: str) -> dict[str, list[str]]:
+    """Outgoing edges, in a fixed order, among the sections that can reach ``target``."""
+
+    reaching, pending = {target}, [target]
+    while pending:
+        for source in graph.incoming_edges.get(pending.pop(), ()):
+            if source not in reaching:
+                reaching.add(source)
+                pending.append(source)
+    return {uri: sorted(reaching.intersection(graph.outgoing_edges.get(uri, ()))) for uri in reaching}
+
+
+def explain_payload(graph, source: str, target: str, *, limit: Optional[ExplainLimit] = None) -> dict[str, Any]:
+    """All simple directed paths. ``limit`` raises :class:`ReadTooLarge`; the 1.x CLI has no limit."""
+
+    edges = _edges_towards(graph, target)
+    paths: list[list[str]] = []
+    path, visited = [source], {source}
+
+    def walk(current: str) -> None:
+        if current == target:
+            if limit is not None:
+                limit.found(path)
+            paths.append(list(path))
+            return
+        for following in edges.get(current, ()):
+            if limit is not None:
+                limit.step(len(path))
+            if following not in visited:
+                path.append(following)
+                visited.add(following)
+                walk(following)
+                path.pop()
+                visited.discard(following)
+
+    walk(source)
+
+    # 1.x defect, kept because the output is a contract: the type is the one of a link from the step
+    # to itself, not of the link followed. It is "ref" for nearly every step.
+    types = {u: edge_type(u, u, graph.index.sections[u]) for u in {u for found in paths for u in found[1:]}}
+
+    return {
+        "from": source,
+        "to": target,
+        "paths": [
+            [{"uri": found[0], "edge_type": None},
+             *({"uri": step, "edge_type": types[step]} for step in found[1:])]
+            for found in paths
+        ],
+    }
+
+
+# ---------------------------------------------------------------------------
+# diff
+# ---------------------------------------------------------------------------
+
+
+def old_sections(text: str, path: str) -> list:
+    """Sections of a file of an old commit; none when the file cannot be parsed."""
+
+    from mdbind.parser import ParseError, parse_text
+
+    try:
+        return parse_text(text, path)
+    except (ParseError, ValueError):  # ValueError: impossible dates in the metadata
+        return []
+
+
+def _uris_and_edges(sections: Iterable) -> tuple[set[str], set[tuple[str, str]]]:
+    uris: set[str] = set()
+    edges: set[tuple[str, str]] = set()
+    for section in sections:
+        uris.add(section.uri)
+        edges.update((section.uri, d.target_uri) for d in section.directives if d.type in ("ref", "include"))
+    return uris, edges
+
+
+def diff_payload(graph, before: Iterable, since: str) -> dict[str, Any]:
+    """Sections and edges of ``graph`` compared with ``before``, the sections of an older version."""
+
+    new_uris, new_edges = _uris_and_edges(graph.index.sections.values())
+    old_uris, old_edges = _uris_and_edges(before)
+
+    def edges(found: set[tuple[str, str]]) -> list[dict[str, str]]:
+        return [{"from": source, "to": target, "type": "edge"} for source, target in sorted(found)]
+
+    return {
+        "since": since,
+        "added_sections": [{"uri": u} for u in sorted(new_uris - old_uris)],
+        "removed_sections": [{"uri": u} for u in sorted(old_uris - new_uris)],
+        "added_edges": edges(new_edges - old_edges),
+        "removed_edges": edges(old_edges - new_edges),
+    }
+
+
 # ---------------------------------------------------------------------------
 # tree
 # ---------------------------------------------------------------------------
-
-
-class TreeTooLarge(ValueError):
-    """The tree passes the limits given by the caller."""
 
 
 class TreeLimit:
@@ -98,7 +248,7 @@ class TreeLimit:
     def add(self, uri: str, level: int) -> None:
         self.chars += len(uri) + 60  # 60: the other fields of a node
         if self.chars > self.max_chars or level > self.max_levels:
-            raise TreeTooLarge(
+            raise ReadTooLarge(
                 f"the tree is too large (limits: {self.max_levels} levels, {self.max_chars} characters)"
             )
 
@@ -149,7 +299,7 @@ def build_tree_incoming(
 def tree_payload(
     graph, uri: str, *, refs: bool = False, depth: Optional[int] = None, limit: Optional[TreeLimit] = None
 ) -> dict[str, Any]:
-    """``limit`` raises :class:`TreeTooLarge`; the 1.x CLI has no limit."""
+    """``limit`` raises :class:`ReadTooLarge`; the 1.x CLI has no limit."""
 
     build = build_tree_incoming if refs else build_tree_outgoing
     return {"uri": uri, "tree": build(uri, graph, visited=set(), depth=depth, limit=limit)}
@@ -207,6 +357,33 @@ def _field_value(section, key: str, path_of: PathOf):
     if key == "heading":
         return section.raw.heading_text
     return metadata.get(key, "")
+
+
+def search_matcher(predicate: str):
+    """``matcher(section) -> bool`` for the single predicate of ``mdb search``.
+
+    Not a subset of ``compile_query``: spaces belong to the value, ``section``
+    and ``path`` are ordinary metadata keys, and there is no regex.
+    """
+
+    tag = re.match(r"^tag:(.+)$", predicate)
+    substring = re.match(r"^([^~=]+)~=(.+)$", predicate)
+    exact = re.match(r"^([^~=]+)=(.+)$", predicate)
+
+    def matches(section) -> bool:
+        metadata = section.metadata
+        if tag:
+            tags = metadata.get("tags", [])
+            if isinstance(tags, str):
+                tags = [t.strip() for t in tags.split(",")]
+            return tag[1] in tags
+        if substring:
+            return substring[2].lower() in str(metadata.get(substring[1], "")).lower()
+        if exact:
+            return str(metadata.get(exact[1], "")) == exact[2]
+        return False
+
+    return matches
 
 
 def _eval_predicate(pred: str, section, path_of: PathOf, regex_search: RegexSearch = _re_search) -> bool:

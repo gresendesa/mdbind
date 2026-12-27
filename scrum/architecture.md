@@ -21,6 +21,24 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-27 - Every read of `mdb` runs on the Memory Server
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-40 / B-067, DEC-017. Six read commands still needed local files.
+- Change: The logic of `search`, `neighbors`, `explain`, and `diff` moved from
+  `cli.py` to `graph_queries.py`, shared with the server. The composer receives
+  functions to read lines and to write URIs, so the server reads the text from Git
+  and never writes its own paths. `resolve_revision` accepts `REF~N` and short
+  commits, only for `memory.diff`.
+- Contract impact: Command schema 1.6, additive: `memory.compose`,
+  `memory.neighbors`, `memory.explain`, `memory.diff`, and `single_predicate` in
+  `memory.query`. `mdb` needs a server with 1.6 or later. `--root` of `search` and
+  `diff` is optional when a server is configured. `neighbors` and `explain` have a
+  fixed order.
+- Flow impact: `explain` and `compose` have limits on work, not only on the size of
+  the answer; over them the answer is `result_too_large`.
+
 ### 2026-12-27 - `mdb` reads from a Memory Server
 
 - Status: active

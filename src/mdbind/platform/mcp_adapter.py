@@ -115,6 +115,19 @@ _GUIDANCE: dict[str, str] = {
         "Use to read the text of one section of any file; for a whole artifact, artifact_get also returns "
         "the section hashes."
     ),
+    "memory.compose": (
+        "Use to read a document that is split in several files, as one text. When only a part is needed, pass "
+        "'max_chars' (about 4 characters for each token)."
+    ),
+    "memory.neighbors": (
+        "Use to see what surrounds a section when the direction of the links does not matter; memory_tree shows "
+        "the levels and memory_impact only the dependents."
+    ),
+    "memory.explain": "Use to learn why one section depends on another.",
+    "memory.diff": (
+        "Use to see which sections and links appeared or disappeared between two versions. For the text that one "
+        "write changed, use 'return_diff'; to compare the text of two versions, memory_snapshot."
+    ),
     "memory.snapshot": (
         "Use to read many files at once or to compare versions. Run download_command in a shell (needs curl "
         "and tar); the files land in 'directory', outside the code repository. If you may not "

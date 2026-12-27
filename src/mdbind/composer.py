@@ -3,16 +3,52 @@ Materializacao semantica: motor de composicao documental (spec section 8.3).
 """
 from __future__ import annotations
 
+import functools
 import re
 from pathlib import Path
-from typing import FrozenSet, List, Optional, Set
+from typing import Callable, List, Optional
 
 from mdbind.cycle import enter_node, would_cycle
 from mdbind.directives import _resolve_uri
-from mdbind.models import SectionGraph
+from mdbind.graph_queries import ReadTooLarge
+from mdbind.models import ParsedSection, SectionGraph
 
 _PLACEHOLDER_TPL = "<!-- mdgraph:unresolved uri=\"{uri}\" -->"
 _INCLUDE_RE = re.compile(r"^\[@include(?::[^\]]*)?\]\(([^)]+)\)\s*$")
+
+
+class ComposeLimit:
+    """Limits of one document. They count work: a line that is dropped costs time too."""
+
+    def __init__(self, max_chars: int, max_lines: int, max_includes: int, max_levels: int) -> None:
+        self.max_chars, self.max_lines = max_chars, max_lines
+        self.max_includes, self.max_levels = max_includes, max_levels
+        self.chars = self.lines = self.includes = 0
+
+    def line(self, text: str) -> None:
+        self.lines += 1
+        self.chars += len(text) + 1
+        if self.lines > self.max_lines or self.chars > self.max_chars:
+            self._fail()
+
+    def include(self) -> None:
+        self.includes += 1
+        if self.includes > self.max_includes:
+            self._fail()
+
+    def level(self, level: int) -> None:
+        if level > self.max_levels:
+            self._fail()
+
+    def _fail(self) -> None:
+        raise ReadTooLarge(
+            f"the document is too large (limits: {self.max_levels} levels, {self.max_includes} includes, "
+            f"{self.max_lines} lines, {self.max_chars} characters)"
+        )
+
+
+class _Full(Exception):
+    """The text already has more than the characters asked for."""
 
 
 def compose(
@@ -23,99 +59,114 @@ def compose(
     deduplicate: bool = False,
     warnings: Optional[List[str]] = None,
     depth: Optional[int] = None,
+    read_lines: Optional[Callable[[ParsedSection], List[str]]] = None,
+    show: Callable[[str], str] = str,
+    limit: Optional[ComposeLimit] = None,
+    max_chars: Optional[int] = None,
 ) -> str:
-    if warnings is None:
-        warnings = []
+    """Materialize the document of ``root_uri``.
+
+    The Memory Server passes the last four parameters: ``read_lines`` returns the
+    source lines of a section (default: from the disk), ``show`` maps a URI to the
+    form written in the text and in the warnings, ``limit`` raises
+    :class:`ReadTooLarge`, and ``max_chars`` stops early. A result longer than
+    ``max_chars`` tells that there was more: the caller cuts it.
+    """
 
     root_section = graph.index.get(root_uri)
     if root_section is None:
-        raise ValueError(f"URI raiz nao encontrada: '{root_uri}'")
+        raise ValueError(f"URI raiz nao encontrada: '{show(root_uri)}'")
 
-    # O no raiz e sempre renormalizado para heading level 1
-    initial_offset = 1 - root_section.raw.heading_level
-
-    seen: Set[str] = set()
-    lines = _compose_node(
-        root_uri, graph,
-        heading_offset=initial_offset,
-        execution_path=frozenset(),
-        seen=seen,
-        strict=strict,
-        deduplicate=deduplicate,
-        warnings=warnings,
-        depth=depth,
+    composer = _Composer(
+        graph, strict, deduplicate, [] if warnings is None else warnings,
+        read_lines or _raw_lines, show, limit, max_chars,
     )
-    return "\n".join(lines)
+    try:
+        # O no raiz e sempre renormalizado para heading level 1
+        composer.node(root_uri, 1 - root_section.raw.heading_level, frozenset(), depth)
+    except _Full:
+        pass
+    return "\n".join(composer.lines)
 
 
-def _compose_node(
-    uri: str,
-    graph: SectionGraph,
-    heading_offset: int,
-    execution_path: FrozenSet[str],
-    seen: Set[str],
-    strict: bool,
-    deduplicate: bool,
-    warnings: List[str],
-    depth: Optional[int] = None,
-) -> List[str]:
-    section = graph.index.get(uri)
-    if section is None:
-        msg = f"URI nao encontrada: '{uri}'"
-        if strict:
-            raise ValueError(msg)
-        warnings.append(msg)
-        return [_PLACEHOLDER_TPL.format(uri=uri)]
+class _Composer:
+    def __init__(self, graph, strict, deduplicate, warnings, read_lines, show, limit, max_chars) -> None:
+        self.graph, self.strict, self.deduplicate = graph, strict, deduplicate
+        self.warnings, self.read_lines, self.show = warnings, read_lines, show
+        self.limit, self.max_chars = limit, max_chars
+        self._resolve = functools.lru_cache(maxsize=None)(_resolve_uri)  # it reads the disk: slow when repeated
+        self.seen: set[str] = set()
+        self.lines: List[str] = []
+        self.size = -1  # length of the joined lines
 
-    if deduplicate and uri in seen:
-        return [f"@ref({uri})"]
+    def _write(self, line: str) -> None:
+        self.lines.append(line)
+        self.size += len(line) + 1
+        if self.max_chars is not None and self.size > self.max_chars:
+            raise _Full
 
-    seen.add(uri)
-    execution_path = enter_node(uri, execution_path)
+    def _write_uri(self, template: str, uri: str) -> None:
+        line = template.format(uri=self.show(uri))
+        if self.limit is not None:
+            self.limit.line(line)
+        self._write(line)
 
-    raw_lines = _raw_lines(section)
-    result: List[str] = []
+    def _warn(self, message: str) -> None:
+        if self.limit is not None:
+            self.limit.line(message)
+        self.warnings.append(message)
 
-    for line in raw_lines:
-        adjusted = _adjust_heading(line, heading_offset)
-        m = _INCLUDE_RE.match(adjusted.strip())
-        if m:
+    def node(self, uri: str, heading_offset: int, execution_path: frozenset, depth: Optional[int]) -> None:
+        section = self.graph.index.get(uri)
+        if section is None:
+            message = f"URI nao encontrada: '{self.show(uri)}'"
+            if self.strict:
+                raise ValueError(message)
+            self._warn(message)
+            self._write_uri(_PLACEHOLDER_TPL, uri)
+            return
+
+        if self.deduplicate and uri in self.seen:
+            self._write_uri("@ref({uri})", uri)
+            return
+
+        self.seen.add(uri)
+        execution_path = enter_node(uri, execution_path)
+        if self.limit is not None:
+            self.limit.level(len(execution_path))
+
+        for line in self.read_lines(section):
+            adjusted = _adjust_heading(line, heading_offset)
+            if self.limit is not None:
+                self.limit.line(adjusted)
+            m = _INCLUDE_RE.match(adjusted.strip())
+            if not m:
+                self._write(adjusted)
+                continue
+
+            if self.limit is not None:
+                self.limit.include()
             # Resolver URI relativa ao arquivo de origem da secao
-            raw_target = m.group(1).strip()
-            resolved_target = _resolve_uri(raw_target, section.file_path)
+            target = self._resolve(m.group(1).strip(), section.file_path)
 
-            if would_cycle(resolved_target, execution_path):
-                warnings.append(
-                    f"Ciclo detectado: '{resolved_target}' ja esta no caminho "
+            if would_cycle(target, execution_path):
+                self._warn(
+                    f"Ciclo detectado: '{self.show(target)}' ja esta no caminho "
                     f"de execucao. Aresta rompida."
                 )
-                continue  # rompe silenciosamente
+                continue
 
             # Verificar limite de profundidade
             if depth is not None and depth <= 0:
                 continue  # nao expande, descarta a linha de @include
 
             child_offset = heading_offset  # fallback se filho nao encontrado
-            child_section_lookup = graph.index.get(resolved_target)
-            if child_section_lookup is not None:
+            child = self.graph.index.get(target)
+            if child is not None:
                 parent_new_level = section.raw.heading_level + heading_offset
-                child_offset = parent_new_level + 1 - child_section_lookup.raw.heading_level
+                child_offset = parent_new_level + 1 - child.raw.heading_level
 
-            child_lines = _compose_node(
-                resolved_target, graph,
-                heading_offset=child_offset,
-                execution_path=execution_path,
-                seen=seen,
-                strict=strict,
-                deduplicate=deduplicate,
-                warnings=warnings,
-                depth=None if depth is None else depth - 1,
-            )
-            result.extend(child_lines)
-        else:
-            result.append(adjusted)
-
-    return result
+            self.node(target, child_offset, execution_path, None if depth is None else depth - 1)
 
 
 def _raw_lines(section) -> List[str]:

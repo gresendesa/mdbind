@@ -269,7 +269,7 @@ class MemoryCommandService:
             if request.name == "memory.get":
                 data = read_section(repo, commit, params["uri"], types)
             else:
-                data = run_graph_read(request.name, self.graphs.get(repo, commit), params, types)
+                data = run_graph_read(request.name, self.graphs.get(repo, commit), params, types, repo)
         except NotFoundError as exc:
             return self._failure(request, project, "not_found", str(exc))
         except GraphReadError as exc:

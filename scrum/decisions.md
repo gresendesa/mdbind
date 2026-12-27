@@ -36,6 +36,19 @@ Record the history of decisions about memory architecture and process governance
 
 ---
 
+- ID: DEC-018
+- Date: 2026-12-27
+- Status: approved
+- Context: The PO asked whether a project memory has something like branches. DEC-009
+  had deferred them.
+- Decision: A project memory keeps a single line, `main`, without branches. Each
+  project stays in its own Git repository.
+- Impact: No change in the code. Older versions are read by commit.
+- Files affected: `scrum/decisions.md`.
+- Future review: None.
+
+---
+
 - ID: DEC-017
 - Date: 2026-12-27
 - Status: approved

@@ -177,7 +177,7 @@ mdb index rebuild|status
 ```
 
 Read commands that exist today (`context`, `get`, `query`, `search`, `tree`,
-`backlinks`, `impact`, `diff`) keep their output contracts but run on the
+`backlinks`, `impact`, `neighbors`, `explain`, `compose`, `context-compose`, `diff`) keep their output contracts but run on the
 server.
 
 ## Security (self-hosted)

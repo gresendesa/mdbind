@@ -9,7 +9,8 @@ Payloads are produced by :mod:`mdbind.graph_queries` (the 1.x ``--json``
 contracts) and then made repository-relative: URIs are ``path.md#id`` and never
 expose server paths.
 
-``memory.get`` reads one file from Git, without the graph.
+``memory.get`` reads one file from Git, without the graph. ``memory.compose``
+and ``memory.diff`` use the graph and read text from Git: the checkout is gone.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
-from mdbind import graph_queries
+from mdbind import composer, graph_queries
 from mdbind.parser import ParseError, metadata_yaml, parse_text, section_lines
 
 from .git import GitRepository, NotFoundError
@@ -35,6 +36,13 @@ _ARTIFACT_ID = re.compile(r"^[A-Z][A-Z0-9]*-[0-9]+$")
 REGEX_BUDGET_SECONDS = 2.0
 MAX_TREE_CHARS = 2_000_000  # about 15,000 nodes
 MAX_TREE_LEVELS = 100  # building and writing the nested result are recursive
+MAX_EXPLAIN_STEPS = 200_000
+MAX_EXPLAIN_CHARS = 2_000_000
+MAX_EXPLAIN_LEVELS = 100
+MAX_COMPOSE_CHARS = 2_000_000
+MAX_COMPOSE_LINES = 100_000
+MAX_COMPOSE_INCLUDES = 2_000
+MAX_COMPOSE_LEVELS = 100
 
 
 class GraphReadError(Exception):
@@ -62,7 +70,7 @@ class CommitGraph:
                 return value[len(self.prefix):]
             folder = self.prefix[:-1]
             for name in (".", "..", "../.."):  # links to folders outside the memory: up to the data directory
-                if value.startswith((folder + "/", folder + "#")):
+                if value == folder or value.startswith((folder + "/", folder + "#")):
                     return name + value[len(folder):]
                 folder = folder.rpartition("/")[0]
             return value
@@ -226,18 +234,86 @@ def read_section(repo: GitRepository, commit: str, uri: str, layout_types: Mappi
     }
 
 
+def _compose(repo: GitRepository, cg: CommitGraph, uri: str, params: Mapping[str, Any]) -> dict[str, Any]:
+    files: dict[str, list[str]] = {}
+    read = repo.file_reader(cg.commit)
+
+    def read_lines(section) -> list[str]:
+        path = cg.path_of(section)
+        if path not in files:
+            files[path] = read(path).decode("utf-8").splitlines()
+        return files[path][section.raw.source_start_line - 1:section.raw.source_end_line]
+
+    warnings: list[str] = []
+    max_chars = params.get("max_chars")
+    try:
+        content = composer.compose(
+            uri, cg.graph, strict=params.get("strict", False), deduplicate=params.get("deduplicate", False),
+            warnings=warnings, depth=params.get("depth"), read_lines=read_lines, show=cg.relative, max_chars=max_chars,
+            limit=composer.ComposeLimit(
+                MAX_COMPOSE_CHARS, MAX_COMPOSE_LINES, MAX_COMPOSE_INCLUDES, MAX_COMPOSE_LEVELS),
+        )
+    except graph_queries.ReadTooLarge as exc:
+        raise GraphReadError(
+            "result_too_large", f"{exc}; ask for fewer levels with 'depth' (or 'max_chars', to cut the text)"
+        ) from exc
+    except ValueError as exc:  # 'strict', or an impossible path in an @include
+        raise GraphReadError("validation_failed", str(exc)) from exc
+    truncated = max_chars is not None and len(content) > max_chars
+    # The URIs in ``content`` and ``warnings`` are already relative; the rest is text of the user.
+    return {
+        "uri": cg.relative(uri), "content": content[:max_chars] if truncated else content,
+        "warnings": warnings, "truncated": truncated,
+    }
+
+
+def _sections_at(repo: GitRepository, commit: str, cg: CommitGraph):
+    """Sections of an older commit, with the URIs of ``cg``. Files that cannot be parsed have none.
+
+    Only the files that are different in ``cg`` are parsed.
+    """
+
+    current: dict[str, list] = {}
+    for section in cg.graph.index.sections.values():
+        current.setdefault(cg.path_of(section), []).append(section)
+    same = {(entry.path, entry.object_id) for entry in repo.list_tree(cg.commit)}
+    read = repo.file_reader(commit)
+    for entry in repo.list_tree(commit):
+        if not entry.path.endswith(".md"):
+            continue
+        if (entry.path, entry.object_id) in same:
+            yield from current.get(entry.path, ())
+        else:
+            text = read(entry.path).decode("utf-8", "replace")
+            yield from graph_queries.old_sections(text, cg.absolute(entry.path))
+
+
+def _diff(repo: GitRepository, cg: CommitGraph, since: str) -> dict[str, Any]:
+    try:
+        old = repo.resolve_revision(since)
+    except NotFoundError as exc:
+        raise GraphReadError(
+            "not_found", f"{exc}. 'since' is a commit of the memory, not of the code"
+        ) from exc
+    payload = graph_queries.diff_payload(cg.graph, _sections_at(repo, old, cg), since)
+    return {**cg.relative(payload), "since": since, "since_commit": old}
+
+
 def run_graph_read(
-    name: str, cg: CommitGraph, params: Mapping[str, Any], layout_types: Mapping[str, Any]
+    name: str, cg: CommitGraph, params: Mapping[str, Any], layout_types: Mapping[str, Any], repo: GitRepository
 ) -> dict[str, Any]:
     """Execute one ``memory.<graph read>`` and return its repository-relative payload."""
 
     graph = cg.graph
     if name == "memory.query":
         try:
-            matcher = graph_queries.compile_query(
-                params["expression"], path_of=cg.path_of, strict=True,
-                regex_search=_bounded_regex_search(REGEX_BUDGET_SECONDS),
-            )
+            if params.get("single_predicate"):
+                matcher = graph_queries.search_matcher(params["expression"])
+            else:
+                matcher = graph_queries.compile_query(
+                    params["expression"], path_of=cg.path_of, strict=True,
+                    regex_search=_bounded_regex_search(REGEX_BUDGET_SECONDS),
+                )
             results = graph_queries.query_results(graph, matcher)
         except GraphReadError:
             raise
@@ -248,6 +324,19 @@ def run_graph_read(
         if params.get("dates") == "text":
             results = json.loads(json.dumps(results, ensure_ascii=False, default=str))
         payload = {"expression": params["expression"], "results": results}
+    elif name == "memory.diff":
+        return {**_diff(repo, cg, params["since"]), "commit": cg.commit}
+    elif name == "memory.explain":
+        source, target = (_resolve_uri(cg, params[key], layout_types) for key in ("from", "to"))
+        try:
+            payload = graph_queries.explain_payload(
+                graph, source, target,
+                limit=graph_queries.ExplainLimit(MAX_EXPLAIN_STEPS, MAX_EXPLAIN_CHARS, MAX_EXPLAIN_LEVELS),
+            )
+        except graph_queries.ReadTooLarge as exc:
+            raise GraphReadError(
+                "result_too_large", f"{exc}; use a closer pair of sections, or memory.tree with 'depth'"
+            ) from exc
     else:
         uri = _resolve_uri(cg, params["uri"], layout_types)
         if name == "memory.context":
@@ -256,13 +345,17 @@ def run_graph_read(
             payload = graph_queries.backlinks_payload(graph, uri)
         elif name == "memory.impact":
             payload = graph_queries.impact_payload(graph, uri)
+        elif name == "memory.neighbors":
+            payload = graph_queries.neighbors_payload(graph, uri, depth=params.get("depth", 1))
+        elif name == "memory.compose":
+            return {**_compose(repo, cg, uri, params), "commit": cg.commit}
         elif name == "memory.tree":
             try:
                 payload = graph_queries.tree_payload(
                     graph, uri, refs=bool(params.get("refs", False)), depth=params.get("depth"),
                     limit=graph_queries.TreeLimit(MAX_TREE_CHARS, MAX_TREE_LEVELS),
                 )
-            except graph_queries.TreeTooLarge as exc:
+            except graph_queries.ReadTooLarge as exc:
                 raise GraphReadError("result_too_large", f"{exc}; ask for fewer levels with 'depth'") from exc
             if params.get("titles"):
                 payload["titles"] = graph_queries.tree_titles(graph, payload)

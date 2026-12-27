@@ -254,9 +254,9 @@
 <text x="1335" y="1068" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• Links between sections: @ref (mentions) and @include (embeds).</text>
 <text x="1335" y="1094" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• --root is the folder of the memory. Without it, most link commands see only</text>
 <text x="1349" y="1114" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">the folder of the file.</text>
-<text x="1335" y="1140" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• After mdb remote add, get, metadata get, context, backlinks, impact, tree, and</text>
-<text x="1349" y="1160" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">query read the Memory Server; --root always means local files.</text>
-<text x="1335" y="1186" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• query needs --root when no server is configured.</text>
+<text x="1335" y="1140" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• After mdb remote add, the commands to read, follow links, find, and build</text>
+<text x="1349" y="1160" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">documents, and diff, use the Memory Server; --root always means local files.</text>
+<text x="1335" y="1186" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• query, search, and diff need --root when no server is configured.</text>
 <text x="1335" y="1212" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• --data is the folder where a Memory Server keeps its projects. These commands</text>
 <text x="1349" y="1232" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">run on that machine.</text>
 <text x="1335" y="1258" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• Creating and changing items on the server has no mdb command yet: agents use</text>

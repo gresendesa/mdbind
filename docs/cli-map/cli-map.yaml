@@ -18,8 +18,8 @@ concepts:
   - "Section: a heading with a YAML block. Its address is file.md#id."
   - "Links between sections: @ref (mentions) and @include (embeds)."
   - "--root is the folder of the memory. Without it, most link commands see only the folder of the file."
-  - "After mdb remote add, get, metadata get, context, backlinks, impact, tree, and query read the Memory Server; --root always means local files."
-  - "query needs --root when no server is configured."
+  - "After mdb remote add, the commands to read, follow links, find, and build documents, and diff, use the Memory Server; --root always means local files."
+  - "query, search, and diff need --root when no server is configured."
   - "--data is the folder where a Memory Server keeps its projects. These commands run on that machine."
   - "Creating and changing items on the server has no mdb command yet: agents use MCP, programs use HTTP."
 
@@ -41,7 +41,7 @@ areas:
           - {command: explain, does: "Every path from one section to another", effect: reads, needs: [URI_A, URI_B], options: [--root, --json]}
       - name: Find sections
         commands:
-          - {command: search, does: "One condition: status=todo, title~=api, tag:x", effect: reads, needs: [PREDICATE, --root], options: [--json]}
+          - {command: search, does: "One condition: status=todo, title~=api, tag:x", effect: reads, needs: [PREDICATE], options: [--root, --json]}
           - {command: query, does: "Several conditions with AND, OR, NOT", effect: reads, needs: [EXPRESSION], options: [--root, --json]}
       - name: Build one document
         commands:
@@ -50,7 +50,7 @@ areas:
       - name: Check the memory
         commands:
           - {command: validate, does: "Broken links, cycles, schemas, lost files", effect: reads, needs: [], options: [--root, --file, --since, --no-cache, --json]}
-          - {command: diff, does: "Sections and links added or removed since a commit", effect: reads, needs: [--root], options: [--since, --json]}
+          - {command: diff, does: "Sections and links added or removed since a commit", effect: reads, needs: [], options: [--root, --since, --json]}
           - {command: next-id, does: "Next free ID, such as B-082", effect: reads, needs: [--prefix, --pattern], options: [--root, --no-cache, --json]}
       - name: Change metadata
         commands:

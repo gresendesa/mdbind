@@ -84,7 +84,7 @@ Full details for each item are in dedicated files under scrum/backlog/.
 |-------|-----------------------------------------------------|-------------|------------|--------|---------------|
 | B-065 | Server process, HTTP/JSON API, and tokens | 1 | 3 (high) | done | [B-065](backlog/B-065.md) |
 | B-066 | MCP adapter | 1 | 2 (medium) | done | [B-066](backlog/B-066.md) |
-| B-067 | `mdb` client mode: connection and reads | 1 | 3 (high) | doing (next: SPR-2026-40) | [B-067](backlog/B-067.md) |
+| B-067 | `mdb` client mode: connection and reads | 1 | 3 (high) | done | [B-067](backlog/B-067.md) |
 | B-068 | Code and memory version synchronization | 2 | 3 (high) | todo | [B-068](backlog/B-068.md) |
 | B-069 | Import and export of existing memories | 2 | 2 (medium) | done | [B-069](backlog/B-069.md) |
 | B-070 | Progress dashboard and Kanban | 2 | 2 (medium) | todo | [B-070](backlog/B-070.md) |
@@ -99,6 +99,7 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-079 | Preserve metadata formatting on server writes | 1 | 2 (medium) | done | [B-079](backlog/B-079.md) |
 | B-080 | `mdb` 2.0: writes through the server | 1 | 3 (high) | todo | [B-080](backlog/B-080.md) |
 | B-081 | Create artifacts in memories with a constitution | 1 | 1 (low) | done | [B-081](backlog/B-081.md) |
+| B-082 | Several named Memory Servers in one repository | 3 | 2 (medium) | todo | [B-082](backlog/B-082.md) |
 
 ### Obsolete
 

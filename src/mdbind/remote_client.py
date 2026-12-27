@@ -26,7 +26,7 @@ from urllib.parse import urlsplit
 import yaml
 
 CONFIG_PATH = Path(".mdb") / "remote.yaml"
-MIN_SCHEMA = (1, 5)
+MIN_SCHEMA = (1, 6)
 CONNECT_SECONDS = 30  # also the longest silence accepted while reading
 TOTAL_SECONDS = 120
 MAX_ANSWER_BYTES = 64 * 1024 * 1024
@@ -331,7 +331,8 @@ def _check_version(value: object) -> None:
         raise RemoteError("the server does not tell its command schema version; it is not a supported Memory Server")
     version = int(match[1]), int(match[2])
     if version < MIN_SCHEMA:
-        raise RemoteError(f"the server is too old for this mdb (command schema {value}, needs 1.5); update the server")
+        raise RemoteError(f"the server is too old for this mdb (command schema {value}, "
+                          f"needs {MIN_SCHEMA[0]}.{MIN_SCHEMA[1]}); update the server")
     if version[0] > MIN_SCHEMA[0]:
         raise RemoteError(f"the server is too new for this mdb (command schema {value}); update mdb")
 
@@ -345,7 +346,10 @@ _LISTS = {
     "memory.impact": ("direct", "indirect"),
     "memory.tree": ("tree",),
     "memory.query": ("results",),
+    "memory.neighbors": ("neighbors",),
+    "memory.diff": ("added_sections", "removed_sections"),
 }
+MAX_COMPOSE_DEPTH = 1000  # maximum of the server parameter, far more than the levels that it accepts
 
 
 class ServerMemory:
@@ -361,6 +365,28 @@ class ServerMemory:
             if not all(isinstance(item["uri"], str) for item in payload[key]):
                 raise TypeError(key)  # the caller reports an answer that it does not understand
         return payload
+
+    def compose(self, uri: str, depth: int | None, **parameters: Any) -> dict[str, Any]:
+        if depth is not None:
+            parameters["depth"] = min(max(depth, 0), MAX_COMPOSE_DEPTH)
+        payload = self.read("memory.compose", uri=uri, **parameters)
+        texts = (payload["uri"], payload["content"], *payload["warnings"])
+        if not all(isinstance(text, str) for text in texts) or not isinstance(payload["truncated"], bool):
+            raise TypeError("memory.compose")
+        return payload
+
+    def neighbors(self, uri: str, depth: int) -> dict[str, Any]:
+        payload = self.read("memory.neighbors", uri=uri, depth=min(max(depth, 0), 10**6))
+        return {"uri": payload["uri"], "depth": depth, "neighbors": payload["neighbors"]}
+
+    def explain(self, source: str, target: str) -> dict[str, Any]:
+        payload = self.read("memory.explain", **{"from": source, "to": target})
+        return {key: payload[key] for key in ("from", "to", "paths")}
+
+    def diff(self, since: str) -> dict[str, Any]:
+        payload = self.read("memory.diff", since=since)
+        keys = ("added_sections", "removed_sections", "added_edges", "removed_edges")
+        return {"since": since, **{key: payload[key] for key in keys}}
 
     def section(self, uri: str, at: str | None = None) -> dict[str, Any]:
         """``memory.get`` with ``metadata`` as Python objects: JSON has no dates."""

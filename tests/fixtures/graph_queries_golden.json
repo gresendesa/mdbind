@@ -54,5 +54,93 @@
   "get-intro": {
     "exit_code": 0,
     "output": "{\"uri\": \"<ROOT>/intro.md#intro\", \"file_path\": \"<ROOT>/intro.md\", \"source_start_line\": 1, \"source_end_line\": 8, \"content\": \"# Introducao\\n\\n```yaml\\nsection: intro\\ntitle: Introducao\\n```\\n\\nTexto de introducao. Veja [@ref: conceito-a](conceitos.md#conceito-a).\\n\"}\n"
+  },
+  "search-exact": {
+    "exit_code": 0,
+    "output": "{\n  \"predicate\": \"id=intro\",\n  \"results\": [\n    {\n      \"uri\": \"<ROOT>/intro.md#intro\",\n      \"metadata\": {\n        \"title\": \"Introducao\",\n        \"id\": \"intro\"\n      }\n    }\n  ]\n}\n"
+  },
+  "search-substring": {
+    "exit_code": 0,
+    "output": "{\n  \"predicate\": \"id~=CONCEITO\",\n  \"results\": [\n    {\n      \"uri\": \"<ROOT>/conceitos.md#conceito-a\",\n      \"metadata\": {\n        \"title\": \"Conceito A\",\n        \"id\": \"conceito-a\"\n      }\n    },\n    {\n      \"uri\": \"<ROOT>/conceitos.md#conceito-b\",\n      \"metadata\": {\n        \"title\": \"Conceito B\",\n        \"id\": \"conceito-b\"\n      }\n    }\n  ]\n}\n"
+  },
+  "search-text": {
+    "exit_code": 0,
+    "output": "Found 2 section(s) matching 'id~=conceito':\n  <ROOT>/conceitos.md#conceito-a\n  <ROOT>/conceitos.md#conceito-b\n"
+  },
+  "search-tag": {
+    "exit_code": 0,
+    "output": "{\n  \"predicate\": \"tag:x\",\n  \"results\": []\n}\n"
+  },
+  "search-plain-keys": {
+    "exit_code": 0,
+    "output": "{\n  \"predicate\": \"section=intro\",\n  \"results\": []\n}\n"
+  },
+  "search-no-regex": {
+    "exit_code": 0,
+    "output": "No sections found matching 'id~=/intro/'.\n"
+  },
+  "search-malformed": {
+    "exit_code": 0,
+    "output": "No sections found matching 'intro'.\n"
+  },
+  "neighbors-intro": {
+    "exit_code": 0,
+    "output": "{\n  \"uri\": \"<ROOT>/intro.md#intro\",\n  \"depth\": 1,\n  \"neighbors\": [\n    {\n      \"uri\": \"<ROOT>/conceitos.md#conceito-a\",\n      \"distance\": 1,\n      \"direction\": \"outgoing\"\n    }\n  ]\n}\n"
+  },
+  "neighbors-detalhe": {
+    "exit_code": 0,
+    "output": "  [d=1 incoming] <ROOT>/conceitos.md#conceito-a\n  [d=2 incoming] <ROOT>/intro.md#intro\n"
+  },
+  "neighbors-none": {
+    "exit_code": 0,
+    "output": "{\n  \"uri\": \"<ROOT>/intro.md#intro\",\n  \"depth\": -1,\n  \"neighbors\": []\n}\n"
+  },
+  "neighbors-none-text": {
+    "exit_code": 0,
+    "output": "No neighbors found within depth 0.\n"
+  },
+  "explain-path": {
+    "exit_code": 0,
+    "output": "{\n  \"from\": \"<ROOT>/intro.md#intro\",\n  \"to\": \"<ROOT>/sub/detalhe.md#detalhe\",\n  \"paths\": [\n    [\n      {\n        \"uri\": \"<ROOT>/intro.md#intro\",\n        \"edge_type\": null\n      },\n      {\n        \"uri\": \"<ROOT>/conceitos.md#conceito-a\",\n        \"edge_type\": \"ref\"\n      },\n      {\n        \"uri\": \"<ROOT>/sub/detalhe.md#detalhe\",\n        \"edge_type\": \"ref\"\n      }\n    ]\n  ]\n}\n"
+  },
+  "explain-path-text": {
+    "exit_code": 0,
+    "output": "Found 1 path(s):\n  Path 1: <ROOT>/intro.md#intro → <ROOT>/conceitos.md#conceito-a → <ROOT>/sub/detalhe.md#detalhe\n"
+  },
+  "explain-no-path": {
+    "exit_code": 0,
+    "output": "No paths found from '<ROOT>/sub/detalhe.md#detalhe' to '<ROOT>/intro.md#intro'.\n"
+  },
+  "explain-itself": {
+    "exit_code": 0,
+    "output": "{\n  \"from\": \"<ROOT>/intro.md#intro\",\n  \"to\": \"<ROOT>/intro.md#intro\",\n  \"paths\": [\n    [\n      {\n        \"uri\": \"<ROOT>/intro.md#intro\",\n        \"edge_type\": null\n      }\n    ]\n  ]\n}\n"
+  },
+  "explain-missing": {
+    "exit_code": 1,
+    "output": "Error: target URI '<ROOT>/intro.md#nope' not found in index.\n"
+  },
+  "compose-intro": {
+    "exit_code": 0,
+    "output": "# Introducao\n\n```yaml\nsection: intro\ntitle: Introducao\n```\n\nTexto de introducao. Veja [@ref: conceito-a](conceitos.md#conceito-a)."
+  },
+  "compose-intro-json": {
+    "exit_code": 0,
+    "output": "{\"uri\": \"<ROOT>/intro.md#intro\", \"content\": \"# Introducao\\n\\n```yaml\\nsection: intro\\ntitle: Introducao\\n```\\n\\nTexto de introducao. Veja [@ref: conceito-a](conceitos.md#conceito-a).\"}\n"
+  },
+  "compose-depth0": {
+    "exit_code": 0,
+    "output": "# Introducao\n\n```yaml\nsection: intro\ntitle: Introducao\n```\n\nTexto de introducao. Veja [@ref: conceito-a](conceitos.md#conceito-a)."
+  },
+  "context-compose": {
+    "exit_code": 0,
+    "output": "{\"uri\": \"<ROOT>/intro.md#intro\", \"depth\": null, \"token_estimate\": 32, \"truncated\": false, \"content\": \"# Introducao\\n\\n```yaml\\nsection: intro\\ntitle: Introducao\\n```\\n\\nTexto de introducao. Veja [@ref: conceito-a](conceitos.md#conceito-a).\"}\n"
+  },
+  "context-compose-cut": {
+    "exit_code": 0,
+    "output": "{\"uri\": \"<ROOT>/intro.md#intro\", \"depth\": null, \"token_estimate\": 9, \"truncated\": true, \"content\": \"# Introducao\\n\\n```yaml\\nsection: intro\"}\n"
+  },
+  "context-compose-cut-text": {
+    "exit_code": 0,
+    "output": "# [truncated at ~9 tokens]\n\n# Introducao\n\n```yaml\nsection: intro"
   }
 }

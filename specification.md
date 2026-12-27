@@ -309,7 +309,8 @@ This conformity check is executed programmatically and deterministically by the 
 `mdb remote add <URL> --project <ID> [--new-token]` checks the server and the project, stores the user token, and writes `.mdb/remote.yaml` (`url`, `project`). `mdb remote show [--json]` shows them and checks the server.
 
 * **Selection:** `--root` always reads local files. Without it, `.mdb/remote.yaml` is searched from the current directory up to the root of the Git repository. Without that file, every command reads local files.
-* **Commands:** `get`, `metadata get`, `context`, `backlinks`, `impact`, `tree`, and `query` read from the server and keep their output contracts, with addresses relative to the memory. `search`, `compose`, `context-compose`, `neighbors`, `explain`, and `diff` fail with exit code 1 and never read local files silently.
+* **Commands:** `get`, `metadata get`, `context`, `backlinks`, `impact`, `tree`, `neighbors`, `explain`, `query`, `search`, `compose`, `context-compose`, and `diff` read from the server and keep their output contracts, with addresses relative to the memory. `search` and `diff` require `--root` only when no server is configured. `diff --since` names a commit of the memory: a full or short commit, `main`, `HEAD`, or `REF~N`.
+* **Limits:** a read over the limits of the server fails with exit code 1 and never returns a partial answer. `context-compose --token-limit` cuts on the server, so it works on documents over the limit.
 * **Token:** stored in `~/.config/mdbind/credentials.yaml` (mode 0600), one for each scheme, host, and port, and sent only there. Redirects are refused, and so is plain HTTP to another machine.
 
 ---
@@ -435,7 +436,7 @@ $$f: G \times v \times d \to V$$
 
 Returns all nodes reachable from $v$ within $d$ hops in either direction.
 
-* **Algorithm:** Bidirectional BFS from $v$, bounded by depth $d$.
+* **Algorithm:** Bidirectional BFS from $v$, bounded by depth $d$. Neighbors are visited in the order of their URIs, outgoing before incoming, so the result is the same in every run.
 * **Complexity:** $O(V + E)$ worst case; in practice bounded by graph diameter x branching factor.
 * **Output schema:**
 ```json
@@ -448,7 +449,7 @@ $$f: G \times v_a \times v_b \to \text{Paths}$$
 
 Finds all simple paths between two nodes.
 
-* **Algorithm:** DFS with backtracking, tracking visited set per path to avoid re-visits.
+* **Algorithm:** DFS with backtracking, tracking visited set per path to avoid re-visits. Only nodes that can reach the target are explored, in the order of their URIs, so the paths have the same order in every run.
 * **Complexity:** Exponential worst case; in practice bounded by graph structure.
 * **Output schema:**
 ```json

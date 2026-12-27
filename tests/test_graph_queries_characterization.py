@@ -1,7 +1,7 @@
-"""S34-T03: characterization of the 1.x graph read commands (``--json``).
+"""S34-T03 and S40-T01: characterization of the 1.x graph read commands.
 
-The golden file was recorded *before* the JSON builders moved from ``cli.py``
-to :mod:`mdbind.graph_queries`; the CLI output must stay byte-identical. The
+The golden file was recorded *before* the builders moved from ``cli.py`` to
+:mod:`mdbind.graph_queries`; the CLI output must stay byte-identical. The
 fixture is copied to a temporary directory and its path is replaced by
 ``<ROOT>`` so the golden data does not depend on the machine.
 """
@@ -35,6 +35,29 @@ CASES = {
     "query-path-regex": ["query", "path~=/sub/", "--root", "{root}", "--json"],
     "query-empty": ["query", "", "--root", "{root}", "--json"],
     "get-intro": ["get", "{root}/intro.md#intro", "--json"],
+    # S40-T01, recorded at commit fd9edc2
+    "search-exact": ["search", "id=intro", "--root", "{root}", "--json"],
+    "search-substring": ["search", "id~=CONCEITO", "--root", "{root}", "--json"],
+    "search-text": ["search", "id~=conceito", "--root", "{root}"],
+    "search-tag": ["search", "tag:x", "--root", "{root}", "--json"],
+    "search-plain-keys": ["search", "section=intro", "--root", "{root}", "--json"],
+    "search-no-regex": ["search", "id~=/intro/", "--root", "{root}"],
+    "search-malformed": ["search", "intro", "--root", "{root}"],
+    "neighbors-intro": ["neighbors", "{root}/intro.md#intro", "--root", "{root}", "--json"],
+    "neighbors-detalhe": ["neighbors", "{root}/sub/detalhe.md#detalhe", "--root", "{root}", "--depth", "3"],
+    "neighbors-none": ["neighbors", "{root}/intro.md#intro", "--root", "{root}", "--depth", "-1", "--json"],
+    "neighbors-none-text": ["neighbors", "{root}/intro.md#intro", "--root", "{root}", "--depth", "0"],
+    "explain-path": ["explain", "{root}/intro.md#intro", "{root}/sub/detalhe.md#detalhe", "--root", "{root}", "--json"],
+    "explain-path-text": ["explain", "{root}/intro.md#intro", "{root}/sub/detalhe.md#detalhe", "--root", "{root}"],
+    "explain-no-path": ["explain", "{root}/sub/detalhe.md#detalhe", "{root}/intro.md#intro", "--root", "{root}"],
+    "explain-itself": ["explain", "{root}/intro.md#intro", "{root}/intro.md#intro", "--root", "{root}", "--json"],
+    "explain-missing": ["explain", "{root}/intro.md#intro", "{root}/intro.md#nope", "--root", "{root}"],
+    "compose-intro": ["compose", "{root}/intro.md#intro", "--root", "{root}"],
+    "compose-intro-json": ["compose", "{root}/intro.md#intro", "--root", "{root}", "--deduplicate", "--json"],
+    "compose-depth0": ["compose", "{root}/intro.md#intro", "--root", "{root}", "--depth", "0"],
+    "context-compose": ["context-compose", "{root}/intro.md#intro", "--root", "{root}", "--json"],
+    "context-compose-cut": ["context-compose", "{root}/intro.md#intro", "--root", "{root}", "--token-limit", "9", "--json"],
+    "context-compose-cut-text": ["context-compose", "{root}/intro.md#intro", "--root", "{root}", "--token-limit", "9"],
 }
 
 

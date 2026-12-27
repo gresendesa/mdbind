@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Optional
 
 import typer
-import typer.core
 
 from mdbind.parser import ParseError, parse_file, section_lines
 
@@ -121,33 +120,35 @@ def _server_memory(root: Optional[Path]):
         return open_memory()
 
 
-def _only_local(root: Optional[Path], command: str) -> None:
-    """Refuse a command that cannot read from the server yet, instead of reading local files silently."""
+def _reading(server):
+    """Context of a command that reads from the server or from local files (``server`` is ``None``)."""
 
-    if root is not None:
-        return
-    from mdbind.remote_client import find_config
+    return _server_errors() if server is not None else contextlib.nullcontext()
 
-    config = find_config()
-    if config is not None:
-        typer.echo(
-            f"Error: 'mdb {command}' cannot read from the Memory Server yet ({config}). "
-            "To read local files, add --root DIR.",
-            err=True,
-        )
+
+def _local_graph(uri: str, root: Optional[Path]):
+    """Graph of the local files and absolute URI of an existing section."""
+
+    from mdbind.index import index_repository
+
+    file_path, _, abs_uri = _resolve_section_file(uri)
+    try:
+        graph = index_repository(root.resolve() if root else file_path.parent)
+    except ParseError as exc:
+        typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1)
+    if abs_uri not in graph.index.sections:
+        typer.echo(f"Error: URI '{abs_uri}' not found in index.", err=True)
+        raise typer.Exit(code=1)
+    return graph, abs_uri
 
 
-class _LocalRootCommand(typer.core.TyperCommand):
-    """Command with a required ``--root`` that explains why it is needed when a server is configured."""
+def _require_root(ctx: typer.Context, root: Optional[Path]) -> None:
+    """Error of a missing ``--root``, which is optional only when a Memory Server is configured."""
 
-    def parse_args(self, ctx, args):
-        try:
-            return super().parse_args(ctx, args)
-        except typer.BadParameter as exc:
-            if type(exc) is _missing_parameter() and getattr(exc.param, "name", None) == "root":
-                _only_local(None, ctx.info_name)
-            raise
+    if root is None:
+        param = next(p for p in ctx.command.params if p.name == "root")
+        raise _missing_parameter()(ctx=ctx, param=param)
 
 
 def _missing_parameter() -> type:
@@ -659,44 +660,46 @@ def compose(
     """
     Materializes a unified Markdown document by recursively expanding @include.
     """
-    _only_local(root, "compose")
-    from mdbind.composer import compose as do_compose
-    from mdbind.index import index_repository
+    server = _server_memory(root)
+    if server is not None:
+        with _server_errors():
+            payload = server.compose(uri, depth, strict=strict, deduplicate=deduplicate)
+        abs_uri, result, collected_warnings = payload["uri"], payload["content"], payload["warnings"]
+    else:
+        from mdbind.composer import compose as do_compose
+        from mdbind.index import index_repository
 
-    file_path_str, section_id = _split_uri(uri)
-    file_path = Path(file_path_str).resolve()
+        file_path, _, abs_uri = _resolve_section_file(uri)
 
-    if not file_path.exists():
-        typer.echo(f"Error: file not found: '{file_path}'", err=True)
-        raise typer.Exit(code=1)
+        if not file_path.exists():
+            typer.echo(f"Error: file not found: '{file_path}'", err=True)
+            raise typer.Exit(code=1)
 
-    repo_root = root.resolve() if root else file_path.parent
+        repo_root = root.resolve() if root else file_path.parent
 
-    try:
-        graph = index_repository(repo_root)
-    except ParseError as exc:
-        typer.echo(f"Parse error: {exc}", err=True)
-        raise typer.Exit(code=1)
+        try:
+            graph = index_repository(repo_root)
+        except ParseError as exc:
+            typer.echo(f"Parse error: {exc}", err=True)
+            raise typer.Exit(code=1)
 
-    abs_uri = str(file_path) + "#" + section_id
+        if abs_uri not in graph.index.sections:
+            typer.echo(f"Error: URI '{abs_uri}' not found in the index.", err=True)
+            raise typer.Exit(code=1)
 
-    if abs_uri not in graph.index.sections:
-        typer.echo(f"Error: URI '{abs_uri}' not found in the index.", err=True)
-        raise typer.Exit(code=1)
-
-    collected_warnings: list[str] = []
-    try:
-        result = do_compose(
-            abs_uri,
-            graph,
-            strict=strict,
-            deduplicate=deduplicate,
-            warnings=collected_warnings,
-            depth=depth,
-        )
-    except ValueError as exc:
-        typer.echo(f"Error: {exc}", err=True)
-        raise typer.Exit(code=1)
+        collected_warnings = []
+        try:
+            result = do_compose(
+                abs_uri,
+                graph,
+                strict=strict,
+                deduplicate=deduplicate,
+                warnings=collected_warnings,
+                depth=depth,
+            )
+        except ValueError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=1)
 
     for w in collected_warnings:
         typer.echo(f"Warning: {w}", err=True)
@@ -879,12 +882,6 @@ def context(
                 typer.echo(f"  [ref] {e['uri']}")
 
 
-def _edge_type(src_uri: str, target_uri: str, section) -> str:
-    from mdbind.graph_queries import edge_type
-
-    return edge_type(src_uri, target_uri, section)
-
-
 # ---------------------------------------------------------------------------
 # backlinks (B-017)
 # ---------------------------------------------------------------------------
@@ -946,53 +943,35 @@ def backlinks(
 # search (B-018)
 # ---------------------------------------------------------------------------
 
-@app.command(cls=_LocalRootCommand)
+@app.command()
 def search(
+    ctx: typer.Context,
     predicate: str = typer.Argument(..., help="Predicate: key=value, key~=value, or tag:value"),
-    root: Path = typer.Option(
-        ..., "--root", "-r",
-        help="Repository root directory.",
+    root: Optional[Path] = typer.Option(
+        None, "--root", "-r",
+        help="Repository root directory (required without a Memory Server).",
     ),
     json_output: bool = typer.Option(False, "--json", help="Output as JSON."),
 ) -> None:
     """
     Searches sections by metadata predicate. Supports key=value, key~=value, tag:value.
     """
-    import re
-    from mdbind.index import index_repository
+    server = _server_memory(root)
+    if server is not None:
+        with _server_errors():
+            results = server.read(
+                "memory.query", expression=predicate, single_predicate=True, dates="text")["results"]
+    else:
+        _require_root(ctx, root)
+        from mdbind.graph_queries import query_results, search_matcher
+        from mdbind.index import index_repository
 
-    try:
-        graph = index_repository(root.resolve())
-    except ParseError as exc:
-        typer.echo(f"Error: {exc}", err=True)
-        raise typer.Exit(code=1)
-
-    # Parse predicate
-    tag_match = re.match(r"^tag:(.+)$", predicate)
-    exact_match = re.match(r"^([^~=]+)=(.+)$", predicate)
-    substring_match = re.match(r"^([^~=]+)~=(.+)$", predicate)
-
-    def _matches(metadata: dict) -> bool:
-        if tag_match:
-            tag_val = tag_match.group(1)
-            tags = metadata.get("tags", [])
-            if isinstance(tags, str):
-                tags = [t.strip() for t in tags.split(",")]
-            return tag_val in tags
-        if substring_match:
-            key, val = substring_match.group(1), substring_match.group(2)
-            return val.lower() in str(metadata.get(key, "")).lower()
-        if exact_match:
-            key, val = exact_match.group(1), exact_match.group(2)
-            return str(metadata.get(key, "")) == val
-        return False
-
-    results = [
-        {"uri": uri, "metadata": section.metadata}
-        for uri, section in graph.index.sections.items()
-        if _matches(section.metadata)
-    ]
-    results.sort(key=lambda r: r["uri"])
+        try:
+            graph = index_repository(root.resolve())
+        except ParseError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=1)
+        results = query_results(graph, search_matcher(predicate))
 
     if json_output:
         typer.echo(_json_dumps({"predicate": predicate, "results": results}, ensure_ascii=False, indent=2))
@@ -1085,61 +1064,23 @@ def neighbors(
     """
     Returns all nodes reachable from URI within --depth hops (bidirectional).
     """
-    _only_local(root, "neighbors")
-    from collections import deque
-    from mdbind.index import index_repository
-
-    file_path_str, section_id = _split_uri(uri)
-    file_path = Path(file_path_str).resolve()
-    repo_root = root.resolve() if root else file_path.parent
-
-    try:
-        graph = index_repository(repo_root)
-    except ParseError as exc:
-        typer.echo(f"Error: {exc}", err=True)
-        raise typer.Exit(code=1)
-
-    abs_uri = str(file_path) + "#" + section_id
-
-    if abs_uri not in graph.index.sections:
-        typer.echo(f"Error: URI '{abs_uri}' not found in index.", err=True)
-        raise typer.Exit(code=1)
-
-    # BFS bidirectional
-    visited: dict[str, tuple[int, str]] = {}  # uri -> (distance, direction)
-    queue: deque[tuple[str, int]] = deque([(abs_uri, 0)])
-    visited[abs_uri] = (0, "self")
-
-    while queue:
-        current, dist = queue.popleft()
-        if dist >= depth:
-            continue
-        for nbr in graph.outgoing_edges.get(current, set()):
-            if nbr not in visited:
-                visited[nbr] = (dist + 1, "outgoing")
-                queue.append((nbr, dist + 1))
-        for nbr in graph.incoming_edges.get(current, set()):
-            if nbr not in visited:
-                visited[nbr] = (dist + 1, "incoming")
-                queue.append((nbr, dist + 1))
-
-    result = sorted(
-        [{"uri": u, "distance": d, "direction": dir_}
-         for u, (d, dir_) in visited.items() if u != abs_uri],
-        key=lambda x: (x["distance"], x["uri"]),
-    )
-
-    if json_output:
-        typer.echo(_json_dumps(
-            {"uri": abs_uri, "depth": depth, "neighbors": result},
-            ensure_ascii=False, indent=2,
-        ))
-    else:
-        if not result:
-            typer.echo(f"No neighbors found within depth {depth}.")
+    server = _server_memory(root)
+    with _reading(server):
+        if server is not None:
+            payload = server.neighbors(uri, depth)
         else:
-            for n in result:
-                typer.echo(f"  [d={n['distance']} {n['direction']}] {n['uri']}")
+            from mdbind.graph_queries import neighbors_payload
+
+            graph, abs_uri = _local_graph(uri, root)
+            payload = neighbors_payload(graph, abs_uri, depth=depth)
+
+        if json_output:
+            output = _json_dumps(payload, indent=2)
+        elif not payload["neighbors"]:
+            output = f"No neighbors found within depth {depth}."
+        else:
+            output = "\n".join(f"  [d={n['distance']} {n['direction']}] {n['uri']}" for n in payload["neighbors"])
+    typer.echo(output)
 
 
 # ---------------------------------------------------------------------------
@@ -1159,99 +1100,89 @@ def explain(
     """
     Finds all simple directed paths from URI_A to URI_B.
     """
-    _only_local(root, "explain")
-    from mdbind.index import index_repository
-
-    def _resolve(uri: str, default_parent: Path) -> str:
-        file_str, frag = _split_uri(uri)
-        return str(Path(file_str).resolve()) + "#" + frag
-
-    file_path_a = Path(_split_uri(uri_a)[0]).resolve()
-    repo_root = root.resolve() if root else file_path_a.parent
-
-    try:
-        graph = index_repository(repo_root)
-    except ParseError as exc:
-        typer.echo(f"Error: {exc}", err=True)
-        raise typer.Exit(code=1)
-
-    abs_a = _resolve(uri_a, file_path_a.parent)
-    abs_b = _resolve(uri_b, file_path_a.parent)
-
-    for u, label in [(abs_a, "source"), (abs_b, "target")]:
-        if u not in graph.index.sections:
-            typer.echo(f"Error: {label} URI '{u}' not found in index.", err=True)
-            raise typer.Exit(code=1)
-
-    # DFS all simple paths (following outgoing edges only)
-    all_paths: list[list[str]] = []
-
-    def _dfs(current: str, target: str, path: list[str], visited: set[str]) -> None:
-        if current == target:
-            all_paths.append(list(path))
-            return
-        for nxt in graph.outgoing_edges.get(current, set()):
-            if nxt not in visited:
-                path.append(nxt)
-                visited.add(nxt)
-                _dfs(nxt, target, path, visited)
-                path.pop()
-                visited.discard(nxt)
-
-    _dfs(abs_a, abs_b, [abs_a], {abs_a})
-
-    paths_out = [
-        [{"uri": step, "edge_type": _edge_type(path[i], step, graph.index.sections.get(path[i]))}
-         for i, step in enumerate(path[1:], 1)]
-        for path in all_paths
-    ]
-    # Prepend source node to each path for full representation
-    paths_full = [
-        [{"uri": path[0], "edge_type": None}] + edge_list
-        for path, edge_list in zip(all_paths, paths_out)
-    ]
-
-    if json_output:
-        typer.echo(_json_dumps(
-            {"from": abs_a, "to": abs_b, "paths": paths_full},
-            ensure_ascii=False, indent=2,
-        ))
-    else:
-        if not all_paths:
-            typer.echo(f"No paths found from '{abs_a}' to '{abs_b}'.")
+    server = _server_memory(root)
+    with _reading(server):
+        if server is not None:
+            payload = server.explain(uri_a, uri_b)
         else:
-            typer.echo(f"Found {len(all_paths)} path(s):")
-            for i, path in enumerate(all_paths, 1):
-                typer.echo(f"  Path {i}: " + " → ".join(path))
+            from mdbind.graph_queries import explain_payload
+            from mdbind.index import index_repository
+
+            file_path_a, _, abs_a = _resolve_section_file(uri_a)
+            try:
+                graph = index_repository(root.resolve() if root else file_path_a.parent)
+            except ParseError as exc:
+                typer.echo(f"Error: {exc}", err=True)
+                raise typer.Exit(code=1)
+
+            _, _, abs_b = _resolve_section_file(uri_b)
+            for u, label in [(abs_a, "source"), (abs_b, "target")]:
+                if u not in graph.index.sections:
+                    typer.echo(f"Error: {label} URI '{u}' not found in index.", err=True)
+                    raise typer.Exit(code=1)
+            payload = explain_payload(graph, abs_a, abs_b)
+
+        paths = payload["paths"]
+        if json_output:
+            output = _json_dumps(payload, indent=2)
+        elif not paths:
+            output = f"No paths found from '{payload['from']}' to '{payload['to']}'."
+        else:
+            output = "\n".join([f"Found {len(paths)} path(s):", *(
+                f"  Path {i}: " + " → ".join(step["uri"] for step in path) for i, path in enumerate(paths, 1)
+            )])
+    typer.echo(output)
 
 
 # ---------------------------------------------------------------------------
 # diff (B-022)
 # ---------------------------------------------------------------------------
 
-@app.command(cls=_LocalRootCommand)
+@app.command()
 def diff(
-    root: Path = typer.Option(
-        ..., "--root", "-r",
-        help="Repository root directory.",
+    ctx: typer.Context,
+    root: Optional[Path] = typer.Option(
+        None, "--root", "-r",
+        help="Repository root directory (required without a Memory Server).",
     ),
     since: str = typer.Option(
         "HEAD~1", "--since",
-        help="Git ref to compare against (default: HEAD~1).",
+        help="Git ref to compare against (default: HEAD~1). On a Memory Server: a commit of the memory, not of the code.",
     ),
     json_output: bool = typer.Option(False, "--json", help="Output as JSON."),
 ) -> None:
     """
     Computes structural diff of the graph against a historical git ref.
     """
-    import subprocess
-    import tempfile
-    import shutil
-    from mdbind.index import index_repository
-    from mdbind.parser import parse_text
-    from mdbind.models import SectionGraph, SectionIndex
+    server = _server_memory(root)
+    with _reading(server):
+        if server is not None:
+            result = server.diff(since)
+        else:
+            _require_root(ctx, root)
+            result = _local_diff(root.resolve(), since)
 
-    repo_root = root.resolve()
+        if json_output:
+            output = _json_dumps(result, indent=2)
+        else:
+            added, removed = result["added_sections"], result["removed_sections"]
+            new_edges, old_edges = result["added_edges"], result["removed_edges"]
+            output = "\n".join([
+                f"Diff against '{since}':",
+                f"  +{len(added)} sections, -{len(removed)} sections",
+                f"  +{len(new_edges)} edges, -{len(old_edges)} edges",
+                *(f"  + [section] {s['uri']}" for s in added),
+                *(f"  - [section] {s['uri']}" for s in removed),
+                *(f"  + [edge] {e['from']} → {e['to']}" for e in new_edges),
+                *(f"  - [edge] {e['from']} → {e['to']}" for e in old_edges),
+            ])
+    typer.echo(output)
+
+
+def _local_diff(repo_root: Path, since: str) -> dict:
+    import subprocess
+    from mdbind.graph_queries import diff_payload, old_sections
+    from mdbind.index import index_repository
 
     # Build current graph
     try:
@@ -1284,10 +1215,7 @@ def diff(
 
     md_files_at_ref = [f for f in tracked if f.endswith(".md")]
 
-    # Build historical graph in memory from git content
-    hist_index = SectionIndex()
-    hist_graph = SectionGraph(index=hist_index)
-
+    before = []
     for rel_path in md_files_at_ref:
         try:
             content = subprocess.check_output(
@@ -1297,64 +1225,9 @@ def diff(
             ).decode(errors="replace")
         except subprocess.CalledProcessError:
             continue
+        before += old_sections(content, str(Path(git_root) / rel_path))
 
-        abs_path = Path(git_root) / rel_path
-        try:
-            sections = parse_text(content, str(abs_path))
-        except ParseError:
-            continue
-
-        for section in sections:
-            try:
-                hist_index.add(section)
-            except ValueError:
-                continue
-            for directive in section.directives:
-                if directive.type in ("ref", "include"):
-                    hist_graph.add_edge(section.uri, directive.target_uri)
-
-    # Compute diff
-    current_uris = set(current_graph.index.sections.keys())
-    hist_uris = set(hist_graph.index.sections.keys())
-
-    added_sections = [{"uri": u} for u in sorted(current_uris - hist_uris)]
-    removed_sections = [{"uri": u} for u in sorted(hist_uris - current_uris)]
-
-    current_edges: set[tuple[str, str]] = set()
-    for src, targets in current_graph.outgoing_edges.items():
-        for tgt in targets:
-            current_edges.add((src, tgt))
-
-    hist_edges: set[tuple[str, str]] = set()
-    for src, targets in hist_graph.outgoing_edges.items():
-        for tgt in targets:
-            hist_edges.add((src, tgt))
-
-    added_edges = [{"from": s, "to": t, "type": "edge"} for s, t in sorted(current_edges - hist_edges)]
-    removed_edges = [{"from": s, "to": t, "type": "edge"} for s, t in sorted(hist_edges - current_edges)]
-
-    result = {
-        "since": since,
-        "added_sections": added_sections,
-        "removed_sections": removed_sections,
-        "added_edges": added_edges,
-        "removed_edges": removed_edges,
-    }
-
-    if json_output:
-        typer.echo(_json_dumps(result, ensure_ascii=False, indent=2))
-    else:
-        typer.echo(f"Diff against '{since}':")
-        typer.echo(f"  +{len(added_sections)} sections, -{len(removed_sections)} sections")
-        typer.echo(f"  +{len(added_edges)} edges, -{len(removed_edges)} edges")
-        for s in added_sections:
-            typer.echo(f"  + [section] {s['uri']}")
-        for s in removed_sections:
-            typer.echo(f"  - [section] {s['uri']}")
-        for e in added_edges:
-            typer.echo(f"  + [edge] {e['from']} → {e['to']}")
-        for e in removed_edges:
-            typer.echo(f"  - [edge] {e['from']} → {e['to']}")
+    return diff_payload(current_graph, before, since)
 
 
 # ---------------------------------------------------------------------------
@@ -1380,10 +1253,8 @@ def query(
     if server is not None:
         with _server_errors():
             results = server.read("memory.query", expression=expression, dates="text")["results"]
-    elif root is None:
-        param = next(p for p in ctx.command.params if p.name == "root")
-        raise _missing_parameter()(ctx=ctx, param=param)
     else:
+        _require_root(ctx, root)
         import re
         from mdbind.index import index_repository
 
@@ -1446,45 +1317,42 @@ def context_compose(
     Bounded semantic materialization for LLM consumption.
     Like compose, but respects --depth and --token-limit budgets.
     """
-    _only_local(root, "context-compose")
-    from mdbind.composer import compose as do_compose
-    from mdbind.index import index_repository
+    server = _server_memory(root)
+    if server is not None:
+        # a negative budget cuts from the end, as in Python: it needs the whole text
+        cut = {"max_chars": min(token_limit * 4, 10**9)} if token_limit is not None and token_limit >= 0 else {}
+        with _server_errors():
+            payload = server.compose(uri, depth, **cut)
+        abs_uri, content = payload["uri"], payload["content"]
+        truncated = payload["truncated"]
+    else:
+        from mdbind.composer import compose as do_compose
+        from mdbind.index import index_repository
 
-    file_path_str, section_id = _split_uri(uri)
-    file_path = Path(file_path_str).resolve()
-    repo_root = root.resolve() if root else file_path.parent
+        file_path, _, abs_uri = _resolve_section_file(uri)
+        repo_root = root.resolve() if root else file_path.parent
 
-    if not file_path.exists():
-        typer.echo(f"Error: file not found: '{file_path}'", err=True)
-        raise typer.Exit(code=1)
+        if not file_path.exists():
+            typer.echo(f"Error: file not found: '{file_path}'", err=True)
+            raise typer.Exit(code=1)
 
-    try:
-        graph = index_repository(repo_root)
-    except ParseError as exc:
-        typer.echo(f"Error: {exc}", err=True)
-        raise typer.Exit(code=1)
+        try:
+            graph = index_repository(repo_root)
+        except ParseError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=1)
 
-    abs_uri = str(file_path) + "#" + section_id
+        if abs_uri not in graph.index.sections:
+            typer.echo(f"Error: URI '{abs_uri}' not found in index.", err=True)
+            raise typer.Exit(code=1)
 
-    if abs_uri not in graph.index.sections:
-        typer.echo(f"Error: URI '{abs_uri}' not found in index.", err=True)
-        raise typer.Exit(code=1)
+        try:
+            content = do_compose(abs_uri, graph, depth=depth)
+        except ValueError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=1)
+        truncated = False
 
-    collected_warnings: list[str] = []
-    try:
-        content = do_compose(
-            abs_uri,
-            graph,
-            strict=False,
-            deduplicate=False,
-            warnings=collected_warnings,
-            depth=depth,
-        )
-    except ValueError as exc:
-        typer.echo(f"Error: {exc}", err=True)
-        raise typer.Exit(code=1)
-
-    truncated = False
     if token_limit is not None:
         char_limit = token_limit * 4
         if len(content) > char_limit:

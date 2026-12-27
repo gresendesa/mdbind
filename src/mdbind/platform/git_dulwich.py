@@ -8,6 +8,7 @@ adapter retries until a deadline and then raises :class:`RefLockedError`.
 
 from __future__ import annotations
 
+import re
 import time
 from pathlib import Path
 from typing import Callable, Sequence
@@ -36,6 +37,7 @@ from .git import (
 
 _FILE_MODE = 0o100644
 _TREE_MODE = 0o040000
+_REVISION = re.compile(r"([A-Za-z0-9_][A-Za-z0-9._/-]{0,199})((?:~\d{0,9}){0,20})")
 
 
 def _parse_identity(raw: bytes) -> Signature:
@@ -139,6 +141,33 @@ class DulwichGitRepository:
                 return ref
         raise NotFoundError(f"unknown ref or commit: {ref}")
 
+    def resolve_revision(self, revision: str) -> str:
+        """``resolve_commit`` for reads: also ``REF~N`` (N parents back) and short commits, as Git."""
+
+        match = _REVISION.fullmatch(revision)
+        if not match:
+            raise NotFoundError(f"not a valid commit or ref: {revision[:100]!r}")
+        base, steps = match[1], sum(int(n or 1) for n in re.findall(r"~(\d*)", match[2]))
+        try:
+            commit = self.resolve_commit(base)
+        except NotFoundError:
+            commit = self._short_commit(base)
+        for back in range(steps):
+            parents = self._commit(commit).parents
+            if not parents:
+                raise NotFoundError(f"unknown commit: {revision}: {base} has only {back} earlier commit(s)")
+            commit = parents[0].decode()
+        return self._commit(commit).id.decode()
+
+    def _short_commit(self, prefix: str) -> str:
+        if not re.fullmatch(r"[0-9a-fA-F]{4,39}", prefix):
+            raise NotFoundError(f"unknown ref or commit: {prefix}")
+        store = self._repo.object_store
+        found = [sha for sha in store.iter_prefix(prefix.lower().encode()) if isinstance(store[sha], Commit)]
+        if len(found) != 1:
+            raise NotFoundError(f"{'ambiguous' if found else 'unknown'} short commit: {prefix}")
+        return found[0].decode()
+
     def head(self, ref_name: str) -> str | None:
         """Current commit of ``ref_name`` or ``None`` when the ref is absent."""
 
@@ -200,6 +229,20 @@ class DulwichGitRepository:
             if not isinstance(obj, DulwichBlob):
                 raise NotFoundError(f"not a file at {commit_sha[:12]}: {path}")
         return {path: found[path].data for path in sorted(found)}
+
+    def file_reader(self, commit_sha: str) -> Callable[[str], bytes]:
+        """Function that reads files of one commit; the tree is read only once."""
+
+        store = self._repo.object_store
+        entries = {e.path.decode(): e.sha for e in iter_tree_contents(store, self._commit(commit_sha).tree)}
+
+        def read(path: str) -> bytes:
+            obj = store[entries[path]] if path in entries else None
+            if not isinstance(obj, DulwichBlob):
+                raise NotFoundError(f"not a file at {commit_sha[:12]}: {path}")
+            return obj.data
+
+        return read
 
     def history(
         self, ref_or_commit: str, path: str | None = None, limit: int | None = None
