@@ -84,7 +84,7 @@ Full details for each item are in dedicated files under scrum/backlog/.
 |-------|-----------------------------------------------------|-------------|------------|--------|---------------|
 | B-065 | Server process, HTTP/JSON API, and tokens | 1 | 3 (high) | done | [B-065](backlog/B-065.md) |
 | B-066 | MCP adapter | 1 | 2 (medium) | done | [B-066](backlog/B-066.md) |
-| B-067 | `mdb` client mode: connection and reads | 1 | 3 (high) | doing (first sprint done: SPR-2026-39) | [B-067](backlog/B-067.md) |
+| B-067 | `mdb` client mode: connection and reads | 1 | 3 (high) | doing (next: SPR-2026-40) | [B-067](backlog/B-067.md) |
 | B-068 | Code and memory version synchronization | 2 | 3 (high) | todo | [B-068](backlog/B-068.md) |
 | B-069 | Import and export of existing memories | 2 | 2 (medium) | done | [B-069](backlog/B-069.md) |
 | B-070 | Progress dashboard and Kanban | 2 | 2 (medium) | todo | [B-070](backlog/B-070.md) |

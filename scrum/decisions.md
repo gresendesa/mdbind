@@ -36,6 +36,25 @@ Record the history of decisions about memory architecture and process governance
 
 ---
 
+- ID: DEC-017
+- Date: 2026-12-27
+- Status: approved
+- Context: Planning of the second half of B-067 (SPR-2026-40).
+- Decision:
+  1. A server read over its limit is an error, never a partial answer. The
+     exception is `context-compose --token-limit`, whose purpose is to cut.
+  2. `neighbors` and `explain` get a fixed order, also on local files. Until now
+     the same command could give different outputs in different runs.
+  3. The version that delivers B-067 is 1.2.0. Merging to `main`, creating the
+     tag, and publishing on PyPI come after the acceptance, each with the
+     authorization of the PO.
+- Impact: The new local output of the two commands is always one that 1.x could
+  already give. No contract is broken.
+- Files affected: `scrum/sprint/SPR-2026-40.md`, `scrum/backlog/B-067.md`.
+- Future review: None.
+
+---
+
 - ID: DEC-016
 - Date: 2026-12-27
 - Status: approved
