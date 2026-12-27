@@ -21,6 +21,21 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-27 - Artifacts need no link from the constitution on the server
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-38 / B-081. In a memory with a `CONSTITUTION.md`, every new
+  artifact was refused as an unreachable file.
+- Change: Server validation reads the artifact types of `.mdb/memory.yaml` and
+  passes the artifact files to the conformity check as extra starting points
+  (`extra_roots` of `_validation_report`).
+- Contract impact: None in schemas. The server accepts writes that it refused
+  before. `mdb validate` does not change, so it still reports artifacts without
+  a link on an exported or downloaded copy, until B-071.
+- Flow impact: What an artifact links is also reachable. Every other file still
+  needs a path from the constitution.
+
 ### 2026-12-27 - Parsed files reused by validation and graph reads
 
 - Status: active

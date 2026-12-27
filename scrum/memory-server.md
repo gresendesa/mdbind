@@ -232,6 +232,7 @@ owner: gresendesa
 - `B-078`: read-only memory copy on demand (before `B-067`);
 - `B-079`: metadata formatting preserved on writes;
 - `B-073`: incremental validation for server writes;
+- `B-081`: create artifacts in memories with a constitution (before `B-080`);
 - `B-080`: `mdb` 2.0: writes through the server.
 
 Deferred: permanent memory branch identities (`BR-XXX`) and cross-memory

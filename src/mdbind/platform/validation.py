@@ -2,7 +2,8 @@
 
 The candidate tree is materialized into a temporary directory and checked with
 the same rules as ``mdb validate`` (parse errors, duplicate IDs, broken refs and
-includes, include cycles, local schemas, workflows, template conformity).
+includes, include cycles, local schemas, workflows, template conformity). The
+only difference: artifacts need no link from the constitution (B-081).
 
 Policy: a mutation is rejected only if it introduces errors that the parent
 commit did not have. Legacy errors already present in memory never block
@@ -11,14 +12,18 @@ unrelated writes, but no write can add a new one.
 
 from __future__ import annotations
 
+import re
 import tempfile
 from pathlib import Path
 from typing import Callable, Mapping
+
+import yaml
 
 from mdbind.parser import ParseError
 
 from .git import GitRepository
 from .parsed_files import ParsedFileCache
+from .store import LAYOUT_PATH
 
 Files = Mapping[str, bytes]
 
@@ -30,6 +35,25 @@ def _materialize(files: Files, root: Path) -> None:
         target.write_bytes(data)
 
 
+def _artifact_files(files: Files) -> list[str]:
+    """Files of the types declared in the layout: ``<directory>/<PREFIX>-<number>.md``.
+
+    Artifacts are found by type and ID, so they need no link from the
+    constitution: a new one could never have it (B-081). An invalid layout
+    declares nothing.
+    """
+
+    try:
+        types = yaml.safe_load(files.get(LAYOUT_PATH, b"")).get("artifact_types").items()
+        patterns = [
+            re.compile(rf"{re.escape(cfg['directory'].strip('/'))}/{re.escape(prefix)}-[0-9]+\.md")
+            for prefix, cfg in types
+        ]
+    except Exception:  # noqa: BLE001 - any malformed layout
+        return []
+    return [path for path in files if any(pattern.fullmatch(path) for pattern in patterns)]
+
+
 def _errors_for_tree(
     files: Files,
     work_dir: str | Path | None = None,
@@ -37,7 +61,8 @@ def _errors_for_tree(
 ) -> frozenset[str]:
     """Validate ``files``; ``work_dir`` hosts the transient checkout (default: system temp).
 
-    Every rule runs on the whole tree. ``parsed_files`` only avoids parsing again
+    Every rule runs on the whole tree; artifacts count as linked, unlike in the
+    1.x ``mdb validate``. ``parsed_files`` only avoids parsing again
     a file whose content is already known.
     """
 
@@ -58,7 +83,9 @@ def _errors_for_tree(
             graph = index_repository(root, no_cache=True, parsed_files=parsed_files)
         except ParseError as exc:
             return frozenset({f"[parse_error] {text(exc)}"})
-        errors, _warnings, _summary = _validation_report(graph, repo_root=root, no_cache=False)
+        errors, _warnings, _summary = _validation_report(
+            graph, repo_root=root, no_cache=False, extra_roots=[root / path for path in _artifact_files(files)]
+        )
         return frozenset(
             f"[{e['type']}] {text(e.get('uri', ''))}: {text(e.get('detail', ''))}"
             for e in errors

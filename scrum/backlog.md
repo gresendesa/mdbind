@@ -98,6 +98,7 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-078 | Read-only memory copy on demand | 1 | 2 (medium) | done | [B-078](backlog/B-078.md) |
 | B-079 | Preserve metadata formatting on server writes | 1 | 2 (medium) | done | [B-079](backlog/B-079.md) |
 | B-080 | `mdb` 2.0: writes through the server | 1 | 3 (high) | todo | [B-080](backlog/B-080.md) |
+| B-081 | Create artifacts in memories with a constitution | 1 | 1 (low) | done | [B-081](backlog/B-081.md) |
 
 ### Obsolete
 

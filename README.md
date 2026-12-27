@@ -444,6 +444,11 @@ with Git. Deleting it is always safe: `mdb index rebuild --data DIR --project
 ID` (or the next read) recreates it. Writes validate the whole memory and can
 take a few seconds under contention; use a client timeout of at least 30 s.
 
+**Artifacts and the constitution.** On the server, artifacts of the types in
+`.mdb/memory.yaml` need no link from `CONSTITUTION.md`; every other file does.
+`mdb validate` on an exported or downloaded copy still reports artifacts
+without a link.
+
 ## Context Anchoring
 
 To prevent AI agents (like GitHub Copilot, Cursor, or custom IDE agents) from operating purely on generic pre-trained parametric memory, MdBind implements **Context Anchoring**. 

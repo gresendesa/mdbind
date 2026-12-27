@@ -361,3 +361,12 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 - Sprint risk: medium (weighted average 1.5)
 - Result: 6/6 tasks done, 577 tests passing; PO accepted
 - Detailed file: scrum/sprint/SPR-2026-37.md
+
+### SPR-2026-38
+
+- Status: done
+- Focus: Create artifacts in memories with a constitution - B-081
+- PO Priority of items: B-081 = 1 (critical)
+- Sprint risk: low (weighted average 1.33)
+- Result: 3/3 tasks done, 604 tests passing; PO accepted
+- Detailed file: scrum/sprint/SPR-2026-38.md

@@ -9,6 +9,7 @@ Commands:
 from __future__ import annotations
 
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Optional
 
@@ -79,8 +80,8 @@ def _resolve_section_file(uri: str) -> tuple[Path, str, str]:
     return file_path, section_id, abs_uri
 
 
-def _reachable_files(graph, constitution_path: Path) -> set[Path]:
-    """Files reachable from the constitution through refs and includes."""
+def _reachable_files(graph, constitution_path: Path, extra_roots: Iterable[Path] = ()) -> set[Path]:
+    """Files reachable from the constitution (or ``extra_roots``) through refs and includes."""
 
     links: dict[Path, list[str]] = {}
     resolved: dict[str, Path] = {}  # many sections and links share few paths
@@ -97,9 +98,8 @@ def _reachable_files(graph, constitution_path: Path) -> set[Path]:
             if directive.type in ("ref", "include")
         )
 
-    start = constitution_path.resolve()
-    reachable = {start}
-    pending = [start]
+    reachable = {constitution_path.resolve(), *(root.resolve() for root in extra_roots)}
+    pending = list(reachable)
     while pending:
         for target in links.get(pending.pop(), ()):
             if target:
@@ -117,7 +117,13 @@ def _validation_report(
     repo_root: Path | None = None,
     commit_ref: str | None = None,
     no_cache: bool = False,
+    extra_roots: Iterable[Path] = (),
 ) -> tuple[list[dict], list[dict], dict]:
+    """Errors, warnings, and summary of ``graph``.
+
+    ``extra_roots``: files that need no link from the constitution. Only the
+    Memory Server uses it, for artifacts (B-081).
+    """
     from mdbind.schema_validation import validate_section_schemas, validate_workflows
 
     errors: list[dict] = []
@@ -230,7 +236,7 @@ def _validation_report(
                     continue
                 expected_files.add(path.resolve())
 
-            reachable_files = _reachable_files(graph, constitution_path)
+            reachable_files = _reachable_files(graph, constitution_path, extra_roots)
 
             # Any expected file not in reachable_files is an error
             for f in sorted(expected_files):

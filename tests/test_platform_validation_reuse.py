@@ -23,11 +23,11 @@ ALICE = Signature("Alice", "alice@example.com")
 LAYOUT = {"layout_version": 1, "artifact_types": {"B": {"directory": "backlog", "id_format": "B-{n:03d}"}}}
 
 
-def _reachable_files_1x(graph, constitution_path: Path) -> set[Path]:
+def _reachable_files_1x(graph, constitution_path: Path, extra_roots=()) -> set[Path]:
     """The conformity traversal as it was before B-073 (reference)."""
 
-    reachable = {constitution_path.resolve()}
-    queue = [constitution_path.resolve()]
+    queue = [constitution_path.resolve(), *(root.resolve() for root in extra_roots)]
+    reachable = set(queue)
     while queue:
         current = queue.pop(0)
         for sec in [s for s in graph.index.sections.values() if Path(s.file_path).resolve() == current]:
