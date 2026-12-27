@@ -1,4 +1,4 @@
-"""Graph reads of the Memory Server (B-066, schema 1.2).
+"""Section and graph reads of the Memory Server (B-066, B-067).
 
 The section graph of a commit is built by materializing the commit tree into
 ``<data>/tmp`` (as validation does), indexing it with the 1.x indexer, and
@@ -8,10 +8,13 @@ removing the checkout. Commits are immutable, so graphs are cached per
 Payloads are produced by :mod:`mdbind.graph_queries` (the 1.x ``--json``
 contracts) and then made repository-relative: URIs are ``path.md#id`` and never
 expose server paths.
+
+``memory.get`` reads one file from Git, without the graph.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import tempfile
 import threading
@@ -22,14 +25,16 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from mdbind import graph_queries
-from mdbind.parser import ParseError
+from mdbind.parser import ParseError, metadata_yaml, parse_text, section_lines
 
-from .git import GitRepository
+from .git import GitRepository, NotFoundError
 from .parsed_files import ParsedFileCache
 from .validation import _materialize, read_tree
 
 _ARTIFACT_ID = re.compile(r"^[A-Z][A-Z0-9]*-[0-9]+$")
 REGEX_BUDGET_SECONDS = 2.0
+MAX_TREE_CHARS = 2_000_000  # about 15,000 nodes
+MAX_TREE_LEVELS = 100  # building and writing the nested result are recursive
 
 
 class GraphReadError(Exception):
@@ -53,11 +58,18 @@ class CommitGraph:
         """Strip the checkout prefix from every string in ``value`` (recursively)."""
 
         if isinstance(value, str):
-            return value[len(self.prefix):] if value.startswith(self.prefix) else value
+            if value.startswith(self.prefix):
+                return value[len(self.prefix):]
+            folder = self.prefix[:-1]
+            for name in (".", "..", "../.."):  # links to folders outside the memory: up to the data directory
+                if value.startswith((folder + "/", folder + "#")):
+                    return name + value[len(folder):]
+                folder = folder.rpartition("/")[0]
+            return value
         if isinstance(value, list):
             return [self.relative(v) for v in value]
         if isinstance(value, dict):
-            return {k: self.relative(v) for k, v in value.items()}
+            return {self.relative(k): self.relative(v) for k, v in value.items()}
         return value
 
     def path_of(self, section) -> str:
@@ -154,8 +166,8 @@ class GraphCache:
         return CommitGraph(commit, graph, prefix, time.perf_counter() - started)
 
 
-def _resolve_uri(cg: CommitGraph, uri: str, layout_types: Mapping[str, Any]) -> str:
-    """Absolute graph URI for ``path.md#id`` or a bare artifact ID."""
+def _split_uri(uri: str, layout_types: Mapping[str, Any]) -> tuple[str, str]:
+    """Relative path and section ID for ``path.md#id`` or a bare artifact ID."""
 
     if "#" not in uri:
         if not _ARTIFACT_ID.match(uri):
@@ -170,10 +182,48 @@ def _resolve_uri(cg: CommitGraph, uri: str, layout_types: Mapping[str, Any]) -> 
         path = path[2:]
     if not path or not fragment or path.startswith("/") or ".." in Path(path).parts:
         raise GraphReadError("invalid_request", f"invalid section uri: {uri!r}")
+    return path, fragment
+
+
+def _resolve_uri(cg: CommitGraph, uri: str, layout_types: Mapping[str, Any]) -> str:
+    """Absolute graph URI of an existing section."""
+
+    path, fragment = _split_uri(uri, layout_types)
     absolute = cg.absolute(f"{path}#{fragment}")
     if absolute not in cg.graph.index.sections:
         raise GraphReadError("not_found", f"section not found: {path}#{fragment}")
     return absolute
+
+
+def read_section(repo: GitRepository, commit: str, uri: str, layout_types: Mapping[str, Any]) -> dict[str, Any]:
+    """Payload of ``memory.get``: the exact lines of a section, as ``mdb get`` returns them."""
+
+    path, fragment = _split_uri(uri, layout_types)
+    missing = GraphReadError("not_found", f"section not found: {path}#{fragment}")
+    if not path.endswith(".md"):
+        raise missing
+    try:
+        text = repo.read_blob(commit, path).data.decode("utf-8")
+    except NotFoundError as exc:
+        raise missing from exc
+    except UnicodeDecodeError as exc:
+        raise GraphReadError("validation_failed", f"{path} is not UTF-8 text") from exc
+    text = text.replace("\r\n", "\n").replace("\r", "\n")  # as the 1.x CLI opens files
+    try:
+        section = next((s for s in parse_text(text, path) if s.metadata["id"] == fragment), None)
+    except ParseError as exc:
+        raise GraphReadError("validation_failed", f"{path} cannot be read: {exc}") from exc
+    if section is None:
+        raise missing
+    return {
+        "uri": section.uri,
+        "path": path,
+        "source_start_line": section.raw.source_start_line,
+        "source_end_line": section.raw.source_end_line,
+        "content": section_lines(text, section),
+        "metadata_yaml": metadata_yaml(text, section),
+        "commit": commit,
+    }
 
 
 def run_graph_read(
@@ -195,6 +245,8 @@ def run_graph_read(
             raise GraphReadError("invalid_request", f"invalid regex: {exc}") from exc
         except Exception as exc:  # noqa: BLE001 - malformed expression
             raise GraphReadError("invalid_request", f"cannot parse expression: {exc}") from exc
+        if params.get("dates") == "text":
+            results = json.loads(json.dumps(results, ensure_ascii=False, default=str))
         payload = {"expression": params["expression"], "results": results}
     else:
         uri = _resolve_uri(cg, params["uri"], layout_types)
@@ -205,9 +257,15 @@ def run_graph_read(
         elif name == "memory.impact":
             payload = graph_queries.impact_payload(graph, uri)
         elif name == "memory.tree":
-            payload = graph_queries.tree_payload(
-                graph, uri, refs=bool(params.get("refs", False)), depth=params.get("depth")
-            )
+            try:
+                payload = graph_queries.tree_payload(
+                    graph, uri, refs=bool(params.get("refs", False)), depth=params.get("depth"),
+                    limit=graph_queries.TreeLimit(MAX_TREE_CHARS, MAX_TREE_LEVELS),
+                )
+            except graph_queries.TreeTooLarge as exc:
+                raise GraphReadError("result_too_large", f"{exc}; ask for fewer levels with 'depth'") from exc
+            if params.get("titles"):
+                payload["titles"] = graph_queries.tree_titles(graph, payload)
         else:  # pragma: no cover - guarded by the schema
             raise GraphReadError("unknown_command", f"unknown graph read: {name}")
     return {**cg.relative(payload), "commit": cg.commit}

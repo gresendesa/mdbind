@@ -27,6 +27,11 @@ Version history:
   command, returning ``data.diff`` and ``data.diff_truncated``. Every 1.3
   request is accepted unchanged and returns the same envelope apart from
   ``schema_version``.
+- 1.5 (SPR-2026-39, additive): new read ``memory.get`` (exact lines of one
+  section), optional ``titles`` in ``memory.tree`` and ``dates`` in
+  ``memory.query``, a larger maximum ``depth``, and the error type
+  ``result_too_large``. The only 1.4 requests with another answer are trees over
+  the limit, which could stop the server.
 """
 
 from __future__ import annotations
@@ -36,7 +41,7 @@ from typing import Any, Mapping
 
 import jsonschema
 
-COMMAND_SCHEMA_VERSION = "1.4"
+COMMAND_SCHEMA_VERSION = "1.5"
 
 _ARTIFACT_ID = {"type": "string", "pattern": "^[A-Z][A-Z0-9]*-[0-9]+$"}
 _SECTIONS = {
@@ -236,7 +241,10 @@ COMMANDS: dict[str, dict[str, Any]] = {
     "memory.tree": {
         "mutating": False,
         "graph": True,
-        "description": "Dependency tree of a section; 'refs' walks incoming edges (1.x 'mdb tree --json').",
+        "description": (
+            "Dependency tree of a section; 'refs' walks incoming edges (1.x 'mdb tree --json'). "
+            "A tree over the size limit fails with 'result_too_large': pass a smaller 'depth'."
+        ),
         "parameters": {
             "type": "object",
             "required": ["project", "uri"],
@@ -246,7 +254,12 @@ COMMANDS: dict[str, dict[str, Any]] = {
                 "uri": _SECTION_URI,
                 "at": _AT,
                 "refs": {"type": "boolean", "default": False},
-                "depth": {"type": "integer", "minimum": 0, "maximum": 50},
+                "depth": {"type": "integer", "minimum": 0, "maximum": 1000},
+                "titles": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Also return 'titles': section URI -> title, for the sections of the tree.",
+                },
             },
         },
     },
@@ -266,6 +279,11 @@ COMMANDS: dict[str, dict[str, Any]] = {
                 "project": _COMMON["project"],
                 "expression": {"type": "string", "maxLength": 1000},
                 "at": _AT,
+                "dates": {
+                    "enum": ["iso", "text"],
+                    "default": "iso",
+                    "description": "Format of dates with time: ISO 8601 ('T' separator), or as 'mdb query' (space).",
+                },
             },
         },
     },
@@ -300,6 +318,21 @@ COMMANDS: dict[str, dict[str, Any]] = {
             "properties": {"project": _COMMON["project"], "at": _AT},
         },
     },
+
+    # -- 1.5 ----------------------------------------------------------------------------------
+    "memory.get": {
+        "mutating": False,
+        "description": (
+            "Exact Markdown lines of one section, with its subsections (1.x 'mdb get --json'), "
+            "and the YAML source of its metadata."
+        ),
+        "parameters": {
+            "type": "object",
+            "required": ["project", "uri"],
+            "additionalProperties": False,
+            "properties": {"project": _COMMON["project"], "uri": _SECTION_URI, "at": _AT},
+        },
+    },
 }
 
 RESULT_ERROR_TYPES = (
@@ -319,6 +352,8 @@ RESULT_ERROR_TYPES = (
     # 1.3: write queue and safe retries
     "queue_full",
     "request_id_reused",
+    # 1.5: size of a read
+    "result_too_large",
 )
 
 

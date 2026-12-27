@@ -44,6 +44,17 @@ All commands are invoked as `mdb <command> [args] [options]`.
 All commands accept `--json` to emit machine-readable JSON to stdout.  
 Exit code `0` = success; `1` = error or validation failure.
 
+### mdb remote add|show
+
+Makes the read commands use a Memory Server (preview):
+
+```
+mdb remote add https://memory.example.com --project demo   # token: prompt or standard input
+mdb remote show --json
+```
+
+With `.mdb/remote.yaml` in the Git repository, `get`, `metadata get`, `context`, `backlinks`, `impact`, `tree`, and `query` read from the server with the same output. URIs are relative to the memory (`backlog/B-065.md#B-065`), or only the artifact ID (`B-065`). `--root` always reads local files. `search`, `compose`, `context-compose`, `neighbors`, `explain`, and `diff` need `--root` there.
+
 ### mdb get <URI>
 
 Returns the raw source lines of a section with full documentary fidelity.

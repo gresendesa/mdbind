@@ -88,6 +88,7 @@ STATUS_BY_ERROR: dict[str | None, int] = {
     "validation_failed": 422,
     "internal_error": 500,
     "request_id_reused": 422,
+    "result_too_large": 422,
     "queue_full": 503,
     "ref_locked": 503,
     "retry_exhausted": 503,

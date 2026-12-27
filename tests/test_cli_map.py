@@ -5,6 +5,7 @@ from pathlib import Path
 
 import typer
 import yaml
+from typer.testing import CliRunner
 
 from mdbind.cli import app
 
@@ -41,3 +42,9 @@ def test_image_is_generated_from_the_map():
     assert (FOLDER / "cli-map.svg").read_text(encoding="utf-8") == module.render(DATA), (
         "run: python docs/cli-map/render.py"
     )
+
+
+def test_every_command_shows_its_help():
+    for name, _, _ in _real_commands(typer.main.get_command(app)):
+        result = CliRunner().invoke(app, [*name.split(), "--help"])
+        assert result.exit_code == 0 and "Usage:" in result.output, name

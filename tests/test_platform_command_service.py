@@ -311,8 +311,9 @@ def test_command_schema_is_exportable():
     v11 = v10 | {"artifact.list", "memory.search"}  # 1.1 is additive
     v12 = v11 | {"memory.context", "memory.query", "memory.tree", "memory.backlinks", "memory.impact"}
     v13 = v12 | {"memory.sync_status"}
-    v14 = v13 | {"memory.snapshot"}  # 1.2 to 1.4 are additive
-    assert v14 == set(schema["commands"])
+    v14 = v13 | {"memory.snapshot"}
+    v15 = v14 | {"memory.get"}  # 1.2 to 1.5 are additive
+    assert v15 == set(schema["commands"])
     json.dumps(schema)
 
 

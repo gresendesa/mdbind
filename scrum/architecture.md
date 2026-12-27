@@ -21,6 +21,24 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-27 - `mdb` reads from a Memory Server
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-39 / B-067, DEC-015. `mdb` could only read local files.
+- Change: `remote_client.py` (new, standard library only, loaded on demand):
+  configuration, tokens, and HTTP client. The read commands of `cli.py` choose
+  the source of the data and share the output code. `memory.get` reads one file
+  from Git, without the section graph.
+- Contract impact: Command schema 1.5, additive: `memory.get`, `titles` in
+  `memory.tree`, `dates` in `memory.query`, `depth` up to 1000, and the error
+  `result_too_large` (HTTP 422). New files `.mdb/remote.yaml` and
+  `~/.config/mdbind/credentials.yaml`. `get` and `metadata get` gain `--root`.
+  Without a configured server, the 1.x output does not change.
+- Flow impact: `--root` is always local; commands without a server version stop
+  with an error. `memory.tree` stops at 2,000,000 characters or 100 levels.
+  Links to folders outside the memory no longer show the data directory.
+
 ### 2026-12-27 - Artifacts need no link from the constitution on the server
 
 - Status: active

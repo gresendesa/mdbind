@@ -373,8 +373,9 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 
 ### SPR-2026-39
 
-- Status: todo (plan approved by the PO)
+- Status: done
 - Focus: `mdb` connected to a Memory Server, main reads - B-067 (first of two sprints)
 - PO Priority of items: B-067 = 1 (critical)
 - Sprint risk: medium (weighted average 2.17)
+- Result: 6/6 tasks done, 677 tests passing; PO accepted
 - Detailed file: scrum/sprint/SPR-2026-39.md

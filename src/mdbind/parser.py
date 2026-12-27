@@ -213,6 +213,23 @@ def parse_file(file_path: str | Path) -> List[ParsedSection]:
     return parse_text(text, file_path=str(path))
 
 
+def section_lines(text: str, section: ParsedSection) -> str:
+    """Exact source lines of ``section``, with a final line break. ``text`` uses ``\\n`` line breaks."""
+
+    lines = text.splitlines(keepends=True)
+    output = "".join(lines[section.raw.source_start_line - 1:section.raw.source_end_line])
+    return output + "\n" if output and not output.endswith("\n") else output
+
+
+def metadata_yaml(text: str, section: ParsedSection) -> str:
+    """YAML source of the metadata of ``section``: always its first ``yaml`` block."""
+
+    for tok in _tokenize(text)[section.raw.token_start:section.raw.token_end + 1]:
+        if tok.type == "fence" and tok.info.strip() == "yaml":
+            return tok.content
+    raise ParseError(f"section '{section.metadata['id']}' has no metadata block")  # pragma: no cover
+
+
 def parse_text(text: str, file_path: str = "<string>") -> List[ParsedSection]:
     """
     Executa o pipeline completo sobre texto Markdown bruto.

@@ -52,7 +52,7 @@ def cli_json(tmp_path, argv):
 
 
 def test_schema_1_2_is_additive():
-    assert COMMAND_SCHEMA_VERSION == "1.4"
+    assert COMMAND_SCHEMA_VERSION == "1.5"
     for name in GRAPH_READS:
         assert COMMANDS[name]["mutating"] is False and COMMANDS[name]["graph"] is True
     for name in ("artifact.create", "artifact.get", "artifact.list", "memory.search"):

@@ -84,7 +84,28 @@ def impact_payload(graph, uri: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def build_tree_outgoing(uri: str, graph, visited: set, depth: Optional[int] = None) -> list:
+class TreeTooLarge(ValueError):
+    """The tree passes the limits given by the caller."""
+
+
+class TreeLimit:
+    """Limits of one tree. Sections with several links repeat, so a few files can make millions of nodes."""
+
+    def __init__(self, max_chars: int, max_levels: int) -> None:
+        self.max_chars, self.max_levels = max_chars, max_levels
+        self.chars = 0
+
+    def add(self, uri: str, level: int) -> None:
+        self.chars += len(uri) + 60  # 60: the other fields of a node
+        if self.chars > self.max_chars or level > self.max_levels:
+            raise TreeTooLarge(
+                f"the tree is too large (limits: {self.max_levels} levels, {self.max_chars} characters)"
+            )
+
+
+def build_tree_outgoing(
+    uri: str, graph, visited: set, depth: Optional[int] = None, limit: Optional[TreeLimit] = None
+) -> list:
     if uri in visited or (depth is not None and depth <= 0):
         return []
     visited = visited | {uri}
@@ -93,16 +114,20 @@ def build_tree_outgoing(uri: str, graph, visited: set, depth: Optional[int] = No
     edge = "include"  # default; edges are not typed in current model
     result = []
     for child in children:
+        if limit is not None:
+            limit.add(child, len(visited))
         result.append({
             "uri": child,
             "type": edge,
             "depth": (None if depth is None else depth - 1),
-            "children": build_tree_outgoing(child, graph, visited, next_depth),
+            "children": build_tree_outgoing(child, graph, visited, next_depth, limit),
         })
     return result
 
 
-def build_tree_incoming(uri: str, graph, visited: set, depth: Optional[int] = None) -> list:
+def build_tree_incoming(
+    uri: str, graph, visited: set, depth: Optional[int] = None, limit: Optional[TreeLimit] = None
+) -> list:
     if uri in visited or (depth is not None and depth <= 0):
         return []
     visited = visited | {uri}
@@ -110,18 +135,41 @@ def build_tree_incoming(uri: str, graph, visited: set, depth: Optional[int] = No
     next_depth = None if depth is None else depth - 1
     result = []
     for parent in parents:
+        if limit is not None:
+            limit.add(parent, len(visited))
         result.append({
             "uri": parent,
             "type": "incoming",
             "depth": (None if depth is None else depth - 1),
-            "children": build_tree_incoming(parent, graph, visited, next_depth),
+            "children": build_tree_incoming(parent, graph, visited, next_depth, limit),
         })
     return result
 
 
-def tree_payload(graph, uri: str, *, refs: bool = False, depth: Optional[int] = None) -> dict[str, Any]:
+def tree_payload(
+    graph, uri: str, *, refs: bool = False, depth: Optional[int] = None, limit: Optional[TreeLimit] = None
+) -> dict[str, Any]:
+    """``limit`` raises :class:`TreeTooLarge`; the 1.x CLI has no limit."""
+
     build = build_tree_incoming if refs else build_tree_outgoing
-    return {"uri": uri, "tree": build(uri, graph, visited=set(), depth=depth)}
+    return {"uri": uri, "tree": build(uri, graph, visited=set(), depth=depth, limit=limit)}
+
+
+def tree_titles(graph, payload: dict[str, Any]) -> dict[str, str]:
+    """Title that ``mdb tree`` shows for each existing section of a tree payload."""
+
+    titles: dict[str, str] = {}
+    pending = [payload["uri"]]
+    nodes = list(payload["tree"])
+    while nodes:
+        node = nodes.pop()
+        pending.append(node["uri"])
+        nodes.extend(node["children"])
+    for uri in pending:
+        section = graph.index.sections.get(uri)
+        if section is not None and uri not in titles:
+            titles[uri] = str(section.metadata.get("title", section.metadata.get("id", uri)))
+    return titles
 
 
 # ---------------------------------------------------------------------------

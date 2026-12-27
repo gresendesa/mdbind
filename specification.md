@@ -199,7 +199,7 @@ Extracts an isolated section based strictly on the spatial representation (`sour
 
 * **Mechanics:** The engine opens the source file, slices the lines specified in the `RawSection` object, and writes to stdout.
 * **Guarantee:** Millimetric preservation of original formatting, comments, and spaces. Nothing passes through the AST reconstructor.
-* **Flags:** `--json` outputs `{"uri": "...", "content": "..."}`.
+* **Flags:** `--json` outputs `{"uri": "...", "content": "..."}`. `--root` reads the local file even when a Memory Server is configured (8.10).
 
 ### 8.2. `mdb tree <URI>` (Structural View)
 
@@ -301,6 +301,16 @@ To ensure all template workspaces maintain a baseline level of structure and age
 2. **Document Reachability:** All Markdown (`.md`) files in the workspace directory must be reachable from `CONSTITUTION.md` (directly or indirectly) through `@ref` or `@include` directives.
 
 This conformity check is executed programmatically and deterministically by the `mdb validate` command.
+
+---
+
+### 8.10. `mdb remote add|show` (Memory Server Client)
+
+`mdb remote add <URL> --project <ID> [--new-token]` checks the server and the project, stores the user token, and writes `.mdb/remote.yaml` (`url`, `project`). `mdb remote show [--json]` shows them and checks the server.
+
+* **Selection:** `--root` always reads local files. Without it, `.mdb/remote.yaml` is searched from the current directory up to the root of the Git repository. Without that file, every command reads local files.
+* **Commands:** `get`, `metadata get`, `context`, `backlinks`, `impact`, `tree`, and `query` read from the server and keep their output contracts, with addresses relative to the memory. `search`, `compose`, `context-compose`, `neighbors`, `explain`, and `diff` fail with exit code 1 and never read local files silently.
+* **Token:** stored in `~/.config/mdbind/credentials.yaml` (mode 0600), one for each scheme, host, and port, and sent only there. Redirects are refused, and so is plain HTTP to another machine.
 
 ---
 

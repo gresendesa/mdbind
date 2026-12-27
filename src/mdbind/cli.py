@@ -8,14 +8,16 @@ Commands:
 """
 from __future__ import annotations
 
+import contextlib
 import sys
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Optional
 
 import typer
+import typer.core
 
-from mdbind.parser import ParseError, parse_file
+from mdbind.parser import ParseError, parse_file, section_lines
 
 app = typer.Typer(
     name="mdb",
@@ -26,6 +28,10 @@ metadata_app = typer.Typer(help="Read and edit structured YAML metadata blocks."
 app.add_typer(metadata_app, name="metadata")
 session_hook_app = typer.Typer(help="Manage agent session hooks.")
 app.add_typer(session_hook_app, name="session-hook")
+client_app = typer.Typer(
+    help="Connect mdb to a Memory Server. (To publish a server memory to a Git repository: mdb serve remote.)"
+)
+app.add_typer(client_app, name="remote")
 
 
 def version_callback(value: bool):
@@ -78,6 +84,75 @@ def _resolve_section_file(uri: str) -> tuple[Path, str, str]:
     file_path = Path(file_path_str).resolve()
     abs_uri = str(file_path) + "#" + section_id
     return file_path, section_id, abs_uri
+
+
+# ---------------------------------------------------------------------------
+# client mode (B-067): reads from the Memory Server of .mdb/remote.yaml
+# ---------------------------------------------------------------------------
+
+_LOCAL_HELP = "Read local files, even when .mdb/remote.yaml names a Memory Server."
+
+
+@contextlib.contextmanager
+def _server_errors():
+    """Print the problems of the server as short messages, never as a stack trace."""
+
+    from mdbind.metadata import MetadataError
+    from mdbind.remote_client import RemoteError
+
+    try:
+        yield
+    except (RemoteError, MetadataError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1)
+    except (KeyError, TypeError, AttributeError, ValueError, RecursionError):
+        typer.echo("Error: the server sent an answer that mdb does not understand.", err=True)
+        raise typer.Exit(code=1)
+
+
+def _server_memory(root: Optional[Path]):
+    """The configured Memory Server, or ``None`` to read local files. ``--root`` is always local."""
+
+    if root is not None:
+        return None
+    from mdbind.remote_client import open_memory
+
+    with _server_errors():
+        return open_memory()
+
+
+def _only_local(root: Optional[Path], command: str) -> None:
+    """Refuse a command that cannot read from the server yet, instead of reading local files silently."""
+
+    if root is not None:
+        return
+    from mdbind.remote_client import find_config
+
+    config = find_config()
+    if config is not None:
+        typer.echo(
+            f"Error: 'mdb {command}' cannot read from the Memory Server yet ({config}). "
+            "To read local files, add --root DIR.",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+
+
+class _LocalRootCommand(typer.core.TyperCommand):
+    """Command with a required ``--root`` that explains why it is needed when a server is configured."""
+
+    def parse_args(self, ctx, args):
+        try:
+            return super().parse_args(ctx, args)
+        except typer.BadParameter as exc:
+            if type(exc) is _missing_parameter() and getattr(exc.param, "name", None) == "root":
+                _only_local(None, ctx.info_name)
+            raise
+
+
+def _missing_parameter() -> type:
+    # typer has its own copy of click in recent versions: take the class next to the one it exports.
+    return sys.modules[typer.BadParameter.__module__].MissingParameter
 
 
 def _reachable_files(graph, constitution_path: Path, extra_roots: Iterable[Path] = ()) -> set[Path]:
@@ -273,6 +348,7 @@ def _is_external_target(uri: str, isolated_file: Path) -> bool:
 def metadata_get(
     uri: str = typer.Argument(..., help="Section URI in the format file.md#id"),
     path: Optional[str] = typer.Argument(None, help="Optional dotted metadata path."),
+    root: Optional[Path] = typer.Option(None, "--root", "-r", help=_LOCAL_HELP),
     json_output: bool = typer.Option(False, "--json", help="Output as JSON."),
 ) -> None:
     """
@@ -280,17 +356,23 @@ def metadata_get(
     """
     from mdbind.metadata import MetadataError, get_metadata_value, read_metadata
 
-    file_path, section_id, abs_uri = _resolve_section_file(uri)
-    if not file_path.exists():
-        typer.echo(f"Error: file not found: '{file_path}'", err=True)
-        raise typer.Exit(code=1)
+    server = _server_memory(root)
+    if server is not None:
+        with _server_errors():
+            section = server.section(uri)
+            abs_uri, value = section["uri"], get_metadata_value(section["metadata"], path)
+    else:
+        file_path, section_id, abs_uri = _resolve_section_file(uri)
+        if not file_path.exists():
+            typer.echo(f"Error: file not found: '{file_path}'", err=True)
+            raise typer.Exit(code=1)
 
-    try:
-        metadata = read_metadata(file_path, section_id)
-        value = get_metadata_value(metadata, path)
-    except (MetadataError, ParseError) as exc:
-        typer.echo(f"Error: {exc}", err=True)
-        raise typer.Exit(code=1)
+        try:
+            metadata = read_metadata(file_path, section_id)
+            value = get_metadata_value(metadata, path)
+        except (MetadataError, ParseError) as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=1)
 
     if json_output:
         typer.echo(_json_dumps(
@@ -376,11 +458,27 @@ def metadata_unset(
 @app.command()
 def get(
     uri: str = typer.Argument(..., help="URI of the section in the format file.md#id"),
+    root: Optional[Path] = typer.Option(None, "--root", "-r", help=_LOCAL_HELP),
     json_output: bool = typer.Option(False, "--json", help="Output as JSON."),
 ) -> None:
     """
     Extract a section with 100%% documentary fidelity (raw lines from the source file).
     """
+    server = _server_memory(root)
+    if server is not None:
+        with _server_errors():
+            section = server.section(uri)
+            output = section["content"]
+            fields = {
+                "uri": section["uri"],
+                "file_path": section["path"],
+                "source_start_line": section["source_start_line"],
+                "source_end_line": section["source_end_line"],
+                "content": output,
+            }
+        typer.echo(_json_dumps(fields) if json_output else output, nl=json_output)
+        return
+
     file_path_str, section_id = _split_uri(uri)
     file_path = Path(file_path_str).resolve()
 
@@ -407,14 +505,7 @@ def get(
         raise typer.Exit(code=1)
 
     # Documentary slicing: preserves the exact text from the source file
-    lines = file_path.read_text(encoding="utf-8").splitlines(keepends=True)
-    start = matched.raw.source_start_line - 1  # base-0
-    end = matched.raw.source_end_line          # exclusive slice = last line inclusive
-
-    output = "".join(lines[start:end])
-    # Garantir newline final sem adicionar extra
-    if output and not output.endswith("\n"):
-        output += "\n"
+    output = section_lines(file_path.read_text(encoding="utf-8"), matched)
 
     if json_output:
         typer.echo(_json_dumps({
@@ -452,6 +543,19 @@ def tree(
     """
     Display the visual hierarchy of dependencies of a section.
     """
+    server = _server_memory(root)
+    if server is not None:
+        with _server_errors():
+            limits = {} if depth is None else {"depth": max(depth, 0)}
+            if json_output:
+                payload = server.read("memory.tree", uri=uri, refs=refs, **limits)
+                output = _json_dumps({"uri": payload["uri"], "tree": payload["tree"]})
+            else:
+                payload = server.read("memory.tree", uri=uri, refs=refs, titles=True, **limits)
+                output = "\n".join(_tree_lines(payload["uri"], payload["tree"], payload["titles"]))
+        typer.echo(output)
+        return
+
     from mdbind.index import index_repository
 
     file_path_str, section_id = _split_uri(uri)
@@ -480,6 +584,19 @@ def tree(
         _print_tree_incoming(abs_uri, graph, prefix="", visited=set(), depth=depth)
     else:
         _print_tree_outgoing(abs_uri, graph, prefix="", visited=set(), depth=depth)
+
+
+def _tree_lines(uri: str, children: list, titles: dict, prefix: str = "", above: tuple = ()) -> list[str]:
+    """Lines of ``mdb tree`` from the JSON of the server; equal to the ones of ``_print_tree_*``."""
+
+    label = f"{titles[uri]}  [{uri}]" if uri in titles else uri
+    if uri in above:
+        return [f"{prefix}{label} (cycle)"]
+    lines = [f"{prefix}{label}".rstrip()]
+    for i, child in enumerate(children):
+        connector = "└── " if i == len(children) - 1 else "├── "
+        lines += _tree_lines(child["uri"], child["children"], titles, prefix + connector, (*above, uri))
+    return lines
 
 
 def _label(uri: str, graph) -> str:
@@ -542,6 +659,7 @@ def compose(
     """
     Materializes a unified Markdown document by recursively expanding @include.
     """
+    _only_local(root, "compose")
     from mdbind.composer import compose as do_compose
     from mdbind.index import index_repository
 
@@ -716,27 +834,34 @@ def context(
     """
     Returns structured context of a section: metadata, outgoing edges, incoming edges.
     """
-    from mdbind.index import index_repository
+    server = _server_memory(root)
+    if server is not None:
+        with _server_errors():
+            payload = server.context(uri)
+            payload.pop("commit", None)
+            abs_uri = payload["uri"]
+    else:
+        from mdbind.index import index_repository
 
-    file_path_str, section_id = _split_uri(uri)
-    file_path = Path(file_path_str).resolve()
-    repo_root = root.resolve() if root else file_path.parent
+        file_path_str, section_id = _split_uri(uri)
+        file_path = Path(file_path_str).resolve()
+        repo_root = root.resolve() if root else file_path.parent
 
-    try:
-        graph = index_repository(repo_root)
-    except ParseError as exc:
-        typer.echo(f"Error: {exc}", err=True)
-        raise typer.Exit(code=1)
+        try:
+            graph = index_repository(repo_root)
+        except ParseError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=1)
 
-    abs_uri = str(file_path) + "#" + section_id
+        abs_uri = str(file_path) + "#" + section_id
 
-    if abs_uri not in graph.index.sections:
-        typer.echo(f"Error: URI '{abs_uri}' not found in index.", err=True)
-        raise typer.Exit(code=1)
+        if abs_uri not in graph.index.sections:
+            typer.echo(f"Error: URI '{abs_uri}' not found in index.", err=True)
+            raise typer.Exit(code=1)
 
-    from mdbind.graph_queries import context_payload
+        from mdbind.graph_queries import context_payload
 
-    payload = context_payload(graph, abs_uri)
+        payload = context_payload(graph, abs_uri)
     outgoing, incoming = payload["outgoing"], payload["incoming"]
 
     if json_output:
@@ -776,27 +901,34 @@ def backlinks(
     """
     Lists all sections that reference this URI (incoming edges).
     """
-    from mdbind.index import index_repository
+    server = _server_memory(root)
+    if server is not None:
+        with _server_errors():
+            payload = server.read("memory.backlinks", uri=uri)
+            payload.pop("commit", None)
+            abs_uri = payload["uri"]
+    else:
+        from mdbind.index import index_repository
 
-    file_path_str, section_id = _split_uri(uri)
-    file_path = Path(file_path_str).resolve()
-    repo_root = root.resolve() if root else file_path.parent
+        file_path_str, section_id = _split_uri(uri)
+        file_path = Path(file_path_str).resolve()
+        repo_root = root.resolve() if root else file_path.parent
 
-    try:
-        graph = index_repository(repo_root)
-    except ParseError as exc:
-        typer.echo(f"Error: {exc}", err=True)
-        raise typer.Exit(code=1)
+        try:
+            graph = index_repository(repo_root)
+        except ParseError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=1)
 
-    abs_uri = str(file_path) + "#" + section_id
+        abs_uri = str(file_path) + "#" + section_id
 
-    if abs_uri not in graph.index.sections:
-        typer.echo(f"Error: URI '{abs_uri}' not found in index.", err=True)
-        raise typer.Exit(code=1)
+        if abs_uri not in graph.index.sections:
+            typer.echo(f"Error: URI '{abs_uri}' not found in index.", err=True)
+            raise typer.Exit(code=1)
 
-    from mdbind.graph_queries import backlinks_payload
+        from mdbind.graph_queries import backlinks_payload
 
-    payload = backlinks_payload(graph, abs_uri)
+        payload = backlinks_payload(graph, abs_uri)
     result = payload["backlinks"]
 
     if json_output:
@@ -814,7 +946,7 @@ def backlinks(
 # search (B-018)
 # ---------------------------------------------------------------------------
 
-@app.command()
+@app.command(cls=_LocalRootCommand)
 def search(
     predicate: str = typer.Argument(..., help="Predicate: key=value, key~=value, or tag:value"),
     root: Path = typer.Option(
@@ -889,27 +1021,34 @@ def impact(
     """
     Returns all sections that depend (directly or indirectly) on this URI via reverse BFS.
     """
-    from mdbind.index import index_repository
+    server = _server_memory(root)
+    if server is not None:
+        with _server_errors():
+            payload = server.read("memory.impact", uri=uri)
+            payload.pop("commit", None)
+            abs_uri = payload["uri"]
+    else:
+        from mdbind.index import index_repository
 
-    file_path_str, section_id = _split_uri(uri)
-    file_path = Path(file_path_str).resolve()
-    repo_root = root.resolve() if root else file_path.parent
+        file_path_str, section_id = _split_uri(uri)
+        file_path = Path(file_path_str).resolve()
+        repo_root = root.resolve() if root else file_path.parent
 
-    try:
-        graph = index_repository(repo_root)
-    except ParseError as exc:
-        typer.echo(f"Error: {exc}", err=True)
-        raise typer.Exit(code=1)
+        try:
+            graph = index_repository(repo_root)
+        except ParseError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=1)
 
-    abs_uri = str(file_path) + "#" + section_id
+        abs_uri = str(file_path) + "#" + section_id
 
-    if abs_uri not in graph.index.sections:
-        typer.echo(f"Error: URI '{abs_uri}' not found in index.", err=True)
-        raise typer.Exit(code=1)
+        if abs_uri not in graph.index.sections:
+            typer.echo(f"Error: URI '{abs_uri}' not found in index.", err=True)
+            raise typer.Exit(code=1)
 
-    from mdbind.graph_queries import impact_payload
+        from mdbind.graph_queries import impact_payload
 
-    payload = impact_payload(graph, abs_uri)
+        payload = impact_payload(graph, abs_uri)
     direct_out, indirect_out = payload["direct"], payload["indirect"]
     direct, indirect = direct_out, indirect_out
 
@@ -946,6 +1085,7 @@ def neighbors(
     """
     Returns all nodes reachable from URI within --depth hops (bidirectional).
     """
+    _only_local(root, "neighbors")
     from collections import deque
     from mdbind.index import index_repository
 
@@ -1019,6 +1159,7 @@ def explain(
     """
     Finds all simple directed paths from URI_A to URI_B.
     """
+    _only_local(root, "explain")
     from mdbind.index import index_repository
 
     def _resolve(uri: str, default_parent: Path) -> str:
@@ -1088,7 +1229,7 @@ def explain(
 # diff (B-022)
 # ---------------------------------------------------------------------------
 
-@app.command()
+@app.command(cls=_LocalRootCommand)
 def diff(
     root: Path = typer.Option(
         ..., "--root", "-r",
@@ -1222,10 +1363,11 @@ def diff(
 
 @app.command()
 def query(
+    ctx: typer.Context,
     expression: str = typer.Argument(..., help="Boolean expression: tag:api AND owner:team NOT status:obsolete"),
-    root: Path = typer.Option(
-        ..., "--root", "-r",
-        help="Repository root directory.",
+    root: Optional[Path] = typer.Option(
+        None, "--root", "-r",
+        help="Repository root directory (required without a Memory Server).",
     ),
     json_output: bool = typer.Option(False, "--json", help="Output as JSON."),
 ) -> None:
@@ -1234,28 +1376,36 @@ def query(
 
     Predicate formats: key=value, key~=value, tag:value
     """
-    import re
-    from mdbind.index import index_repository
+    server = _server_memory(root)
+    if server is not None:
+        with _server_errors():
+            results = server.read("memory.query", expression=expression, dates="text")["results"]
+    elif root is None:
+        param = next(p for p in ctx.command.params if p.name == "root")
+        raise _missing_parameter()(ctx=ctx, param=param)
+    else:
+        import re
+        from mdbind.index import index_repository
 
-    try:
-        graph = index_repository(root.resolve())
-    except ParseError as exc:
-        typer.echo(f"Error: {exc}", err=True)
-        raise typer.Exit(code=1)
+        try:
+            graph = index_repository(root.resolve())
+        except ParseError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=1)
 
-    from mdbind.graph_queries import compile_query, query_results
+        from mdbind.graph_queries import compile_query, query_results
 
-    try:
-        matcher = compile_query(expression)
-    except Exception as exc:
-        typer.echo(f"Error parsing expression: {exc}", err=True)
-        raise typer.Exit(code=1)
+        try:
+            matcher = compile_query(expression)
+        except Exception as exc:
+            typer.echo(f"Error parsing expression: {exc}", err=True)
+            raise typer.Exit(code=1)
 
-    try:
-        results = query_results(graph, matcher)
-    except re.error as exc:
-        typer.echo(f"Error parsing expression: invalid regex: {exc}", err=True)
-        raise typer.Exit(code=1)
+        try:
+            results = query_results(graph, matcher)
+        except re.error as exc:
+            typer.echo(f"Error parsing expression: invalid regex: {exc}", err=True)
+            raise typer.Exit(code=1)
 
     if json_output:
         typer.echo(_json_dumps(
@@ -1296,6 +1446,7 @@ def context_compose(
     Bounded semantic materialization for LLM consumption.
     Like compose, but respects --depth and --token-limit budgets.
     """
+    _only_local(root, "context-compose")
     from mdbind.composer import compose as do_compose
     from mdbind.index import index_repository
 
@@ -2041,6 +2192,98 @@ def session_hook_remove(
 
 
 # ---------------------------------------------------------------------------
+# mdb remote (B-067): the Memory Server that the read commands use
+# ---------------------------------------------------------------------------
+
+@client_app.command("add")
+def client_add(
+    url: str = typer.Argument(..., help="Address of the server, such as https://memory.example.com"),
+    project: str = typer.Option(..., "--project", help="Project ID on the server."),
+    new_token: bool = typer.Option(False, "--new-token", help="Ask for the token even when one is stored."),
+):
+    """Read from a Memory Server in this repository: writes .mdb/remote.yaml after checking the server.
+
+    A token, when the server needs one, is asked at a prompt or read from standard input.
+    """
+
+    from mdbind import remote_client as rc
+
+    with _server_errors():
+        remote = rc.Remote.create(url, project)
+        client = rc.Client(remote.address)
+        asked = False
+        if client.health()["mode"] == "team":
+            if not remote.address.protects_tokens:
+                raise rc.RemoteError("this server needs a token, which is not sent over plain HTTP; use https://")
+            client.token = None if new_token else rc.load_token(remote.address)
+            if client.token is None:
+                client.token, asked = _ask_token(remote.address.url), True
+        try:
+            projects = client.projects()
+        except rc.RemoteError as exc:
+            if asked or exc.kind not in ("unauthorized", "forbidden"):
+                raise
+            typer.echo("The server refused the stored token.", err=True)
+            client.token, asked = _ask_token(remote.address.url), True
+            projects = client.projects()
+        if project not in projects:
+            raise rc.RemoteError(f"the server has no project '{project}'. Nothing was saved")
+        if asked:
+            typer.echo(f"Token stored in {rc.save_token(remote.address, client.token)}")
+        path = rc.config_to_write()
+        try:
+            rc.save_config(path, remote)
+        except OSError as exc:
+            raise rc.RemoteError(f"cannot write {path}: {exc.strerror}") from None
+    typer.echo(f"Connected to project '{project}' of {remote.address.url}")
+    typer.echo(f"Written: {path} (no secret in it: commit it)")
+
+
+def _ask_token(url: str) -> str:
+    from mdbind.remote_client import check_token
+
+    if sys.stdin.isatty():
+        return check_token(typer.prompt(f"Token for {url}", hide_input=True, err=True).strip())
+    return check_token(sys.stdin.readline().strip())
+
+
+@client_app.command("show")
+def client_show(json_output: bool = typer.Option(False, "--json", help="Output as JSON.")):
+    """Show the Memory Server of this repository and check that it can be read."""
+
+    from mdbind import remote_client as rc
+
+    with _server_errors():
+        path = rc.find_config()
+        if path is None:
+            raise rc.RemoteError("no Memory Server configured here; mdb reads local files (see 'mdb remote add')")
+        remote = rc.load_config(path)
+        status = {
+            "url": remote.address.url, "project": remote.project, "config": str(path),
+            "token_stored": False, "mode": None, "schema_version": None, "error": None,
+        }
+        try:
+            client = rc.Client(remote.address, rc.load_token(remote.address))
+            status["token_stored"] = client.token is not None
+            health = client.health()
+            status["mode"], status["schema_version"] = health["mode"], health["schema_version"]
+            if remote.project not in client.projects():
+                raise rc.RemoteError(f"the server has no project '{remote.project}'")
+        except rc.RemoteError as exc:
+            status["error"] = str(exc)
+    if json_output:
+        typer.echo(_json_dumps(status, indent=2))
+    else:
+        typer.echo(f"server:  {status['url']}" + (f" ({status['mode']} mode)" if status["mode"] else ""))
+        typer.echo(f"project: {status['project']}")
+        typer.echo(f"config:  {status['config']}")
+        typer.echo(f"token:   {'stored' if status['token_stored'] else 'none'}")
+        typer.echo(f"state:   {'error: ' + status['error'] if status['error'] else 'ok'}")
+    if status["error"]:
+        raise typer.Exit(code=1)
+
+
+# ---------------------------------------------------------------------------
 # Memory Server (B-065): mdb serve, mdb serve token, mdb index
 # Server modules are imported lazily so the 1.x CLI never loads Starlette.
 # ---------------------------------------------------------------------------
@@ -2052,7 +2295,9 @@ serve_app = typer.Typer(
 app.add_typer(serve_app, name="serve")
 token_app = typer.Typer(help="Manage team-mode API tokens (stored hashed in DATA/tokens.yaml).")
 serve_app.add_typer(token_app, name="token")
-remote_app = typer.Typer(help="Publish project memories to remote Git repositories.")
+remote_app = typer.Typer(
+    help="Publish project memories to remote Git repositories. (To connect mdb to a server: mdb remote.)"
+)
 serve_app.add_typer(remote_app, name="remote")
 index_app = typer.Typer(help="Inspect and rebuild the disposable SQLite projection of a project.")
 app.add_typer(index_app, name="index")

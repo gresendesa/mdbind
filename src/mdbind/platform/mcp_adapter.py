@@ -111,6 +111,10 @@ _GUIDANCE: dict[str, str] = {
         "Use to check whether the writes reached the remote repository. Writes are safe on the server "
         "in every state; report 'diverged' and 'failed' to the user."
     ),
+    "memory.get": (
+        "Use to read the text of one section of any file; for a whole artifact, artifact_get also returns "
+        "the section hashes."
+    ),
     "memory.snapshot": (
         "Use to read many files at once or to compare versions. Run download_command in a shell (needs curl "
         "and tar); the files land in 'directory', outside the code repository. If you may not "

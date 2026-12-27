@@ -53,7 +53,7 @@ from .git import (
     RefLockedError,
     Signature,
 )
-from .graph_reads import GraphCache, GraphReadError, run_graph_read
+from .graph_reads import GraphCache, GraphReadError, read_section, run_graph_read
 from .identity import ArtifactIdentity, MemoryIdentity, RepositoryIdentity
 from .markdown_doc import append_to_section, replace_section, section_map, split_sections
 from .parsed_files import ParsedFileCache
@@ -181,7 +181,7 @@ class MemoryCommandService:
             return self._read_snapshot(request, repo, params)
         if COMMANDS[request.name].get("projection"):
             return self._read_projection(request, repo, params)
-        if COMMANDS[request.name].get("graph"):
+        if COMMANDS[request.name].get("graph") or request.name == "memory.get":
             return self._read_graph(request, repo, params)
         if not COMMANDS[request.name]["mutating"]:
             return self._read(request, repo, params)
@@ -266,7 +266,10 @@ class MemoryCommandService:
                 types = self._layout(repo, commit)
             except NotFoundError:
                 types = {}  # only bare artifact IDs need the layout
-            data = run_graph_read(request.name, self.graphs.get(repo, commit), params, types)
+            if request.name == "memory.get":
+                data = read_section(repo, commit, params["uri"], types)
+            else:
+                data = run_graph_read(request.name, self.graphs.get(repo, commit), params, types)
         except NotFoundError as exc:
             return self._failure(request, project, "not_found", str(exc))
         except GraphReadError as exc:

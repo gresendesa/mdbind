@@ -211,6 +211,7 @@ a command, edit the YAML and run `python docs/cli-map/render.py`.
 | `mdb init` | Initialize project workspace/memory from signed zip package |
 | `mdb check-session-hook` | Verify agent session rules hook configuration and display secret canary phrase |
 | `mdb session-hook` | Command group to inject or remove agent session instruction rules hooks |
+| `mdb remote add/show` | Read from a Memory Server instead of local files (preview) |
 | `mdb serve` | Run the Memory Server: HTTP/JSON API and MCP endpoint (preview, needs `mdbind[server]`) |
 | `mdb serve token create/list/revoke` | Manage team-mode API tokens |
 | `mdb index rebuild/status` | Rebuild or inspect a server project's disposable SQLite projection |
@@ -309,7 +310,7 @@ All routes live under `/v1` and return JSON:
 | Route | Purpose |
 |---|---|
 | `GET /v1/health` | Liveness, version, mode, MCP availability (always public) |
-| `GET /v1/schema` | Command schema (version 1.4) |
+| `GET /v1/schema` | Command schema (version 1.5) |
 | `GET /v1/projects`, `POST /v1/projects` | List / create projects (`{"project": "demo"}`) |
 | `POST /v1/projects/{project}/commands/{command}` | Run a command; the body holds its parameters |
 | `GET /v1/projects/{project}/snapshots/{commit}` | Download prepared by `memory.snapshot` (needs its ticket) |
@@ -320,10 +321,13 @@ Commands: `artifact.create`, `artifact.get`, `artifact.update`,
 `memory.tree`, `memory.backlinks`, `memory.impact` (same payloads as the 1.x
 `--json` commands, with repository-relative URIs such as
 `backlog/B-065.md#B-065` or a bare artifact ID, and an optional `at` commit).
+`memory.get` returns the exact lines of one section. A tree of more than
+2,000,000 characters or 100 levels fails with `result_too_large`: ask for fewer
+levels with `depth`.
 The response body is always the command envelope (`ok`,
 `new_commit`, `author`, `conflicts`, `error`, `data`); the HTTP status follows
 `error.type` (400 invalid, 401/403 auth, 404 not found, 409 conflict, 422
-validation or reused `request_id`, 503 retry).
+validation, reused `request_id`, or result too large, 503 retry).
 
 Writes to one project run one at a time, in arrival order; reads do not wait.
 When 32 writes are already in progress, the server answers `queue_full` and
@@ -353,6 +357,37 @@ mdb serve token revoke tok-1a2b3c4d --data ~/.mdb-server   # applies immediately
 ```
 
 Put a TLS-terminating reverse proxy in front of a team server.
+
+**`mdb` as a client.** Connect a code repository to a project of the server,
+and the read commands use it:
+
+```bash
+mdb remote add https://memory.example.com --project demo   # asks for the token
+mdb remote show                                            # which server, and does it answer?
+mdb get B-065                                              # or backlog/B-065.md#B-065
+mdb query "status=doing"
+```
+
+- `get`, `metadata get`, `context`, `backlinks`, `impact`, `tree`, and `query`
+  read from the server, with the output of the local commands. Addresses are
+  relative to the memory.
+- `--root` always means local files. `search`, `compose`, `context-compose`,
+  `neighbors`, `explain`, and `diff` cannot use the server yet: they stop with an
+  error until you add `--root`. `validate`, `next-id`, `init`, `pack`, and
+  `metadata update|unset` stay local.
+- `mdb remote add` writes `.mdb/remote.yaml` (address and project, no secret):
+  commit it. It is found from any folder of the Git repository; outside Git, only
+  in the current directory. Each person runs `mdb remote add` once to give a
+  token.
+- The token is typed at a prompt or read from standard input, and stored in
+  `~/.config/mdbind/credentials.yaml` (or under `XDG_CONFIG_HOME`), readable only
+  by you. It is sent only to its own server (scheme, host, and port), never after
+  a redirect, and never over plain HTTP to another machine. To change it, use
+  `--new-token`.
+- The server sees the links of the whole memory. A local command without
+  `--root` sees only the folder of the file, so it can show fewer links.
+- `query` on the server refuses expressions that the local command understands
+  only in part, such as two conditions without `AND`.
 
 **MCP for coding agents.** The same server exposes `/mcp` (MCP streamable
 HTTP). Tools are generated from the command schema (`artifact_create`,
