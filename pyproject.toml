@@ -19,7 +19,7 @@ keywords = ["markdown", "graph", "cli", "agent", "llm", "rag", "knowledge-base",
 
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: Apache Software License",
     "Operating System :: OS Independent",
     "Environment :: Console",
     "Topic :: Software Development :: Documentation",
