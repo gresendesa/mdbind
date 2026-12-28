@@ -194,7 +194,8 @@ owner: gresendesa
 - A download ticket gives access to one commit of one project for 5 minutes,
   without the user token. It never appears in a URL and is refused after a
   restart or after the token is revoked.
-- SaaS concerns (multi-tenancy, OAuth, billing) are out of scope.
+- OAuth sign-in through an external provider is planned (`B-083`, DEC-019).
+- SaaS concerns (multi-tenancy, billing) are out of scope.
 
 ## Migration
 
@@ -233,7 +234,9 @@ owner: gresendesa
 - `B-079`: metadata formatting preserved on writes;
 - `B-073`: incremental validation for server writes;
 - `B-081`: create artifacts in memories with a constitution (before `B-080`);
-- `B-080`: `mdb` 2.0: writes through the server.
+- `B-080`: `mdb` 2.0: writes through the server;
+- `B-083`: OAuth sign-in for the Memory Server;
+- `B-084`: create projects from a template through MCP.
 
 Deferred: permanent memory branch identities (`BR-XXX`) and cross-memory
 synthesis (`SYN-XXX`) from the replaced plan.

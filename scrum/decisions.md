@@ -36,6 +36,30 @@ Record the history of decisions about memory architecture and process governance
 
 ---
 
+- ID: DEC-019
+- Date: 2026-12-27
+- Status: approved
+- Context: The PO wants three ways into the Memory Server: no authentication,
+  bearer token, and OAuth. DEC-011 (item 3) had left OAuth out of scope.
+- Decision:
+  1. Add OAuth. This replaces only the sentence of DEC-011 about OAuth.
+  2. An external provider compatible with MCP does the sign-in and issues the
+     tokens. The Memory Server only checks them.
+  3. It must serve Claude on the web and other people.
+  4. The tests use the Keycloak of the PO, in a realm made for them. The code
+     depends on the standards, not on Keycloak.
+  5. A member reads every project, and writes only to those for which the provider
+     gives the role. Bearer tokens do not change.
+  6. The version is 1.3.0.
+- Impact: The server can be public on the internet. Local mode and bearer tokens
+  do not change.
+- Files affected: `scrum/backlog/B-083.md`, `scrum/sprint/SPR-2026-41.md`,
+  `scrum/memory-server.md`.
+- Future review: Permission to read for each project, if people who must not see
+  each other's projects share a server.
+
+---
+
 - ID: DEC-018
 - Date: 2026-12-27
 - Status: approved

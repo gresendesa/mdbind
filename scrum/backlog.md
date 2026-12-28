@@ -100,6 +100,8 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-080 | `mdb` 2.0: writes through the server | 1 | 3 (high) | todo | [B-080](backlog/B-080.md) |
 | B-081 | Create artifacts in memories with a constitution | 1 | 1 (low) | done | [B-081](backlog/B-081.md) |
 | B-082 | Several named Memory Servers in one repository | 3 | 2 (medium) | todo | [B-082](backlog/B-082.md) |
+| B-083 | OAuth sign-in for the Memory Server | 1 | 3 (high) | todo | [B-083](backlog/B-083.md) |
+| B-084 | Create projects from a template through MCP | 2 (proposed) | 2 (medium) | todo | [B-084](backlog/B-084.md) |
 
 ### Obsolete
 
