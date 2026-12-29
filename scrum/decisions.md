@@ -36,6 +36,21 @@ Record the history of decisions about memory architecture and process governance
 
 ---
 
+- ID: DEC-024
+- Date: 2026-12-29
+- Status: approved
+- Context: The numbers of the sprints restart each year, and those of the backlog never restart.
+- Decision:
+  1. New sprints and new backlog items are identified by year, month, and number. The
+     numbers restart each month.
+  2. IDs that already exist do not change, and none is used again.
+- Impact: The formats of the IDs, the templates, and the naming rules of the constitution change.
+  The planning of the item that does it defines the exact form and the first month.
+- Files affected: `scrum/decisions.md`; `CONSTITUTION.md` (section 4.1) when it is implemented.
+- Future review: None.
+
+---
+
 - ID: DEC-023
 - Date: 2026-12-29
 - Status: approved

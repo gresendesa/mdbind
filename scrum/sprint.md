@@ -400,8 +400,9 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 
 ### SPR-2026-42
 
-- Status: doing (S42-T01 to T04 done)
+- Status: done
 - Focus: Read-only dashboard for people, with an adapter for each template - B-070
 - PO Priority of items: B-070 = 1 (critical)
 - Sprint risk: medium (weighted average 2.29)
+- Result: 7/7 tasks done, 1,024 tests passing; PO accepted and waived the trial with people
 - Detailed file: scrum/sprint/SPR-2026-42.md

@@ -662,8 +662,8 @@ class BlockReader:
         end = len(periods) - 1
         while end and periods[end - 1][0] == "done":  # several statuses may mean "done"
             end -= 1
-        if end == 0:
-            return None, None  # it was already finished when it entered the memory
+        if all(meaning is None for meaning, _ in periods[:end]):
+            return None, None  # already finished when it entered the memory, or when its status was first written
         return next((day for meaning, day in periods[:end] if meaning == "active"), None), periods[end][1]
 
     def _started(self, record: Record, name: str | None) -> date | None:
@@ -683,6 +683,9 @@ class BlockReader:
         """Each status of an artifact, with its days; the last one is still running."""
 
         periods = self.history.periods(artifact_id)
+        for number, (status, _) in enumerate(periods):
+            if self.adapter.meaning(status) in CLOSED and number and all(self.adapter.meaning(s) is None for s, _ in periods[:number]):
+                periods[number] = (status, None)  # it ended before its status was written, on a day not known
         ends = [day for _, day in periods[1:]] + [self.today]
         return [
             {"status": status, "meaning": self.adapter.meaning(status), "since": day,
@@ -819,12 +822,19 @@ class BlockReader:
             for c in changes
         ]
 
+    def _only_recorded(self, change: Change) -> bool:
+        """The first known status of a record is already the end: old work was written down, nothing happened now."""
+
+        return (change.kind == "changed" and change.status is not None
+                and self.adapter.meaning(change.status[0]) is None and self.adapter.meaning(change.status[1]) in CLOSED)
+
     def _block_changes(self, spec):
         ids = {r.id for r in self.records(spec["source"])} if "source" in spec else None
         first = self.today - timedelta(days=spec.get("days", 7) - 1)
         recent = [c for c in reversed(self.history.changes) if c.day >= first and (ids is None or c.id in ids)]
         told = self.changes(recent)
-        facts = [t for t in told if t["change"].kind != "changed" or t["change"].status or t["fields"] or t["rows_finished"]]
+        facts = [t for t in told if not self._only_recorded(t["change"])
+                 and (t["change"].kind != "changed" or t["change"].status or t["fields"] or t["rows_finished"])]
         return {"items": facts, "texts": len(told) - len(facts), "days": spec.get("days", 7), "empty": not told}
 
     def _block_people(self, spec):

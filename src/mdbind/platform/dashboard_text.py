@@ -48,8 +48,8 @@ _WORDS: dict[str, tuple[Any, Any]] = {
     "no_adapter_lead": ("For now, only its documents appear.", "Por enquanto, aparecem só os documentos dele."),
     "no_adapter_title": ("How to get its own pages", "Como ter páginas próprias"),
     "no_adapter_help": (
-        "Ask your agent to add a dashboard adapter to this project. The Scrum and Kanban templates already bring one.",
-        "Peça ao seu agente para acrescentar um adaptador de painel a este projeto. Os modelos Scrum e Kanban já trazem um."),
+        "The pages come from the template of the project; Scrum and Kanban have them. A memory kept in a Git repository gets them when it is imported with a template: ask who takes care of this server.",
+        "As páginas vêm do modelo do projeto; Scrum e Kanban têm as suas. Uma memória guardada em um repositório Git as recebe quando é importada com um modelo: peça a quem cuida deste servidor."),
     "bad_adapter": ("The adapter of this project has a problem", "O adaptador deste projeto tem um problema"),
     "bad_page": ("This page could not be made", "Não foi possível montar esta página"),
     "bad_page_lead": (

@@ -9,7 +9,7 @@ without databases, embeddings, or proprietary formats.
 
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue?logo=python&logoColor=white)](https://www.python.org/)
 [![Tests](https://img.shields.io/badge/tests-696%20passing-brightgreen?logo=pytest&logoColor=white)](#development)
-[![Version](https://img.shields.io/badge/version-1.3.0-informational)](#installation)
+[![Version](https://img.shields.io/badge/version-1.4.0-informational)](#installation)
 [![License](https://img.shields.io/badge/License-Apache_2.0-lightgreen.svg)](https://opensource.org/licenses/Apache-2.0)
 [![PyPI](https://img.shields.io/pypi/v/mdbind?logo=pypi&logoColor=white&color=orange)](https://pypi.org/project/mdbind/)
 
@@ -383,6 +383,7 @@ reads; `--no-dashboard` turns it off. With `--team`, people sign in with a token
 `mdb serve token`, or with their account when OAuth is on and `--dashboard-client-id` is given.
 Projects made from the Scrum and Kanban templates have their own pages; for an older memory,
 use `mdb import ... --template default` (or `kanban`). The others show their documents.
+See the [guide to the dashboard](https://github.com/gresendesa/mdbind/blob/main/docs/dashboard.md).
 
 **`mdb` as a client.** Connect a code repository to a project of the server,
 and the read commands use it:

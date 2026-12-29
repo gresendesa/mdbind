@@ -159,6 +159,22 @@ def test_times_come_only_from_what_git_tells(team):
         ("idea", 5, False), ("work", 5, False), ("stuck", 9, True)]
 
 
+def test_old_work_written_down_today_did_not_finish_today(team):
+    """The first status of an old record is a note about the past, not something that happened."""
+
+    team.commit("2026-12-20", {"cards/C-020.md": card("C-020"), "cards/C-021.md": card("C-021")})
+    team.commit("2026-12-29", {"cards/C-020.md": card("C-020", status="ready"), "cards/C-021.md": card("C-021", status="work")})
+    reader = team.reader()
+    weeks = reader.block({"block": "bars", "source": "cards", "measure": "finished_by_week", "weeks": 4})
+    assert weeks["bars"][-1]["value"] == 0 and weeks["unknown"] == 2
+    told = reader.block({"block": "changes", "source": "cards", "days": 1})
+    assert ids(i["change"] for i in told["items"]) == ["C-021"] and told["texts"] == 1
+    assert [(p["status"], p["since"] and p["since"].isoformat(), p["days"]) for p in reader.path_of("C-020")] == [
+        (None, "2026-12-20", None), ("ready", None, None)]
+    team.commit("2026-12-29", {"cards/C-021.md": card("C-021", status="ready")})
+    assert team.reader().block({"block": "bars", "source": "cards", "measure": "finished_by_week", "weeks": 4})["bars"][-1]["value"] == 1
+
+
 def test_a_card_that_came_back_is_not_finished(team):
     team.commit("2026-12-27", {"cards/C-001.md": card("C-001", status="work")})
     data = team.reader().block({"block": "bars", "source": "cards", "measure": "days_to_finish"})
