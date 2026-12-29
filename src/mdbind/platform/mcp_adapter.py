@@ -18,7 +18,9 @@ diff, and retry.
 
 Authentication is the HTTP one (:func:`mdbind.platform.auth.authenticate`): in
 team mode every ``/mcp`` request needs ``Authorization: Bearer <token>`` (401
-or 403 otherwise) and the token owner is the commit author.
+or 403 otherwise) and the token owner is the commit author. With OAuth on
+(B-083), the tokens of the sign-in provider are accepted too, and a 401 says
+where the client finds the provider.
 """
 
 from __future__ import annotations
@@ -35,7 +37,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import Response
 
-from .auth import HTTP_STATUS, Rejected
+from .auth import Rejected, bearer_value
 from .commands import CommandError, CommandResult, ValidationReport
 from .schema import COMMANDS, COMMAND_SCHEMA_VERSION
 
@@ -69,6 +71,13 @@ Workflow:
    repository, one directory per commit. To compare two versions, download
    both ('at' = previous_commit and new_commit of a write) and run `diff -r`
    on their 'directory' values. For one write, 'return_diff': true is enough.
+   'at' takes a full commit, not 'main~1': for an older one, call memory_diff
+   with 'since': 'main~N' and use its 'since_commit'.
+7. To show the memory to a person as files, download the copy to a computer the
+   person can open, and tell them the folder, the commit, and its date (in
+   SNAPSHOT.json, one level above 'directory'). Say that the copy does not follow later changes, and that
+   editing it changes nothing in the memory. Without a shell on that computer,
+   read with memory_compose or artifact_get and show the text instead.
 Results are JSON envelopes: check 'ok', then 'data'; on failure 'error.type'.
 """
 
@@ -241,14 +250,16 @@ class McpAdapter:
             from starlette.requests import Request
 
             try:
-                self.memory.authenticate(Request(scope).headers)
+                headers = Request(scope).headers
+                await self.memory.authenticate_mcp(headers)
             except Rejected as exc:
                 body = self._dump(_failure("mcp", None, exc.error_type, exc.detail))
-                headers = {"WWW-Authenticate": "Bearer"} if exc.error_type == "unauthorized" else None
-                response = Response(
-                    body, status_code=HTTP_STATUS.get(exc.error_type, 400),
-                    media_type="application/json", headers=headers,
-                )
+                extra = None
+                if exc.error_type == "unauthorized":
+                    extra = {"WWW-Authenticate": self.memory.challenge(bool(bearer_value(headers)))}
+                elif exc.status == 503:
+                    extra = {"Retry-After": "10"}
+                response = Response(body, status_code=exc.status, media_type="application/json", headers=extra)
                 await response(scope, receive, send)
                 return
         await self._endpoint(scope, receive, send)
@@ -281,7 +292,7 @@ class McpAdapter:
         project = arguments.get("project") if isinstance(arguments.get("project"), str) else None
         headers = ctx.request.headers if ctx.request is not None else {}
         try:
-            caller = self.memory.authenticate(headers)
+            caller = await self.memory.authenticate_mcp(headers)
         except Rejected as exc:
             return self._tool_result(_failure(command, project, exc.error_type, exc.detail))
 

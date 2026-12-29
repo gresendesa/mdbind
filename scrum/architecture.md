@@ -7,19 +7,35 @@ record_type: architecture-log
 status: active
 owner: gresendesa
 created: "2026-06-09"
-last_updated: "2026-12-27"
+last_updated: "2026-12-29"
 ```
 
 Document status: active
 Owner: gresendesa
 Creation date: 2026-06-09
-Last updated: 2026-12-27
+Last updated: 2026-12-29
 
 ## Purpose
 
 Record relevant changes to components, contracts, and flows.
 
 ## Records
+
+### 2026-12-29 - OAuth sign-in at `/mcp`
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-41 / B-083, DEC-019.
+- Change: `platform/members.py` (new) keeps the member list, `members.yaml`.
+  `platform/oauth.py` (new) checks the tokens of the provider, with its public keys in a
+  cache and its own few threads for the calls to it. `MemoryServer.authenticate_mcp`
+  chooses the check from the form of the credential: `mdb_` or not.
+  `MemoryServer.run_command` refuses a write without the role before the write queue.
+- Contract impact: Additive. New options and commands of `mdb serve`, and two public
+  routes under `/.well-known/`, only with OAuth on. The command schema stays at 1.6.
+  The `server` extra names PyJWT.
+- Flow impact: request at `/mcp` -> signature and claims -> member by issuer and `sub`
+  (first sign-in: by verified email) -> role of the project, for writes -> queue.
 
 ### 2026-12-27 - Every read of `mdb` runs on the Memory Server
 

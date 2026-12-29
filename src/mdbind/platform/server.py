@@ -16,6 +16,8 @@ Routes (all JSON, under ``/v1``):
   and never the bearer token.
 - ``/mcp``: MCP streamable HTTP endpoint (B-066), tools generated from the same
   commands; see :mod:`mdbind.platform.mcp_adapter`.
+- ``/.well-known/oauth-protected-resource`` (and ``.../mcp``): where MCP clients
+  find the sign-in provider; public, and only with OAuth on.
 
 Modes:
 
@@ -24,6 +26,9 @@ Modes:
 - ``team``: ``Authorization: Bearer <token>`` on every route except health
   and snapshot downloads (including ``/mcp``).
   The token owner is the commit author; ``X-Mdb-Author`` is ignored.
+- ``team`` with ``--oauth-issuer`` (B-083): ``/mcp`` also accepts OAuth tokens of
+  the members in ``members.yaml``. They read every project, and write to those
+  for which their token has the role ``mdbind:write:<project>``.
 """
 
 from __future__ import annotations
@@ -49,9 +54,11 @@ from starlette.responses import Response
 from starlette.routing import Route
 
 from .auth import Rejected as _Reject
-from .auth import Caller, authenticate, parse_identity  # noqa: F401 - parse_identity is public here
+from .auth import WRITE_ROLE, Caller, authenticate, bearer_value
+from .auth import parse_identity  # noqa: F401 - parse_identity is public here
 from .commands import CommandError, CommandRequest, CommandResult, ValidationReport
 from .git import NotFoundError, Signature
+from .members import MemberStore
 from .projection_sqlite import ProjectionRegistry
 from .remote_sync import RemoteSync
 from .schema import COMMANDS, InvalidRequest, command_schema, validate_parameters
@@ -66,7 +73,7 @@ from .snapshots import (
     request_base_url,
 )
 from .store import MemoryStore, ProjectExistsError, validate_project_id
-from .tokens import TokenStore
+from .tokens import TOKEN_PREFIX, TokenStore
 from .write_queue import DEFAULT_WRITE_QUEUE_LIMIT, WriteQueue, WriteQueueFull
 
 _log = logging.getLogger("mdbind.server")
@@ -118,14 +125,39 @@ class ServerConfig:
     mcp: bool = True
     write_queue_limit: int = DEFAULT_WRITE_QUEUE_LIMIT  # accepted writes per project (running + waiting)
     public_url: str | None = None  # external address, when a proxy hides it from the requests
+    oauth_issuer: str | None = None  # sign-in provider; team mode only
 
     @property
     def mode(self) -> str:
         return "team" if self.team else "local"
 
 
-def check_config(config: ServerConfig, tokens: TokenStore) -> None:
+def check_oauth_options(config: ServerConfig) -> None:
+    """Refuse OAuth options that are incomplete or unsafe."""
+
+    if config.oauth_issuer is None:
+        return
+    if not config.team:
+        raise ServerConfigError("--oauth-issuer needs --team")
+    if not config.public_url:
+        raise ServerConfigError("--oauth-issuer needs --public-url, the address that people give to Claude")
+    if not config.mcp:
+        raise ServerConfigError("OAuth is only for /mcp, which is off")
+    try:
+        from .oauth import check_address
+
+        check_address(config.oauth_issuer, "--oauth-issuer")
+        check_address(config.public_url, "--public-url", path=False)
+    except ImportError as exc:
+        raise ServerConfigError(f"OAuth needs extra dependencies: pip install 'mdbind[server]' ({exc})") from exc
+    except ValueError as exc:
+        raise ServerConfigError(str(exc)) from exc
+
+
+def check_config(config: ServerConfig, tokens: TokenStore, members: MemberStore | None = None) -> None:
     """Refuse invalid configurations and those that expose memory without authentication."""
+
+    check_oauth_options(config)
 
     if config.public_url is not None:
         try:
@@ -138,7 +170,14 @@ def check_config(config: ServerConfig, tokens: TokenStore) -> None:
             f"refusing to bind {config.host} in local mode (no authentication); "
             "use a loopback address or --team"
         )
-    if config.team and tokens.active_count() == 0:
+    if config.oauth_issuer:
+        members = members or MemberStore(config.data_dir)
+        if tokens.active_count() == 0 and members.active_count() == 0:
+            raise ServerConfigError(
+                "nobody can enter: add a member (mdb serve member add --data DIR --name ... --email ...) "
+                "or create a token (mdb serve token create)"
+            )
+    elif config.team and tokens.active_count() == 0:
         raise ServerConfigError(
             "team mode needs at least one active token: mdb serve token create --data DIR --name ... --email ..."
         )
@@ -199,9 +238,12 @@ class MemoryServer:
     ) -> None:
         from mdbind import __version__
 
+        check_oauth_options(config)
         self.config = config
         self.version = __version__
         self.tokens = tokens or TokenStore(config.data_dir)
+        self.members = MemberStore(config.data_dir)
+        self.oauth = None
         if service is None:
             store = MemoryStore(config.data_dir)
             service = MemoryCommandService(store, projections=ProjectionRegistry(config.data_dir / "projections"))
@@ -230,15 +272,40 @@ class MemoryServer:
             else:
                 self.mcp = McpAdapter(self)
                 routes.append(Route(MCP_PATH, self.mcp.endpoint, methods=["GET", "POST", "DELETE"]))
+        if config.oauth_issuer:
+            if self.mcp is None:
+                raise ServerConfigError("OAuth needs the MCP endpoint: pip install 'mdbind[server]'")
+            routes += self._oauth_routes()
         self.app = Starlette(
             routes=routes,
             exception_handlers={HTTPException: self._http_error, Exception: self._internal_error},
             lifespan=self._lifespan,
         )
 
+    def _oauth_routes(self) -> list[Route]:
+        """Turn OAuth on; return the public routes that tell clients which provider to use."""
+
+        from mcp.server.auth.routes import build_resource_metadata_url, create_protected_resource_routes
+        from pydantic import AnyHttpUrl
+
+        from .oauth import SCOPES, OAuthVerifier
+
+        resource = f"{parse_public_url(self.config.public_url)}/mcp"
+        self.oauth = OAuthVerifier(self.config.oauth_issuer, resource, self.members)
+        self._challenge = (
+            f'Bearer resource_metadata="{build_resource_metadata_url(AnyHttpUrl(resource))}", scope="{" ".join(SCOPES)}"'
+        )
+        routes = create_protected_resource_routes(
+            AnyHttpUrl(resource), [AnyHttpUrl(self.config.oauth_issuer)], list(SCOPES), "MdBind Memory Server"
+        )
+        general = "/.well-known/oauth-protected-resource"  # some clients ask without the path
+        return [*routes, *(Route(general, r.endpoint, methods=["GET", "OPTIONS"]) for r in routes)]
+
     @contextlib.asynccontextmanager
     async def _lifespan(self, app):
         self.sync.start()
+        if self.oauth is not None:
+            self.oauth.warm_up()
         try:
             if self.mcp is None:
                 yield
@@ -261,9 +328,25 @@ class MemoryServer:
         return _respond(_envelope("http", error=("internal_error", "internal server error")))
 
     def authenticate(self, headers) -> Caller:
-        """Authenticate the caller (shared by /v1 and /mcp): commit author and token ID."""
+        """Authenticate the caller without OAuth: all of /v1, and the bearer tokens at /mcp."""
 
         return authenticate(headers, team=self.config.team, tokens=self.tokens, identity=self.config.identity)
+
+    async def authenticate_mcp(self, headers) -> Caller:
+        """Authenticate the caller at /mcp. The form of the credential selects its only check."""
+
+        if self.oauth is not None:
+            value = bearer_value(headers)
+            if value and not value.startswith(TOKEN_PREFIX):
+                return await self.oauth.authenticate(value)
+        return self.authenticate(headers)
+
+    def challenge(self, has_credential: bool) -> str:
+        """``WWW-Authenticate`` of a 401 at /mcp; with OAuth on, it makes Claude start the sign-in."""
+
+        if self.oauth is None:
+            return "Bearer"
+        return self._challenge + (', error="invalid_token"' if has_credential else "")
 
     async def run_command(
         self, name: str, parameters: Mapping[str, Any], caller: Caller, http: Request
@@ -279,6 +362,12 @@ class MemoryServer:
             return self._with_ticket(await self._run_snapshot(execute), caller, http)
         if not COMMANDS[request.name]["mutating"]:
             return await run_in_threadpool(execute)
+        project = request.parameters.get("project")
+        if isinstance(project, str) and not caller.may_write(project):
+            return _envelope(request.name, project=project, author=request.author, error=(
+                "forbidden",
+                f"your account reads this project but may not write to it: the role '{WRITE_ROLE}{project}' is missing",
+            ))
         try:
             validate_parameters(request.name, request.parameters)
         except InvalidRequest:
@@ -323,6 +412,11 @@ class MemoryServer:
             "download_command": download_command(url, ticket),
             "directory": f"{COPY_ROOT}/{result.project}-{commit[:12]}/memory",
         })
+
+    def _may_enter(self, token_id: str) -> bool:
+        """Is the token, or the member, that asked for a ticket still accepted?"""
+
+        return self.tokens.is_active(token_id) or (self.oauth is not None and self.members.is_active(token_id))
 
     def _author(self, request: Request) -> Signature:
         return self.authenticate(request.headers).author
@@ -416,7 +510,7 @@ class MemoryServer:
         project, commit = request.path_params["project"], request.path_params["commit"]
         try:
             token_id = self.tickets.check(request.headers.get(TICKET_HEADER), project, commit)
-            if self.config.team and not (token_id and self.tokens.is_active(token_id)):
+            if self.config.team and not (token_id and self._may_enter(token_id)):
                 raise TicketError("forbidden", "the token that asked for this ticket was revoked")
             repo = await run_in_threadpool(self.store.open_project, project)
             snapshot = await self._run_snapshot(

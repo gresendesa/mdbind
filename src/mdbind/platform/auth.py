@@ -9,6 +9,11 @@ same commit author:
 - team mode: ``Authorization: Bearer <token>`` is required; the token owner is
   the author and ``X-Mdb-Author`` is ignored. Missing or invalid token =
   ``unauthorized`` (401), revoked = ``forbidden`` (403).
+
+With OAuth on (B-083), ``/mcp`` also accepts tokens of the sign-in provider; see
+:mod:`mdbind.platform.oauth`. A value that starts with ``mdb_`` is always
+checked here, any other value always there, and neither check falls back to
+the other. ``/v1`` accepts only the ``mdb_`` tokens.
 """
 
 from __future__ import annotations
@@ -23,23 +28,41 @@ from .tokens import TokenStore
 _AUTHOR = re.compile(r"^\s*([^<>]+?)\s*<([^<>]*)>\s*$")
 
 HTTP_STATUS = {"unauthorized": 401, "forbidden": 403, "invalid_request": 400}
+WRITE_ROLE = "mdbind:write:"  # followed by the exact project ID
 
 
 class Rejected(Exception):
     """The caller is refused; ``error_type`` is a command schema error type."""
 
-    def __init__(self, error_type: str, detail: str) -> None:
+    def __init__(self, error_type: str, detail: str, *, status: int | None = None) -> None:
         super().__init__(detail)
         self.error_type = error_type
         self.detail = detail
+        self.status = status or HTTP_STATUS.get(error_type, 400)
 
 
 @dataclass(frozen=True, slots=True)
 class Caller:
-    """An authenticated caller; ``token_id`` is ``None`` in local mode."""
+    """An authenticated caller.
+
+    ``token_id`` is the ID of the bearer token or of the member, ``None`` in local
+    mode. ``roles`` are those of the OAuth token of this request; ``None`` means a
+    caller without roles (local mode and bearer tokens), who writes to every project.
+    """
 
     author: Signature
     token_id: str | None = None
+    roles: frozenset[str] | None = None
+
+    def may_write(self, project: str) -> bool:
+        return self.roles is None or WRITE_ROLE + project in self.roles
+
+
+def bearer_value(headers: Mapping[str, str]) -> str | None:
+    """The credential of the ``Authorization: Bearer`` header, if there is one."""
+
+    scheme, _, value = (headers.get("authorization", "") or "").partition(" ")
+    return (value.strip() or None) if scheme.lower() == "bearer" else None
 
 
 def parse_identity(value: str) -> Signature:
@@ -55,9 +78,7 @@ def authenticate(
     """Authenticate the caller from ``headers`` (case-insensitive mapping)."""
 
     if team:
-        header = headers.get("authorization", "") or ""
-        scheme, _, token = header.partition(" ")
-        check = tokens.check(token.strip() if scheme.lower() == "bearer" else None)
+        check = tokens.check(bearer_value(headers))
         if check.status == "missing":
             raise Rejected("unauthorized", "missing bearer token")
         if check.status == "invalid":

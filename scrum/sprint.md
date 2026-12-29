@@ -3,7 +3,7 @@
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-12-27
+Last updated: 2026-12-29
 
 ## Purpose
 
@@ -391,8 +391,9 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 
 ### SPR-2026-41
 
-- Status: todo (plan defined with the PO)
+- Status: done
 - Focus: OAuth sign-in for the Memory Server - B-083
 - PO Priority of items: B-083 = 1 (critical)
 - Sprint risk: medium (weighted average 2.0)
+- Result: 7/7 tasks done, 791 tests passing; PO accepted with one caveat
 - Detailed file: scrum/sprint/SPR-2026-41.md

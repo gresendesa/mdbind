@@ -313,6 +313,18 @@ This conformity check is executed programmatically and deterministically by the 
 * **Limits:** a read over the limits of the server fails with exit code 1 and never returns a partial answer. `context-compose --token-limit` cuts on the server, so it works on documents over the limit.
 * **Token:** stored in `~/.config/mdbind/credentials.yaml` (mode 0600), one for each scheme, host, and port, and sent only there. Redirects are refused, and so is plain HTTP to another machine.
 
+### 8.11. OAuth Sign-In (Memory Server)
+
+`mdb serve --team --public-url <URL> --oauth-issuer <URL>` lets the members of the server sign in at `/mcp` through an external provider. `mdb serve member add|list|remove` manages the member list (`<data>/members.yaml`, mode 0600).
+
+* **Options:** `--oauth-issuer` requires `--team` and `--public-url`. Both addresses must be HTTPS (HTTP only on loopback), and the public address has no path. The server starts with at least one active member or token.
+* **Credentials at `/mcp`:** a value that starts with `mdb_` is a bearer token; any other value is an OAuth token. A failed check never falls back to the other one. `/v1` accepts only `mdb_` tokens.
+* **Token:** a JWT with an asymmetric signature, the exact issuer, the audience `<public-url>/mcp`, an expiry, and `sub`.
+* **Members:** the first sign-in requires a verified email that is in the list, from the token or from `userinfo`, and ties the member to issuer and `sub`. Later, only these two count. The member list gives the author of the commits.
+* **Permissions:** a member reads every project. A write requires the exact role `mdbind:write:<project>` in the claim `roles`, a list; otherwise the result is the error `forbidden`. Bearer tokens write to every project.
+* **Discovery:** `/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-protected-resource` are public, and the 401 of `/mcp` points to the first one.
+* **Status:** 401 for a missing, invalid, or expired token; 403 for an account that may not enter; 503 when the provider is needed and does not answer.
+
 ---
 
 ## 9. Semantic Memory Model

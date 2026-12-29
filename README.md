@@ -9,7 +9,7 @@ without databases, embeddings, or proprietary formats.
 
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue?logo=python&logoColor=white)](https://www.python.org/)
 [![Tests](https://img.shields.io/badge/tests-696%20passing-brightgreen?logo=pytest&logoColor=white)](#development)
-[![Version](https://img.shields.io/badge/version-1.2.0-informational)](#installation)
+[![Version](https://img.shields.io/badge/version-1.3.0-informational)](#installation)
 [![License](https://img.shields.io/badge/License-Apache_2.0-lightgreen.svg)](https://opensource.org/licenses/Apache-2.0)
 [![PyPI](https://img.shields.io/pypi/v/mdbind?logo=pypi&logoColor=white&color=orange)](https://pypi.org/project/mdbind/)
 
@@ -214,6 +214,7 @@ a command, edit the YAML and run `python docs/cli-map/render.py`.
 | `mdb remote add/show` | Read from a Memory Server instead of local files (preview) |
 | `mdb serve` | Run the Memory Server: HTTP/JSON API and MCP endpoint (preview, needs `mdbind[server]`) |
 | `mdb serve token create/list/revoke` | Manage team-mode API tokens |
+| `mdb serve member add/list/remove` | Manage who may sign in with OAuth |
 | `mdb index rebuild/status` | Rebuild or inspect a server project's disposable SQLite projection |
 | `mdb import` / `mdb export` | Move an in-repo memory (with its Git history) into the server, and back to files |
 
@@ -363,6 +364,19 @@ mdb serve token revoke tok-1a2b3c4d --data ~/.mdb-server   # applies immediately
 
 Put a TLS-terminating reverse proxy in front of a team server.
 
+**OAuth sign-in.** People can also connect Claude on the web, Claude Code, and other
+MCP clients by signing in with their own account, through a provider such as
+Keycloak. Only the people in the member list enter; they read every project, and
+write to those for which the provider gives them the role `mdbind:write:<project>`.
+
+```bash
+mdb serve member add --data ~/.mdb-server --name Ana --email ana@example.com
+mdb serve --data ~/.mdb-server --team --public-url https://memory.example.com \
+  --oauth-issuer https://id.example.com/realms/team
+```
+
+See the [setup guide](https://github.com/gresendesa/mdbind/blob/main/docs/oauth-setup.md).
+
 **`mdb` as a client.** Connect a code repository to a project of the server,
 and the read commands use it:
 
@@ -403,7 +417,7 @@ HTTP). Tools are generated from the command schema (`artifact_create`,
 same envelopes as HTTP; a failed command, such as a `conflict`, is a tool
 error carrying the typed envelope and the diff. Agents read first, pass the
 returned `commit` as `base_commit` when writing, and may pass `code_ref`
-(`<repo>@<sha>`). Authentication is the HTTP one. With Claude Code:
+(`<repo>@<sha>`). Authentication is the HTTP one, or OAuth. With Claude Code:
 
 ```bash
 claude mcp add --transport http mdbind http://127.0.0.1:8765/mcp

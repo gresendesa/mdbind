@@ -2163,6 +2163,8 @@ serve_app = typer.Typer(
 app.add_typer(serve_app, name="serve")
 token_app = typer.Typer(help="Manage team-mode API tokens (stored hashed in DATA/tokens.yaml).")
 serve_app.add_typer(token_app, name="token")
+member_app = typer.Typer(help="Manage who may sign in with OAuth (DATA/members.yaml).")
+serve_app.add_typer(member_app, name="member")
 remote_app = typer.Typer(
     help="Publish project memories to remote Git repositories. (To connect mdb to a server: mdb remote.)"
 )
@@ -2186,6 +2188,10 @@ def serve(
     max_body: int = typer.Option(1024 * 1024, "--max-body", help="Maximum JSON body size in bytes."),
     public_url: Optional[str] = typer.Option(
         None, "--public-url", help="External address of the server behind a proxy, used in download links."
+    ),
+    oauth_issuer: Optional[str] = typer.Option(
+        None, "--oauth-issuer",
+        help="Let members sign in at /mcp through this OAuth provider (needs --team and --public-url).",
     ),
 ):
     """Start the Memory Server: HTTP/JSON API under /v1."""
@@ -2218,18 +2224,20 @@ def serve(
             raise typer.Exit(code=2)
     config = ServerConfig(
         data_dir=data.resolve(), host=host, port=port, team=team,
-        max_body=max_body or DEFAULT_MAX_BODY, public_url=public_url, **kwargs,
+        max_body=max_body or DEFAULT_MAX_BODY, public_url=public_url, oauth_issuer=oauth_issuer, **kwargs,
     )
     config.data_dir.mkdir(parents=True, exist_ok=True)
-    server = MemoryServer(config)
     try:
-        check_config(config, server.tokens)
+        server = MemoryServer(config)
+        check_config(config, server.tokens, server.members)
     except ServerConfigError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1)
     typer.echo(
         f"mdb serve: {config.mode} mode on http://{host}:{port} (data: {config.data_dir})", err=True
     )
+    if oauth_issuer:
+        typer.echo(f"OAuth sign-in at {public_url.rstrip('/')}/mcp through {oauth_issuer}", err=True)
     uvicorn.run(
         server.app, host=host, port=port, log_level="info",
         timeout_graceful_shutdown=10, server_header=False,
@@ -2295,6 +2303,66 @@ def token_revoke(
         typer.echo(f"Error: {exc.args[0]}", err=True)
         raise typer.Exit(code=1)
     typer.echo(f"Revoked {record.id} ({record.name} <{record.email}>)")
+
+
+@member_app.command("add")
+def member_add(
+    data: Path = _DATA_OPTION,
+    name: str = typer.Option(..., "--name", help="Member name (commit author)."),
+    email: str = typer.Option(..., "--email", help="Email of the member at the sign-in provider (commit author)."),
+    json_output: bool = typer.Option(False, "--json", help="Output JSON."),
+):
+    """Let a person sign in with OAuth. The person can read every project."""
+
+    from mdbind.platform.members import MemberStore
+
+    try:
+        record = MemberStore(data).add(name, email)
+    except ValueError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=2)
+    if json_output:
+        typer.echo(_json_dumps(record.to_dict(), indent=2))
+        return
+    typer.echo(f"Member {record.id}: {record.name} <{record.email}>")
+    typer.echo("Reads every project; to write, give the role mdbind:write:PROJECT at the provider.", err=True)
+
+
+@member_app.command("list")
+def member_list(
+    data: Path = _DATA_OPTION,
+    json_output: bool = typer.Option(False, "--json", help="Output JSON."),
+):
+    """List the members, and whether each one has signed in."""
+
+    from mdbind.platform.members import MemberStore
+
+    records = MemberStore(data).list()
+    if json_output:
+        typer.echo(_json_dumps({"members": [r.to_dict() for r in records]}, indent=2))
+        return
+    if not records:
+        typer.echo("No members.")
+    for r in records:
+        signed = "signed in" if r.sub else "never signed in"
+        typer.echo(f"{r.id}  {r.status:<7}  {r.name} <{r.email}>  {r.created}  {signed}")
+
+
+@member_app.command("remove")
+def member_remove(
+    member_id: str = typer.Argument(..., help="Member ID (mem-xxxxxxxx)."),
+    data: Path = _DATA_OPTION,
+):
+    """Remove a member. A running server refuses the next request."""
+
+    from mdbind.platform.members import MemberStore
+
+    try:
+        record = MemberStore(data).remove(member_id)
+    except KeyError as exc:
+        typer.echo(f"Error: {exc.args[0]}", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"Removed {record.id} ({record.name} <{record.email}>)")
 
 
 _REMOTE_PROJECT = typer.Option(..., "--project", help="Project ID.")

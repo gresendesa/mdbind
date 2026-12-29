@@ -55,6 +55,20 @@ mdb remote show --json
 
 With `.mdb/remote.yaml` in the Git repository, `get`, `metadata get`, `context`, `backlinks`, `impact`, `tree`, `neighbors`, `explain`, `query`, `search`, `compose`, `context-compose`, and `diff` read from the server with the same output. URIs are relative to the memory (`backlog/B-065.md#B-065`), or only the artifact ID (`B-065`). `--root` always reads local files. `mdb diff --since` then names a commit of the memory, not of the code. A read over the limits of the server is an error, never a partial answer: use `--depth`, or `context-compose --token-limit`.
 
+MCP clients can sign in to a server with OAuth (`mdb serve --team --public-url URL --oauth-issuer URL`, members with `mdb serve member add|list|remove`). A member reads every project. If a write returns `error.type` = `forbidden`, the account lacks the role named in the message (`mdbind:write:<project>`): tell the user, do not retry. Setup: `docs/oauth-setup.md`.
+
+**Read-only copy of the memory.** To show the memory to a person as files, or to compare versions, download the whole memory at one commit. With MCP, call `memory_snapshot`. Without MCP, ask over HTTP with the bearer token (`mdb` has no command for this yet):
+
+```
+curl -fsS -H "Authorization: Bearer $MDB_TOKEN" -H 'Content-Type: application/json' -d '{}' \
+  https://memory.example.com/v1/projects/demo/commands/memory.snapshot
+```
+
+- The body may have `{"at": "<commit>"}`; the default is the head. In the answer, run `data.download_command` within 5 minutes. The files land in `data.directory`, outside the code repository.
+- Tell the person the folder, the commit, and its date (`SNAPSHOT.json`, one level above). The copy does not follow later changes, and editing it changes nothing in the memory.
+- To compare the text of two versions, download both and run `diff -r` on their directories. `at` takes a full commit, not `main~1`: the command `memory.diff` with `{"since": "main~1"}` returns it in `data.since_commit`.
+- `mdb query "status=todo" --root <directory>` and the other read commands work on the copy.
+
 ### mdb get <URI>
 
 Returns the raw source lines of a section with full documentary fidelity.

@@ -7,7 +7,7 @@ title: Memory Server
 status: active
 owner: gresendesa
 created: "2026-11-17"
-last_updated: "2026-12-27"
+last_updated: "2026-12-29"
 ```
 
 This document defines the target architecture of MdBind 2.0: a self-hosted
@@ -194,7 +194,9 @@ owner: gresendesa
 - A download ticket gives access to one commit of one project for 5 minutes,
   without the user token. It never appears in a URL and is refused after a
   restart or after the token is revoked.
-- OAuth sign-in through an external provider is planned (`B-083`, DEC-019).
+- With OAuth on, members also enter `/mcp` by signing in at an external provider
+  (`B-083`, DEC-019). They read every project and write with the role
+  `mdbind:write:<project>`.
 - SaaS concerns (multi-tenancy, billing) are out of scope.
 
 ## Migration
