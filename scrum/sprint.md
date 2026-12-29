@@ -397,3 +397,11 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 - Sprint risk: medium (weighted average 2.0)
 - Result: 7/7 tasks done, 791 tests passing; PO accepted with one caveat
 - Detailed file: scrum/sprint/SPR-2026-41.md
+
+### SPR-2026-42
+
+- Status: todo (plan approved by the PO)
+- Focus: Read-only dashboard for people, with an adapter for each template - B-070
+- PO Priority of items: B-070 = 1 (critical)
+- Sprint risk: medium (weighted average 2.29)
+- Detailed file: scrum/sprint/SPR-2026-42.md

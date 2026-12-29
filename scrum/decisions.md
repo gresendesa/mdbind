@@ -36,6 +36,62 @@ Record the history of decisions about memory architecture and process governance
 
 ---
 
+- ID: DEC-022
+- Date: 2026-12-29
+- Status: approved
+- Context: The constitution that a template creates is generic. The one of the default
+  template has 478 lines and imposes rules that many projects do not have, such as the
+  validation of rebuilt containers and one commit per sprint.
+- Decision:
+  1. A project starts with a conversation: through MCP, the agent asks the person the key
+     questions and writes a constitution for that project.
+  2. The questions come from the reasoning of the agent. They are not part of the template
+     or of the project.
+  3. The placeholders of the constitution are part of the template: they say what the
+     constitution must define.
+- Impact: The templates lose the rules that belong to each project. The creation of a
+  project (B-084) includes this conversation.
+- Files affected: `scrum/backlog/B-084.md`, `scrum/backlog/B-086.md`.
+- Future review: None.
+
+---
+
+- ID: DEC-021
+- Date: 2026-12-29
+- Status: approved
+- Context: The first plan of the dashboard served only Scrum. The agent proposed one
+  general view for every template; the PO refused it.
+- Decision:
+  1. Each template carries its own adapter to the interface. A Scrum project is shown as
+     Scrum, a Kanban project as Kanban, and a new template brings its own way.
+  2. The adapter is a description, checked before use, and never code.
+- Impact: Higher cost now, for a better fit with each method in the long term. The
+  contract of the adapter becomes public, with versions.
+- Files affected: `scrum/sprint/SPR-2026-42.md`, `scrum/backlog/B-070.md`,
+  `scrum/backlog/B-087.md`.
+- Future review: Adapters with isolated code, if the building blocks are not enough.
+
+---
+
+- ID: DEC-020
+- Date: 2026-12-29
+- Status: approved
+- Context: Planning of the dashboard (B-070), whose scope had cards that move.
+- Decision:
+  1. The dashboard is only for people to follow the work. It never changes a memory.
+  2. AI models must be able to edit everything in a project of the server, through the
+     CLI and MCP (B-080 and B-086).
+  3. Order: dashboard (B-070) before the writes of `mdb` (B-080) and before projects from
+     a template (B-084).
+  4. The dashboard accepts the sign-in with an account and with a bearer token.
+- Impact: Principle 10 of the Memory Server stays; "first-class client" means for
+  reading.
+- Files affected: `scrum/backlog/B-070.md`, `scrum/backlog/B-086.md`,
+  `scrum/sprint/SPR-2026-42.md`.
+- Future review: None.
+
+---
+
 - ID: DEC-019
 - Date: 2026-12-27
 - Status: approved
