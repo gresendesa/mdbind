@@ -38,7 +38,6 @@ from .identity import (
 )
 from .projection import Projection, ProjectionStatus
 from .schema import COMMAND_SCHEMA_VERSION, command_schema
-from .web import WebApplication
 
 __all__ = [
     "COMMAND_SCHEMA_VERSION",
@@ -67,5 +66,4 @@ __all__ = [
     "SourceCoordinates",
     "TreeEntry",
     "ValidationReport",
-    "WebApplication",
 ]

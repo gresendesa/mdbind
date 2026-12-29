@@ -1,0 +1,478 @@
+"""Pages of the dashboard: a project, at one commit, as HTML (B-070).
+
+The dashboard only shows. It receives a :class:`ReadOnlyMemory`, which has no
+way to write. Projects, Constitution (DEC-023), Item, and the documents exist
+for every project; the other pages come from its adapter.
+"""
+
+from __future__ import annotations
+
+import functools
+import logging
+import re
+import threading
+from collections import OrderedDict
+from datetime import datetime, timezone
+from typing import Any, Iterable, Mapping
+from urllib.parse import quote
+
+import jinja2
+from markupsafe import Markup
+
+from .dashboard_adapter import (
+    ADAPTER_PATH,
+    CONSTITUTION_PATH,
+    INTERFACE_VERSION,
+    MEANINGS,
+    Adapter,
+    AdapterError,
+    Page,
+    load_adapter,
+    words,
+)
+from .dashboard_data import BlockReader, History, HistoryCache, MetadataCache, Record, Snapshot, as_date
+from .dashboard_text import Language, Markdown, guess_language
+from .git import GitRepository, NotFoundError
+from .store import MAIN_REF, MemoryStore
+
+_log = logging.getLogger("mdbind.dashboard")
+
+MAX_SNAPSHOTS = 16
+DOCUMENTS_PAGE = "documents"
+_PIECES = re.compile(r"(\{[a-z][a-z0-9_-]*\})")
+_NO_ADAPTER = Adapter(INTERFACE_VERSION, {}, {}, {}, {}, ())
+_BAND_BLOCKS = ("text", "progress")  # at the start of a page, they belong to its header
+_SHOWN = {"changes": 8, "list": 100, "timeline": 200, "closed": 5}  # the rest opens on demand
+
+
+class ReadOnlyMemory:
+    """What the dashboard may do with the memories: list and read."""
+
+    def __init__(self, store: MemoryStore) -> None:
+        self.projects = store.list_projects
+
+        def open_project(project: str) -> "ReadOnlyRepository":
+            return ReadOnlyRepository(store.open_project(project))
+
+        self.open = open_project
+
+
+class ReadOnlyRepository:
+    """The reading half of a Git repository."""
+
+    _READS = ("resolve_commit", "list_tree", "read_blob", "file_reader", "history", "changed_paths")
+
+    def __init__(self, repo: GitRepository) -> None:
+        self.root = repo.root
+        for name in self._READS:
+            setattr(self, name, getattr(repo, name))
+
+
+def item_address(project: str, artifact_id: str) -> str:
+    return f"/p/{quote(project)}/item/{quote(artifact_id)}"
+
+
+class ProjectView:
+    """One project, at one commit, in one language."""
+
+    def __init__(self, project: str, snapshot: Snapshot, history: History, language: Language) -> None:
+        self.id = project
+        self.snapshot = snapshot
+        self.history = history
+        self.t = language
+        self.adapter = _NO_ADAPTER
+        self.adapter_error: str | None = None
+        raw = snapshot.raw(ADAPTER_PATH)
+        if raw is not None:
+            try:
+                self.adapter = load_adapter(raw)
+            except AdapterError as exc:
+                self.adapter_error = str(exc)
+        self.reader = BlockReader(self.adapter, snapshot, history, language.now.date())
+        self._by_path = {r.path: r.id for r in snapshot.artifacts.values()}
+        self.markdown = Markdown(self.address_of, language)
+
+    @functools.cached_property
+    def name(self) -> str:
+        text = self.snapshot.text(CONSTITUTION_PATH)
+        found = Snapshot.metadata_of(text, "constitution").get("project_name") if text else None
+        return str(found)[:80] if found else self.id
+
+    @property
+    def changed_at(self) -> int:
+        return self.snapshot.committed_at
+
+    # -- addresses ----------------------------------------------------------------------------
+
+    def address_of(self, path: str) -> str | None:
+        """Address of the page that shows a file, or ``None`` if there is none."""
+
+        if path == CONSTITUTION_PATH and path in self.snapshot.paths:
+            return self.page_address("constitution")
+        if path in self._by_path:
+            return item_address(self.id, self._by_path[path])
+        if path.endswith(".md") and not path.startswith(".mdb/") and path in self.snapshot.paths:
+            return f"/p/{quote(self.id)}/doc/{quote(path)}"
+        return None
+
+    def page_address(self, page: str) -> str:
+        return f"/p/{quote(self.id)}/{quote(page)}"
+
+    @property
+    def tabs(self) -> list[dict[str, str]]:
+        own = [{"id": p.id, "title": words(p.title, self.t.code)} for p in self.adapter.pages]
+        common = {"id": "constitution", "title": self.t("constitution")}
+        documents = [] if any(p.id == DOCUMENTS_PAGE for p in self.adapter.pages) else [
+            {"id": DOCUMENTS_PAGE, "title": self.t("documents")}
+        ]
+        found = [*own[:1], common, *own[1:], *documents] if own else [*documents, common]
+        return [{**tab, "href": self.page_address(tab["id"])} for tab in found]
+
+    # -- words --------------------------------------------------------------------------------
+
+    def words(self, value: Any, number: int | None = None) -> str:
+        return words(value, self.t.code, number)
+
+    def status(self, record_or_status: Any) -> str:
+        status = record_or_status.status if isinstance(record_or_status, Record) else record_or_status
+        if status is None:
+            return self.t("no_status")
+        entry = self.adapter.statuses.get(status) if isinstance(status, str) else None
+        if entry:
+            return self.words(entry["label"])
+        return str(status)[:60] if not self.adapter.statuses else self.t("unknown_status", status=str(status)[:60])
+
+    def field_label(self, name: str) -> str:
+        entry = self.adapter.fields.get(name)
+        return self.words(entry["label"]) if entry else name
+
+    def field_value(self, name: str, value: Any) -> Markup:
+        """A value in words; the ID of an artifact becomes a link with its title."""
+
+        if isinstance(value, (list, dict)):
+            return Markup(", ").join(self.field_value(name, v) for v in value) or Markup(self.t("no_value"))
+        if value is None or value == "":
+            return Markup(self.t("no_value"))
+        entry = self.adapter.fields.get(name)
+        known = ((entry or {}).get("values") or {}).get(str(value))
+        if known is not None:
+            return Markup(self.markdown.inline(self.words(known)))
+        if name == "status":
+            return self.markdown.inline(self.status(value))
+        if isinstance(value, str) and value in self.snapshot.artifacts:
+            return self.link(self.best(self.snapshot.artifacts[value]))
+        day = as_date(value) if isinstance(value, str) and len(value) >= 10 else None
+        return self.t.ago(day) if day else self.markdown.inline(value)
+
+    def best(self, record: Record) -> Record:
+        """The record with the title that its type uses, such as the goal of a sprint."""
+
+        for spec in self.adapter.sources.values():
+            if "title" in spec and spec.get("artifacts") == record.id.split("-", 1)[0]:
+                return self.reader.named(record, spec)
+        return record
+
+    def facts(self, record: Record, names: Iterable[str]) -> list[tuple[str, Markup]]:
+        """Fields that a record has, among ``names``."""
+
+        found = [(n, record.fields.get(n)) for n in names]
+        return [(self.field_label(n), self.field_value(n, v)) for n, v in found if v not in (None, "", [], {})]
+
+    def title(self, record: Record) -> Markup:
+        return self.markdown.inline(record.title or record.id)
+
+    def link(self, record: Record) -> Markup:
+        return Markup('<a href="{}">{}</a>').format(item_address(self.id, record.id), self.title(record))
+
+    def rows_word(self, artifact_id: str, number: int) -> str:
+        """What the rows inside an artifact are called."""
+
+        for spec in self.adapter.sources.values():
+            parent = self.adapter.sources.get(spec.get("rows_of", ""))
+            if parent and artifact_id.startswith(parent["artifacts"] + "-") and "label" in spec:
+                return self.words(spec["label"], number)
+        return self.t("part", number)
+
+    def sentence(self, value: Any, values: Mapping[str, Any], number: int | None) -> Markup | None:
+        """A sentence of the adapter with its values; ``None`` when one of them is not known."""
+
+        text = self.words(value, number)
+        filled = {}
+        for name, found in values.items():
+            if f"{{{name}}}" in text and found is None:
+                return None
+            filled[name] = self.markdown.inline(found)
+        out = Markup("")
+        for piece in _PIECES.split(text):
+            out += filled[piece[1:-1]] if piece[1:-1] in filled and piece.startswith("{") else piece
+        return out
+
+    # -- facts to tell ------------------------------------------------------------------------
+
+    def tell(self, told: Mapping[str, Any]) -> list[Markup]:
+        """One change, in plain words."""
+
+        change, t = told["change"], self.t
+        if change.kind == "removed":
+            return [Markup.escape(t("c_removed"))]
+        if change.kind == "created":
+            status = change.status[1] if change.status else None
+            return [Markup.escape(t("c_created") if status is None else t("c_created_as", status=self.status(status)))]
+        out = []
+        if change.status:
+            out.append(Markup.escape(t("c_status", old=self.status(change.status[0]), new=self.status(change.status[1]))))
+        if n := told["rows_finished"]:
+            out.append(Markup.escape(t("c_rows", n, what=self.rows_word(change.id, n))))
+        for name, (old, new) in told["fields"].items():
+            pattern = Markup.escape(t("c_field", field="{field}", old="{old}", new="{new}"))
+            out.append(pattern.format(field=self.field_label(name), old=self.field_value(name, old), new=self.field_value(name, new)))
+        return out or [Markup.escape(t("c_text"))]
+
+    # -- blocks -------------------------------------------------------------------------------
+
+    def blocks(self, page: Page) -> list[dict[str, Any]]:
+        return [self._block(spec) for spec in page.spec["blocks"]]
+
+    def _block(self, spec: Mapping[str, Any]) -> dict[str, Any]:
+        found = {
+            "kind": spec["block"], "spec": spec, "side": bool(spec.get("side")),
+            "title": self.words(spec["title"]) if "title" in spec else None,
+            "empty_text": self.words(spec["empty"]) if "empty" in spec else None,
+        }
+        data = self.reader.block(spec)
+        if spec["block"] in ("text", "document") and not data["empty"]:
+            path = data["record"].path if spec["block"] == "text" else spec["file"]
+            data["html"], _ = self.markdown.render(data["text"], path, title=spec["block"] == "text")
+        return {**data, **found}
+
+    def headline(self, page: Page, blocks: list[dict[str, Any]] | None = None) -> tuple[Markup, Markup | None]:
+        """The main message of a page and the sentence below it."""
+
+        spec, t = page.spec, self.t
+        values = self.reader.values(spec)
+        number = values.get(spec.get("plural"))
+        head = self.sentence(spec["headline"], values, number) if "headline" in spec else None
+        lead = self.sentence(spec["lead"], values, number) if "lead" in spec and head is not None else None
+        if number == 0:  # "0 decisions" says less than the name of the page
+            head, lead = None, lead if any(values.values()) else None
+        for spec_block in spec["blocks"]:
+            if spec_block["block"] != "board":
+                continue
+            # what asks for attention on a board is more important than its counts
+            board = next((b for b in blocks or () if b["spec"] is spec_block), None) or self.reader.block(spec_block)
+            stale = Markup.escape(t("stale_lead", board["stale"], days=spec_block["stale_days"])) if board["stale"] else None
+            over = next((c for c in board["columns"] if c["over"]), None)
+            if over:
+                head = Markup.escape(t("over_title", len(over["items"]), column=self.status(over["status"]), limit=over["limit"]))
+                lead = Markup(" ").join(filter(None, (stale, Markup.escape(t("over_lead")))))
+            elif stale:
+                lead = Markup(" ").join(filter(None, (lead, stale)))
+        return head or Markup.escape(self.words(page.title)), lead
+
+    def mix(self) -> dict[str, Any] | None:
+        """Counts of the first page, for the list of projects."""
+
+        page = self.adapter.pages[0] if self.adapter.pages else None
+        for spec in (page.spec.get("blocks", ()) if page else ()):
+            if spec["block"] in ("progress", "board"):
+                records = self.reader.records(spec["source"])
+                if records:
+                    return {"counts": self.reader.counts(records), "total": len(records)}
+        return None
+
+    def documents(self) -> list[dict[str, Any]]:
+        """Every text of the memory that is not an artifact or the constitution."""
+
+        found = []
+        for path in self.snapshot.paths:
+            address = self.address_of(path)
+            if address and path not in self._by_path and path != CONSTITUTION_PATH:
+                found.append({"path": path, "href": address, "title": self.document_title(path), "at": self.history.touched.get(path)})
+        return sorted(found, key=lambda d: (d["path"].count("/"), d["path"]))
+
+    def document_title(self, path: str) -> Markup:
+        return self.markdown.inline(Snapshot.title_of(self.snapshot.text(path) or "") or path)
+
+
+class Dashboard:
+    """Makes the pages. Every method returns ``(status, HTML)``."""
+
+    def __init__(self, memory: ReadOnlyMemory, version: str) -> None:
+        self.memory = memory
+        self.version = version
+        self._metadata = MetadataCache()
+        self._histories = HistoryCache(self._metadata)
+        self._snapshots: OrderedDict[tuple[str, str], Snapshot] = OrderedDict()
+        self._lock = threading.Lock()
+        self._reading: dict[str, threading.Lock] = {}  # one for each project
+        self._jinja = jinja2.Environment(
+            loader=jinja2.PackageLoader("mdbind.platform", "dashboard/templates"), autoescape=True,
+            undefined=jinja2.StrictUndefined, trim_blocks=True, lstrip_blocks=True,
+        )
+        self._jinja.globals.update(MEANINGS=MEANINGS, SHOWN=_SHOWN, version=version, item_address=item_address)
+
+    # -- reading ------------------------------------------------------------------------------
+
+    def head(self, project: str) -> str:
+        """Commit that the pages of a project show now. Raises :class:`NotFoundError`."""
+
+        try:
+            return self.memory.open(project).resolve_commit(MAIN_REF)
+        except ValueError as exc:  # not a possible name of a project
+            raise NotFoundError(str(exc)) from exc
+
+    def view(self, project: str, language: Language) -> ProjectView:
+        try:
+            repo = self.memory.open(project)
+        except ValueError as exc:
+            raise NotFoundError(str(exc)) from exc
+        with self._lock:
+            turn = self._reading.setdefault(str(repo.root), threading.Lock())
+        with turn:  # many people may open the same project at once: it is read once
+            snapshot, history = self._read(project, repo, repo.resolve_commit(MAIN_REF))
+        return ProjectView(project, snapshot, history, language)
+
+    def _read(self, project: str, repo: "ReadOnlyRepository", commit: str) -> tuple[Snapshot, History]:
+        key = (project, commit)
+        with self._lock:
+            snapshot = self._snapshots.get(key)
+            if snapshot is not None:
+                self._snapshots.move_to_end(key)
+        if snapshot is None:
+            snapshot = Snapshot(repo, commit, self._metadata)
+            with self._lock:
+                self._snapshots[key] = snapshot
+                for old in [k for k in self._snapshots if k[0] == project and k != key]:
+                    del self._snapshots[old]
+                while len(self._snapshots) > MAX_SNAPSHOTS:
+                    self._snapshots.popitem(last=False)
+        return snapshot, self._histories.get(repo, commit)
+
+    # -- pages --------------------------------------------------------------------------------
+
+    def _render(self, template: str, language: Language, **values: Any) -> str:
+        defaults = {"view": None, "tab": None, "lead": None, "signing_in": template == "signin.html"}
+        return self._jinja.get_template(template).render(t=language, **{**defaults, **values})
+
+    def projects(self, language: Language) -> tuple[int, str]:
+        found = []
+        for project in self.memory.projects():
+            entry: dict[str, Any] = {"id": project, "name": project, "href": f"/p/{quote(project)}", "text": None,
+                                     "at": None, "mix": None, "tab": None}
+            try:
+                view = self.view(project, language)
+                entry.update(name=view.name, at=view.changed_at)
+                if view.adapter_error:
+                    entry["text"] = language("bad_adapter")
+                elif not view.adapter.pages:
+                    entry["text"] = language("no_adapter")
+                else:
+                    first = view.adapter.pages[0]
+                    entry["tab"] = view.words(first.title)
+                    entry["text"] = view.headline(first)[0] if not first.error else language("bad_page")
+                    if entry["text"] == entry["tab"]:  # no main message yet
+                        entry["tab"], entry["text"] = None, language("nothing")
+                    entry["mix"] = view.mix()
+            except Exception:  # noqa: BLE001 - one broken project must not hide the others
+                _log.exception("dashboard: project %s cannot be read", project)
+                entry["text"] = language("failed")
+            found.append(entry)
+        found.sort(key=lambda e: (-(e["at"] or 0), e["name"].casefold()))
+        now = language.now.timestamp()
+        recent = sum(1 for e in found if e["at"] and now - e["at"] < 2 * 86400)
+        if not found:
+            return 200, self._render("projects.html", language, title=language("no_projects"), lead=language("no_projects_help"), projects=[])
+        lead = language("projects_recent", recent=recent) if recent else None
+        return 200, self._render("projects.html", language, title=language("projects_n", len(found)), lead=lead, projects=found)
+
+    def first_page(self, project: str, language: Language) -> str:
+        """Address of the first page of a project."""
+
+        view = self.view(project, language)
+        return view.tabs[0]["href"]
+
+    def page(self, project: str, page_id: str, language: Language) -> tuple[int, str]:
+        view = self.view(project, language)
+        if page_id == "constitution":
+            return self._constitution(view)
+        page = next((p for p in view.adapter.pages if p.id == page_id), None)
+        if page is None:
+            if page_id == DOCUMENTS_PAGE:
+                return self._documents(view)
+            raise NotFoundError(page_id)
+        if page.error:
+            return 200, self._render("message.html", language, view=view, tab=page.id, title=language("bad_page"),
+                                     lead=language("bad_page_lead"), detail=page.error)
+        blocks = view.blocks(page)
+        title, lead = view.headline(page, blocks)
+        band = []
+        while blocks and blocks[0]["kind"] in _BAND_BLOCKS and not blocks[0]["side"]:
+            band.append(blocks.pop(0))
+        about = next(iter(view.reader.records(page.spec["about"])), None) if "about" in page.spec else None
+        return 200, self._render(
+            "page.html", language, view=view, tab=page.id, title=title, lead=lead,
+            band=[b for b in band if not b["empty"]], blocks=blocks, about=about,
+            facts=view.facts(about, page.spec.get("show") or ()) if about else [],
+        )
+
+    def _constitution(self, view: ProjectView) -> tuple[int, str]:
+        t = view.t
+        text = view.snapshot.text(CONSTITUTION_PATH)
+        if not text or not text.strip():
+            return 200, self._render("message.html", t, view=view, tab="constitution", title=t("constitution_none"),
+                                     lead=t("constitution_help"), detail=None)
+        html, parts = view.markdown.render(text, CONSTITUTION_PATH, title=True, law=True)
+        return 200, self._render("constitution.html", t, view=view, tab="constitution", title=t("constitution"),
+                                 lead=t("constitution_lead"), html=html, parts=parts, text_language=guess_language(text))
+
+    def _documents(self, view: ProjectView) -> tuple[int, str]:
+        t = view.t
+        missing = not view.adapter.pages
+        return 200, self._render(
+            "documents.html", t, view=view, tab=DOCUMENTS_PAGE, documents=view.documents(), missing=missing,
+            title=t("bad_adapter") if view.adapter_error else t("no_adapter") if missing else t("documents"),
+            lead=t("no_adapter_lead") if missing else t("documents_lead"), detail=view.adapter_error,
+        )
+
+    def document(self, project: str, path: str, language: Language) -> tuple[int, str]:
+        view = self.view(project, language)
+        address = view.address_of(path)
+        if address is None:
+            raise NotFoundError(path)
+        text = view.snapshot.text(path) or ""
+        html, _ = view.markdown.render(text, path)
+        return 200, self._render("document.html", language, view=view, tab=DOCUMENTS_PAGE, title=view.document_title(path),
+                                 html=html, at=view.history.touched.get(path), text_language=guess_language(text))
+
+    def item(self, project: str, artifact_id: str, language: Language) -> tuple[int, str]:
+        view = self.view(project, language)
+        record = view.reader.artifact(artifact_id)
+        if record is None:
+            raise NotFoundError(artifact_id)
+        record = view.best(record)
+        html, _ = view.markdown.render(record.body, record.path)
+        rows = view.reader.rows_inside(record)
+        progress = None
+        if rows:
+            progress = {"kind": "progress", "records": rows, "total": len(rows), "counts": view.reader.counts(rows), "empty": False}
+        told = view.reader.changes(reversed(view.history.by_artifact.get(artifact_id, [])))
+        return 200, self._render(
+            "item.html", language, view=view, tab=None, title=view.title(record), record=record, html=html,
+            progress=progress, rows=rows, facts=view.facts(record, [n for n in view.adapter.fields if n != "status"]),
+            path=list(reversed(view.reader.path_of(artifact_id))), told=told, text_language=guess_language(record.body),
+        )
+
+    def sign_in(self, language: Language, *, account: str | None, next_page: str, error: str | None = None,
+                notice: str | None = None) -> str:
+        """The page to enter. ``account`` is the address that starts the sign-in with an account."""
+
+        return self._render("signin.html", language, title=language("signin"), lead=language("signin_lead"),
+                            account=account, next_page=next_page, error=error and language(f"e_{error}"),
+                            notice=notice and language(notice))
+
+    def message(self, key: str, language: Language, status: int) -> tuple[int, str]:
+        return status, self._render("message.html", language, title=language(key), lead=language(f"{key}_lead"), detail=None)
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)

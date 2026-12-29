@@ -21,6 +21,87 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-29 - Limits of the dashboard
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-42 (S42-T06) / B-070.
+- Change: limits for texts, metadata, and records; one reading of a project at a time; 4 threads
+  of its own. `git_dulwich.py` compares folders by itself and keeps the last 16 in memory,
+  with the same result as dulwich (tested over random trees).
+- Contract impact: In an adapter, `where` accepts `meaning`; `meaning: null` selects the
+  records with no known status.
+- Flow impact: None for `/v1` and `/mcp`: the same answers as 1.3.0.
+
+### 2026-12-29 - Sign-in and sessions of the dashboard
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-42 (S42-T05) / B-070.
+- Change: `platform/dashboard_session.py` (new): sessions in memory, by the hash of a random
+  value, and the visit to the provider, kept in a signed cookie of 10 minutes.
+  `OAuthVerifier.sign_in` exchanges the code and checks the ID token with the keys of B-083 and
+  the client of the dashboard as audience. New option `--dashboard-client-id`.
+- Contract impact: In team mode, the pages exist and need a session. New routes `/signin`,
+  `/signin/token`, `/signin/account`, `/signin/callback`, and `/signout`. A session does not
+  open `/v1` or `/mcp`, and their credentials do not open the dashboard without the form.
+- Flow impact: Each request asks whether the member or the token is active. POST requests must
+  come from the same site (`Origin`). The start of the sign-in with an account is a link (GET),
+  because browsers apply `form-action` also to the redirects of the provider; it only sets
+  the cookie of the visit.
+
+### 2026-12-29 - Pages of the dashboard, and templates with an adapter
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-42 (S42-T04) / B-070.
+- Change: `platform/dashboard_text.py` (words in English and Portuguese, safe Markdown),
+  `dashboard_pages.py` (pages, over `ReadOnlyMemory`, which has no way to write),
+  `dashboard_web.py` (GET routes and security headers), and `platform/dashboard/` (Jinja2
+  templates, one style file, one script, and the fonts, under the SIL Open Font License).
+  The Scrum and Kanban templates (0.2.0) bring an adapter and a layout. In Kanban, each card is
+  a file in `cards/`, and `BOARD.md` only explains the format. The unused boundary
+  `platform/web.py` (`WebApplication`) was removed.
+- Contract impact: New routes `/`, `/p/...`, and `/_dashboard/...`, only in local mode until the
+  sign-in exists (S42-T05); `/v1` and `/mcp` do not change. The adapter, still a preview,
+  gained: `show` in a page and in a timeline, `rows` in a list, `label` in a source of rows, and
+  the order by `meaning`. `mdb validate` accepts, without a link from the constitution, the
+  artifacts that `.mdb/memory.yaml` declares, as the server already did.
+- Flow impact: Local mode has no sign-in, so the dashboard answers only to loopback names and
+  to that of `--public-url`; this stops another site that points its name to this machine.
+
+### 2026-12-29 - Data of the dashboard
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-42 (S42-T03) / B-070.
+- Change: `platform/dashboard_data.py` (new), which only reads. `Snapshot` holds the records of
+  one commit, so the numbers of a page agree. `HistoryCache` walks the first parents and keeps,
+  in memory, what each commit did to each artifact. `BlockReader` joins them with an adapter
+  and gives the data of each block. It does not use the SQLite projection.
+- Contract impact: None outside the adapter, still a preview: a source of artifacts may say
+  which fields name a record (`title`).
+- Flow impact: commit -> snapshot and history -> blocks -> pages (S42-T04). A history longer than
+  5,000 commits starts from the state before the oldest one read.
+
+### 2026-12-29 - Contract of the dashboard adapter, and IDs with several numbers
+
+- Status: active (the contract is a preview)
+- Owner: gresendesa
+- Context: SPR-2026-42 (S42-T02) / B-070, DEC-021 and DEC-023.
+- Change: `platform/dashboard_adapter.py` (new) checks and reads the adapter, a YAML
+  description without code: statuses with a meaning, sources of data, and pages made of
+  blocks. A page with a problem does not stop the others. `template_packages.py` takes the
+  folder `dashboard` of a template to the project. `platform/identity.py` is now the only
+  place with the pattern of the artifact IDs.
+- Contract impact: Command schema 1.7, additive: IDs such as `SPR-2026-41`, and `{year}` in
+  `id_format`. An `id_format` whose IDs no command would accept is now refused with
+  `invalid_request`. New optional field `dashboard` in the manifest, and options `--template`
+  and `--constitution` in `mdb import`, whose JSON has the new list `notes`. Optional
+  `planned_end` in the schema of a sprint.
+- Flow impact: template -> `mdb init` -> `<memory>/.mdb/` -> `mdb import` -> server. The
+  projection has version 2 and is rebuilt in the first read.
+
 ### 2026-12-29 - OAuth sign-in at `/mcp`
 
 - Status: active

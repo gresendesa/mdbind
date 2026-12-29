@@ -29,10 +29,10 @@ from mdbind import composer, graph_queries
 from mdbind.parser import ParseError, metadata_yaml, parse_text, section_lines
 
 from .git import GitRepository, NotFoundError
+from .identity import artifact_type, is_artifact_id
 from .parsed_files import ParsedFileCache
 from .validation import _materialize, read_tree
 
-_ARTIFACT_ID = re.compile(r"^[A-Z][A-Z0-9]*-[0-9]+$")
 REGEX_BUDGET_SECONDS = 2.0
 MAX_TREE_CHARS = 2_000_000  # about 15,000 nodes
 MAX_TREE_LEVELS = 100  # building and writing the nested result are recursive
@@ -178,9 +178,9 @@ def _split_uri(uri: str, layout_types: Mapping[str, Any]) -> tuple[str, str]:
     """Relative path and section ID for ``path.md#id`` or a bare artifact ID."""
 
     if "#" not in uri:
-        if not _ARTIFACT_ID.match(uri):
+        if not is_artifact_id(uri):
             raise GraphReadError("invalid_request", "uri must be 'path.md#section-id' or an artifact ID")
-        prefix = uri.rsplit("-", 1)[0]
+        prefix = artifact_type(uri)
         cfg = layout_types.get(prefix)
         if not cfg:
             raise GraphReadError("not_found", f"unknown artifact type '{prefix}'")

@@ -1,2 +1,3 @@
 include llms.txt
 recursive-include src/mdbind/templates *
+recursive-include src/mdbind/platform/dashboard *

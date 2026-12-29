@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block band %}
+{% for b in band %}
+{% if b.kind == "text" %}<div class="lead md">{{ b.html }}</div>{% else %}{{ ui.track(b) }}{% endif %}
+{% endfor %}
+{% if facts %}<p class="facts">{% for label, value in facts %}<span>{{ label }}: <b>{{ value }}</b></span>{% endfor %}</p>{% endif %}
+{% if about %}<p class="facts"><a href="{{ item_address(view.id, about.id) }}">{{ t("full_record") }}</a></p>{% endif %}
+{% endblock %}
+{% block main %}
+{% set side = blocks|selectattr("side")|list %}
+{% if side %}
+<div class="cols"><div>{% for b in blocks if not b.side %}{{ ui.block(b) }}{% endfor %}</div>
+<div>{% for b in side %}{{ ui.block(b) }}{% endfor %}</div></div>
+{% else %}
+{% for b in blocks %}
+{% if b.kind == "bars" %}{% if loop.first or blocks[loop.index0 - 1].kind != "bars" %}<div class="pair">{% endif %}{{ ui.block(b) }}{% if loop.last or blocks[loop.index].kind != "bars" %}</div>{% endif %}
+{% else %}{{ ui.block(b) }}{% endif %}
+{% endfor %}
+{% endif %}
+{% endblock %}

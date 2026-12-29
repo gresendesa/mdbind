@@ -1,10 +1,11 @@
 name: smd-kanban
-version: "0.1.0"
+version: "0.2.0"
 description: Kanban template package for continuous flow-based AI-operated memory.
 author: MdBind maintainers
 template_engine: jinja2
 smd_version: "0.1.0"
 memory_root: kanban
+dashboard: dashboard
 instructions:
   - kanban/instructions/LLM.md
 variables:

@@ -51,6 +51,15 @@ class TemplatePackage:
     instructions: list[str]
     variables: list[TemplatePackageVariable]
     memory_root: str | None = None
+    dashboard: str | None = None  # folder with the adapter and the layout (B-070)
+
+
+@dataclass(frozen=True)
+class TemplateDashboard:
+    """What a template gives to the dashboard and to the Memory Server, already checked."""
+
+    adapter: bytes  # .mdb/dashboard/adapter.yaml, with the name and version of the template
+    layout: bytes  # .mdb/memory.yaml
 
 
 @dataclass(frozen=True)
@@ -301,6 +310,11 @@ def init_from_template_package(
         full_context.setdefault("template_profile", template_profile)
         full_context.setdefault("lang", lang)
         rendered = _render_package_files(extracted, package, full_context, lang=lang)
+        dashboard = _load_dashboard(extracted, package)
+        if dashboard is not None:
+            meta = Path(package.memory_root or actual_memory_root) / ".mdb"  # beside the files of the template
+            rendered.append(RenderedFile(meta / "memory.yaml", dashboard.layout.decode("utf-8")))
+            rendered.append(RenderedFile(meta / "dashboard" / "adapter.yaml", dashboard.adapter.decode("utf-8")))
         _prevent_unapproved_overwrites(target_root, rendered, force=force)
         write_rendered_files(target_root, rendered)
 
@@ -330,6 +344,55 @@ def init_from_template_package(
         )
 
 
+def _load_dashboard(root: Path, package: TemplatePackage) -> TemplateDashboard | None:
+    """Read and check the dashboard folder of an extracted package. It is copied, never rendered."""
+
+    if package.dashboard is None:
+        return None
+    from mdbind.platform.dashboard_adapter import AdapterError, check_adapter, load_adapter, stamp_template
+    from mdbind.platform.store import check_layout
+
+    folder = root / package.dashboard
+    content: dict[str, bytes] = {}
+    for name in ("adapter.yaml", "layout.yaml"):
+        if not (folder / name).is_file():
+            raise TemplatePackageError(f"The dashboard folder '{package.dashboard}' must include {name}.")
+        content[name] = (folder / name).read_bytes()
+    raw, layout = content["adapter.yaml"], content["layout.yaml"]
+    if problems := check_adapter(raw):
+        raise TemplatePackageError(f"Invalid dashboard adapter: {'; '.join(problems[:5])}")
+    try:
+        layout_data = yaml.safe_load(layout.decode("utf-8"))
+    except (UnicodeDecodeError, yaml.YAMLError) as exc:
+        raise TemplatePackageError(f"Invalid dashboard layout.yaml: {exc}") from exc
+    if problems := check_layout(layout_data):
+        raise TemplatePackageError(f"Invalid dashboard layout.yaml: {'; '.join(problems[:5])}")
+    wanted = {s["artifacts"] for s in load_adapter(raw).sources.values() if "artifacts" in s}
+    if missing := sorted(wanted - set(layout_data["artifact_types"])):
+        raise TemplatePackageError(f"The dashboard adapter shows types that layout.yaml does not have: {', '.join(missing)}")
+    try:
+        return TemplateDashboard(stamp_template(raw, package.name, package.version), layout)
+    except AdapterError as exc:
+        raise TemplatePackageError(f"Invalid dashboard adapter: {exc}") from exc
+
+
+def read_template_dashboard(source: Path) -> TemplateDashboard:
+    """Adapter and layout of a template: a signed package, or the folder of a template of MdBind."""
+
+    source = source.resolve()
+    if source.is_dir():
+        dashboard = _load_dashboard(source, _read_manifest(source))
+    else:
+        with TemporaryDirectory() as tmp:
+            extracted = Path(tmp)
+            package = _extract_package(source, extracted)
+            _verify_checksum_signature(extracted)
+            dashboard = _load_dashboard(extracted, package)
+    if dashboard is None:
+        raise TemplatePackageError("This template has no dashboard adapter.")
+    return dashboard
+
+
 def pack_template_package(
     source_dir: Path,
     output_path: Path,
@@ -341,6 +404,10 @@ def pack_template_package(
     output_path = output_path.resolve()
     manifest = _read_pack_manifest(source_dir)
     _validate_output_path(source_dir, output_path, force=force)
+    try:
+        _load_dashboard(source_dir, _read_manifest(source_dir))
+    except TemplatePackageError as exc:
+        raise TemplatePackagePackError(str(exc)) from exc
 
     source_files = _collect_source_files(source_dir)
     checksummed_files = [file for file in source_files if file.as_posix() != SIGNATURE_FILE]
@@ -603,6 +670,12 @@ def _read_manifest(root: Path) -> TemplatePackage:
     if memory_root is not None:
         memory_root = str(memory_root)
 
+    dashboard = data.get("dashboard")
+    if dashboard is not None:
+        if not isinstance(dashboard, str) or not dashboard.strip():
+            raise TemplatePackageError("Template manifest field 'dashboard' must be the name of a folder.")
+        _assert_safe_relative(dashboard, "Dashboard folder")
+
     return TemplatePackage(
         name=name,
         version=version,
@@ -610,6 +683,7 @@ def _read_manifest(root: Path) -> TemplatePackage:
         instructions=instructions,
         variables=variables,
         memory_root=memory_root,
+        dashboard=dashboard,
     )
 
 

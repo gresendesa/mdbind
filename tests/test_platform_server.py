@@ -67,7 +67,7 @@ def test_health_and_schema(local):
     client, _ = local
     health = client.get("/v1/health").json()
     assert health["status"] == "ok" and health["mode"] == "local"
-    assert health["schema_version"] == COMMAND_SCHEMA_VERSION == "1.6"
+    assert health["schema_version"] == COMMAND_SCHEMA_VERSION == "1.7"
     schema = client.get("/v1/schema").json()
     assert {"artifact.list", "memory.search", "artifact.create"} <= set(schema["commands"])
 

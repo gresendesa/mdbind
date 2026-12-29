@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block main %}
+<section class="lw">
+<nav class="toc" aria-label="{{ t("contents") }}">
+{% if parts|length > 1 %}<details open data-phone-closed><summary>{{ t("contents") }}</summary>
+{% for id, name in parts %}<a href="#{{ id }}"{% if text_language %} lang="{{ text_language }}"{% endif %}>{{ name }}</a>
+{% endfor %}</details>{% endif %}
+</nav>
+<article class="law"{% if text_language %} lang="{{ text_language }}"{% endif %}>{{ html }}</article>
+</section>
+{% endblock %}

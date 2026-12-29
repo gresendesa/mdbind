@@ -8,19 +8,47 @@ created: "{{ created_at }}"
 last_updated: "{{ updated_at }}"
 ```
 
-Welcome to the flow-based project board.
+Each card is one file in `cards/`, such as `cards/C-001.md`. The board is made from
+those files: there is no list to keep here.
+
+## Card
+
+````markdown
+# C-001 - Title of the card
+
+```yaml
+section: C-001
+record_type: card
+title: Title of the card
+status: todo
+owner: Name of the person
+created: "2026-01-31"
+last_updated: "2026-01-31"
+```
+
+## Description
+
+What must be done, and why.
+````
 
 ## Columns
 
-### To Do
-- [ ] Implement core models
-- [ ] Set up basic configuration
+The `status` of a card is its column. The limits of work in progress are in the
+constitution: [@ref: flow](CONSTITUTION.md#constitution.flow).
 
-### In Progress
-- [ ] Initialize workspace memory
+| Status | Column |
+|--------|--------|
+| `backlog` | Pending request, not chosen yet |
+| `todo` | Chosen, waiting to start |
+| `doing` | In progress |
+| `blocked` | Stopped; write the reason in `reason` |
+| `done` | Finished and validated |
+| `dropped` | Will not be done |
 
-### Blocked
-*(None)*
+## How to work with cards
 
-### Done
-*(None)*
+- Memory Server: `artifact.create` with the type `C`, then `artifact.update` to change `status`.
+- Without a server: create the file with the next number, then
+  `mdb metadata update cards/C-001.md#C-001 --set status=doing`.
+- Change only the status of the card that moved. Git keeps the dates, and the dashboard
+  uses them to tell how long each card stayed in each column.

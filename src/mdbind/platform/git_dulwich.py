@@ -9,7 +9,10 @@ adapter retries until a deadline and then raises :class:`RefLockedError`.
 from __future__ import annotations
 
 import re
+import stat
+import threading
 import time
+from collections import OrderedDict
 from pathlib import Path
 from typing import Callable, Sequence
 
@@ -37,6 +40,7 @@ from .git import (
 
 _FILE_MODE = 0o100644
 _TREE_MODE = 0o040000
+_KEPT_FOLDERS = 16
 _REVISION = re.compile(r"([A-Za-z0-9_][A-Za-z0-9._/-]{0,199})((?:~\d{0,9}){0,20})")
 
 
@@ -101,6 +105,8 @@ class DulwichGitRepository:
         if not self._repo.bare:
             raise NotFoundError(f"memory repositories must be bare: {self._path}")
         self._lock_timeout = lock_timeout
+        self._folders: OrderedDict[bytes, dict[bytes, tuple[int, bytes]]] = OrderedDict()
+        self._folders_lock = threading.Lock()
         self._clock = clock
 
     @classmethod
@@ -208,10 +214,10 @@ class DulwichGitRepository:
 
     def read_blob(self, commit_sha: str, path: str) -> Blob:
         tree_id = self._commit(commit_sha).tree
+        sha = tree_id
         try:
-            mode, sha = tree_lookup_path(
-                self._repo.object_store.__getitem__, tree_id, path.strip("/").encode()
-            )
+            for name in filter(None, path.split("/")):
+                _mode, sha = self._entries(sha)[name.encode()]
         except (KeyError, NotTreeError) as exc:
             raise NotFoundError(f"path not found at {commit_sha[:12]}: {path}") from exc
         obj = self._repo.object_store[sha]
@@ -426,11 +432,39 @@ class DulwichGitRepository:
         return self._changed_paths(previous, self._commit(commit_sha))
 
     def _changed_paths(self, previous: str | None, new: Commit) -> tuple[str, ...]:
-        old_tree = self._commit(previous).tree if previous else None
-        changes = self._repo.object_store.tree_changes(old_tree, new.tree)
-        paths = set()
-        for (old_path, new_path), _modes, _shas in changes:
-            for p in (old_path, new_path):
-                if p is not None:
-                    paths.add(p.decode())
+        paths: set[str] = set()
+        self._compare(self._commit(previous).tree if previous else None, new.tree, b"", paths)
         return tuple(sorted(paths))
+
+    def _entries(self, tree_id: bytes) -> dict[bytes, tuple[int, bytes]]:
+        """``name -> (mode, id)`` of one folder. The last ones are kept: neighbor commits share most of them."""
+
+        with self._folders_lock:
+            found = self._folders.get(tree_id)
+            if found is not None:
+                self._folders.move_to_end(tree_id)
+                return found
+        tree = self._repo.object_store[tree_id]
+        if not isinstance(tree, Tree):
+            raise NotTreeError(tree_id)
+        found = {e.path: (e.mode, e.sha) for e in tree.iteritems()}
+        with self._folders_lock:
+            self._folders[tree_id] = found
+            while len(self._folders) > _KEPT_FOLDERS:
+                self._folders.popitem(last=False)
+        return found
+
+    def _compare(self, old: bytes | None, new: bytes | None, prefix: bytes, paths: set[str]) -> None:
+        """Add to ``paths`` the files that differ between two folders."""
+
+        if old == new:
+            return
+        before = self._entries(old) if old else {}
+        after = self._entries(new) if new else {}
+        for name in {name for name, _ in before.items() ^ after.items()}:
+            sides = before.get(name), after.get(name)
+            folders = [side[1] if side and stat.S_ISDIR(side[0]) else None for side in sides]
+            if any(side and not folder for side, folder in zip(sides, folders)):
+                paths.add((prefix + name).decode())
+            if any(folders):
+                self._compare(folders[0], folders[1], prefix + name + b"/", paths)

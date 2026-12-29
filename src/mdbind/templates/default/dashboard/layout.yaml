@@ -1,0 +1,13 @@
+# Types of record of this memory: one file for each backlog item and for each sprint.
+layout_version: 1
+artifact_types:
+  B:
+    directory: backlog
+    id_format: "B-{n:03d}"
+    record_type: backlog-item
+    initial_status: todo
+  SPR:
+    directory: sprints
+    id_format: "SPR-{year}-{n:02d}"
+    record_type: sprint
+    initial_status: planned

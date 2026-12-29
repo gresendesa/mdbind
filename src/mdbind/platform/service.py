@@ -54,7 +54,15 @@ from .git import (
     Signature,
 )
 from .graph_reads import GraphCache, GraphReadError, read_section, run_graph_read
-from .identity import ArtifactIdentity, MemoryIdentity, RepositoryIdentity
+from .identity import (
+    ArtifactIdentity,
+    MemoryIdentity,
+    RepositoryIdentity,
+    artifact_series,
+    artifact_type,
+    check_id_format,
+    is_artifact_id,
+)
 from .markdown_doc import append_to_section, replace_section, section_map, split_sections
 from .parsed_files import ParsedFileCache
 from .projection_sqlite import ProjectionQueryError, ProjectionRegistry
@@ -277,7 +285,7 @@ class MemoryCommandService:
         target = data.get("uri", "")
         fragment = target.rpartition("#")[2] if "#" in target else ""
         identities = (
-            (self._identity(project, fragment),) if re.match(r"^[A-Z][A-Z0-9]*-[0-9]+$", fragment) else ()
+            (self._identity(project, fragment),) if is_artifact_id(fragment) else ()
         )
         return CommandResult(
             command=request.name,
@@ -489,7 +497,7 @@ class MemoryCommandService:
         return types[prefix]
 
     def _artifact_path(self, repo: GitRepository, commit: str, artifact_id: str) -> str:
-        prefix = artifact_id.rsplit("-", 1)[0]
+        prefix = artifact_type(artifact_id)
         types = self._layout(repo, commit)
         if prefix not in types:
             raise NotFoundError(f"unknown artifact type '{prefix}'")
@@ -501,7 +509,15 @@ class MemoryCommandService:
         directory = cfg["directory"].strip("/")
         id_format = cfg.get("id_format", prefix + "-{n:03d}")
 
-        pattern = re.compile(rf"^{re.escape(prefix)}-(\d+)\.md$")
+        try:
+            check_id_format(prefix, id_format)
+        except ValueError as exc:
+            raise InvalidRequest(str(exc)) from exc
+        today = self._today()
+        id_format = id_format.replace("{year}", today[:4])
+        series = artifact_series(id_format)  # the numbers restart each year when the format has it
+
+        pattern = re.compile(rf"^{re.escape(series)}-(\d+)\.md$")
         highest = 0
         for entry in repo.list_tree(head, directory):
             match = pattern.match(entry.path.rsplit("/", 1)[-1])
@@ -511,11 +527,10 @@ class MemoryCommandService:
             counters = yaml.safe_load(repo.read_blob(head, ID_COUNTERS_PATH).data) or {}
         except NotFoundError:
             counters = {}
-        number = max(highest, int(counters.get(prefix, 0))) + 1
+        number = max(highest, int(counters.get(series, 0))) + 1
         artifact_id = id_format.format(n=number)
-        counters[prefix] = number
+        counters[series] = number
 
-        today = self._today()
         metadata: dict[str, Any] = {"section": artifact_id}
         if cfg.get("schema"):
             metadata["schema"] = cfg["schema"]

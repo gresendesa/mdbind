@@ -1,0 +1,192 @@
+{# Signs, lists, and the blocks of the interface. No name of a method appears here. #}
+{% macro sign(meaning) %}
+{% set m = meaning or "unknown" %}
+<svg class="ic {{ m }}" viewBox="0 0 20 20" aria-hidden="true">
+{%- if m == "done" %}<circle cx="10" cy="10" r="9" fill="currentColor"/><path class="ck" d="m5.8 10.4 2.8 2.8 5.6-6" fill="none" stroke-width="2.2"/>
+{%- elif m == "active" %}<circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M10 5a5 5 0 0 1 0 10z" fill="currentColor"/>
+{%- elif m == "blocked" %}<path d="M6 1h8l5 5v8l-5 5H6l-5-5V6z" fill="currentColor"/><path class="ck" d="M5.5 10h9" stroke-width="2.6"/>
+{%- elif m == "dropped" %}<circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M6 10h8" stroke="currentColor" stroke-width="2.2"/>
+{%- elif m == "waiting" %}<circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/>
+{%- else %}<circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-dasharray="3 3"/>{% endif -%}
+</svg>
+{%- endmacro %}
+
+{% macro tag(meaning, text) %}<span class="tag">{{ sign(meaning) }}{{ text }}</span>{% endmacro %}
+
+{% macro name(record) %}{% if record.id in view.snapshot.artifacts %}{{ view.link(record) }}{% else %}{{ view.title(record) }}{% endif %}{% endmacro %}
+
+{% macro facts(pairs) %}{% for label, value in pairs %}{% if not loop.first %}, {% endif %}{{ label|lower }}: {{ value }}{% endfor %}{% endmacro %}
+
+{% macro empty(b, text=None) %}<div class="info"><p>{{ b.empty_text or text or t("nothing") }}</p></div>{% endmacro %}
+
+
+{% macro counts(b) %}
+<div class="big">
+<span><b>{{ t("of", b.counts.done, total=b.total) }}</b>{{ t("p_done", b.counts.done) }}</span>
+{% for m in ["active", "blocked", "waiting", "dropped", "unknown"] if b.counts[m] %}
+<span><b>{{ b.counts[m] }}</b>{{ t("p_" ~ m) }}</span>
+{% endfor %}
+</div>
+{% endmacro %}
+
+{% macro track(b) %}
+{% if b.total <= 40 %}
+<div class="track" aria-hidden="true">
+{% for m in ["done", "active", "blocked", "waiting", "dropped", "unknown"] %}
+{% for r in b.records if (r.meaning or "unknown") == m %}<i class="{{ m }}" title="{{ r.id }}: {{ view.status(r) }}">{% if m not in ("waiting", "unknown") %}{{ sign(m) }}{% endif %}</i>
+{% endfor %}{% endfor %}
+</div>
+{% else %}<div class="onband">{{ mix(b) }}</div>{% endif %}
+{{ counts(b) }}
+{% endmacro %}
+
+{% macro mix(b) %}
+<svg class="mix" aria-hidden="true">
+{% set ns = namespace(x=0) %}
+{% for m in ["done", "active", "blocked", "waiting", "dropped", "unknown"] if b.counts[m] %}
+{% set part = b.counts[m] / b.total * 100 %}
+<rect class="{{ m }}" x="{{ "%.3f"|format(ns.x) }}%" width="{{ "%.3f"|format(part) }}%" height="20"/>
+{% set ns.x = ns.x + part %}
+{% endfor %}
+</svg>
+{% endmacro %}
+
+{% macro row_list(records, show) %}
+<ul class="l">
+{% for r in records %}
+<li>{{ sign(r.meaning) }}<div>{{ view.title(r) }}<div class="s">{{ view.status(r) }}, {{ r.id }}</div></div>
+<span class="s r">{{ facts(view.facts(r, show)) }}</span></li>
+{% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro list_items(items, spec) %}
+<ul class="l">
+{% for i in items %}{% set r = i.record %}
+<li>{{ sign(r.meaning) }}<div>{{ name(r) }}<div class="s">{{ view.status(r) }}, {{ r.id }}
+{%- if "waits_for" in spec %}.
+{% if i.waits %}{{ t("waits") }} {% for w in i.waits %}{% if not loop.first %}; {% endif %}<span class="u">{{ view.link(w) }}</span> ({{ view.status(w)|lower }}){% endfor %}
+{% elif i.unknown %}{{ t("waits_unknown", ids=i.unknown|join(", ")) }}
+{% elif r.meaning == "waiting" %}{{ t("can_start") }}{% endif %}
+{% endif %}</div></div>
+<span class="s r">
+{%- if i.rows and i.rows.total %}{{ t("rows_done", i.rows.done, total=i.rows.total, what=view.rows_word(r.id, i.rows.total)) }}{% endif %}
+{{ facts(view.facts(r, spec.get("show", []))) }}</span></li>
+{% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro block_list(b) %}
+{% if b.empty %}{{ empty(b) }}{% endif %}
+{% for g in b.groups %}
+{% if "group_by" in b.spec %}<h{{ 3 if b.title else 2 }} class="g">{{ view.field_label(b.spec.group_by) }}: {{ view.field_value(b.spec.group_by, g.value) }} <small>{{ t("items", g["items"]|length) }}</small></h{{ 3 if b.title else 2 }}>{% endif %}
+{{ list_items(g["items"][:SHOWN.list], b.spec) }}
+{% if g["items"]|length > SHOWN.list %}<details><summary>{{ t("more", g["items"]|length - SHOWN.list) }}</summary>{{ list_items(g["items"][SHOWN.list:], b.spec) }}</details>{% endif %}
+{% endfor %}
+{% endmacro %}
+
+{% macro block_progress(b) %}{% if b.empty %}{{ empty(b) }}{% else %}{{ mix(b) }}{{ counts(b) }}{% endif %}{% endmacro %}
+
+{% macro block_number(b) %}
+{% if b.empty %}{{ empty(b) }}{% else %}<p class="big"><span><b>{% if b.total is not none %}{{ t("of", b.value, total=b.total) }}{% else %}{{ b.value }}{% endif %}</b>{{ view.words(b.spec.label, b.value) }}</span></p>{% endif %}
+{% endmacro %}
+
+{% macro card(i, spec, closed) %}{% set r = i.record %}
+<a class="card" href="{{ item_address(view.id, r.id) }}"><b>{{ view.title(r) }}</b>
+{% for f in spec.get("show", []) if r.fields.get(f) not in (none, "", []) %}<span class="s"><span class="skip">{{ view.field_label(f) }}: </span>{{ view.field_value(f, r.fields[f])|striptags }}</span>{% endfor %}
+{% if i.stale %}<span class="old">{{ t("stale", i.days) }}</span>{% elif closed and i.days is not none %}<span class="s">{{ t("today") if i.days <= 0 else t("days_ago", i.days) }}</span>{% endif %}
+</a>
+{% endmacro %}
+
+{% macro block_board(b) %}
+{% if b.empty %}{{ empty(b) }}{% else %}
+{% if not b.limits_readable %}<div class="warn"><p>{{ t("limits_unreadable", file=b.spec.limits.file) }}</p></div>{% endif %}
+<div class="board" tabindex="0" role="region" aria-label="{{ b.title or t("work") }}">
+{% for c in b.columns %}{% set closed = c.meaning in ("done", "dropped") %}{% set first = SHOWN.closed if closed else SHOWN.list %}
+<div><h2>{{ sign(c.meaning) }}{{ view.status(c.status) }}<span>{{ c["items"]|length }}</span></h2>
+<div class="lim{% if c.over %} over{% endif %}">{% if c.over %}{{ t("over_limit", c.limit) }}{% elif c.limit %}{{ t("limit", c.limit) }}{% elif closed and c["items"]|length > first %}{{ t("latest", first) }}{% endif %}</div>
+{% for i in c["items"][:first] %}{{ card(i, b.spec, closed) }}{% endfor %}
+{% if c["items"]|length > first %}<details><summary>{{ t("more", c["items"]|length - first) }}</summary>{% for i in c["items"][first:] %}{{ card(i, b.spec, closed) }}{% endfor %}</details>{% endif %}
+</div>
+{% endfor %}
+</div>
+{% if b.unplaced %}<h3 class="g">{{ t("unplaced") }} <small>{{ t("items", b.unplaced|length) }}</small></h3>{{ row_list(b.unplaced, []) }}{% endif %}
+{% endif %}
+{% endmacro %}
+
+{% macro timeline_item(i, show) %}{% set r = i.record %}{% set extra = view.facts(r, show) %}
+<details><summary><span>{{ view.title(r) }}<span class="s">{{ r.id }}{% if i.date %}, {{ t.ago(i.date) }}{% endif %}{% for label, value in extra %}, {{ value }}{% endfor %}</span></span></summary>
+<div class="md">{% if r.body.strip() %}{{ view.markdown.render(r.body, r.path, title=True)[0] }}{% else %}<p>{{ t("nothing") }}</p>{% endif %}
+{% if r.id in view.snapshot.artifacts %}<p>{{ view.link(r) }}</p>{% endif %}</div></details>
+{% endmacro %}
+
+{% macro block_timeline(b) %}
+{% if b.empty %}{{ empty(b) }}{% endif %}
+{% for i in b["items"][:SHOWN.timeline] %}{{ timeline_item(i, b.spec.get("show", [])) }}{% endfor %}
+{% for r in b.undated %}{{ timeline_item({"record": r, "date": none}, b.spec.get("show", [])) }}{% endfor %}
+{% if b["items"]|length > SHOWN.timeline %}<p class="s">{{ t("showing", SHOWN.timeline, total=b["items"]|length) }}</p>{% endif %}
+{% endmacro %}
+
+{% macro block_bars(b) %}
+{% if b.empty %}{{ empty(b, t("bars_none_weeks") if b.bars else t("bars_none")) }}{% else %}
+{% set top = [b.bars|map(attribute="value")|max, 1]|max %}
+<div class="rows">
+{% for x in b.bars[:30] %}
+<div class="row"><span>{% if "record" in x %}{{ name(x.record) }}{% elif x.get("current") %}{{ t("this_week") }}{% else %}{{ t("week_of", date=t.short_date(x.week)) }}{% endif %}</span>
+<span class="p"><svg class="bar{% if x.get("current") %} now{% endif %}" width="{{ "%.2f"|format(x.value / top * 85) }}%" height="20" aria-hidden="true"><rect width="100%" height="20" rx="3"/></svg><b>{{ x.value }}</b></span></div>
+{% endfor %}
+</div>
+{% if b.bars|length > 30 %}<p class="s">{{ t("showing", 30, total=b.bars|length) }}</p>{% endif %}
+{% endif %}
+{% if b.unknown %}<p class="s">{{ t("bars_unknown", b.unknown) }}</p>{% endif %}
+{% endmacro %}
+
+{% macro changes(told, own=False) %}
+<ul class="ch">
+{% for x in told %}{% for line in view.tell(x) %}
+<li>{% if not own %}{% if x.record %}{{ view.link(view.best(x.record)) }}{% else %}{{ x.change.id }}{% endif %} {% endif %}<span{% if own %} class="cap"{% endif %}>{{ line }}</span>
+<div class="s">{{ t.ago(x.change.at) }}, {{ t("by") }} {{ x.change.author }}</div></li>
+{% endfor %}{% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro block_changes(b) %}
+{% if not b["items"] and not b.texts %}<p>{{ b.empty_text or t("no_changes", b.days) }}</p>{% endif %}
+{% if b["items"] %}{{ changes(b["items"][:SHOWN.changes]) }}{% endif %}
+{% if b["items"]|length > SHOWN.changes %}<details><summary>{{ t("more", b["items"]|length - SHOWN.changes) }}</summary>{{ changes(b["items"][SHOWN.changes:200]) }}</details>{% endif %}
+{% if b.texts %}<p class="s">{{ t("texts", b.texts) }}</p>{% endif %}
+{% endmacro %}
+
+{% macro block_people(b) %}
+{% if b.empty %}{{ empty(b, t("people_none")) }}{% endif %}
+{% for p in b.people %}
+<h{{ 3 if b.title else 2 }} class="g">{{ p.name }} <small>{{ t("items", p.records|length) }}</small></h{{ 3 if b.title else 2 }}>
+<ul class="l">{% for r in p.records %}<li>{{ sign(r.meaning) }}<div>{{ name(r) }}<div class="s">{{ view.status(r) }}, {{ r.id }}</div></div><span></span></li>{% endfor %}</ul>
+{% endfor %}
+{% if b.nobody %}<div class="info after"><p>{{ t("nobody", b.nobody) }}</p></div>{% endif %}
+{% endmacro %}
+
+{% macro block_deadline(b) %}
+{% if b.empty %}<p>{{ b.empty_text }}</p>{% else %}
+<p>{% if b.end %}<b>{% if b.days_left > 0 %}{{ t("d_left", b.days_left) }}{% elif b.days_left == 0 %}{{ t("d_today") }}{% else %}{{ t("d_late", -b.days_left) }}{% endif %}.</b>{% else %}{{ t("d_unknown") }}{% endif %}{{ " " }}
+{%- if b.past_days %}{% set days = b.past_days|sort %}{{ t("d_past", days|length, mid=t.up_to(days[(days|length - 1) // 2]), max=t.duration(days[-1])) }}{% endif %}</p>
+{% if b.started %}<p>{{ t("d_started") }} {{ t.ago(b.started) }}.</p>{% endif %}
+{% endif %}
+{% endmacro %}
+
+{% macro block_text(b) %}{% if b.empty %}<p>{{ b.empty_text or t("nothing") }}</p>{% else %}<div class="md">{{ b.html }}</div>{% endif %}{% endmacro %}
+{% macro block_document(b) %}{% if b.empty %}{{ empty(b) }}{% else %}<div class="md">{{ b.html }}</div>{% endif %}{% endmacro %}
+
+{% macro block(b) %}
+{% set default = t("changes", b.days) if b.kind == "changes" else None %}
+{% if b.kind == "alert" %}
+{% if not b.empty %}<section><div class="warn">{% if b.title %}<h2>{{ b.title }}</h2>{% endif %}<p>{{ view.words(b.spec.text, b.value) }}</p></div></section>{% endif %}
+{% elif b.kind == "deadline" %}
+{% if not b.empty or b.empty_text %}<section><div class="warn">{% if b.title %}<h2>{{ b.title }}</h2>{% endif %}{{ block_deadline(b) }}</div></section>{% endif %}
+{% else %}
+<section>{% if b.title or default %}<h2>{{ b.title or default }}</h2>{% endif %}
+{{ {"list": block_list, "progress": block_progress, "number": block_number, "board": block_board, "timeline": block_timeline,
+    "bars": block_bars, "changes": block_changes, "people": block_people, "text": block_text, "document": block_document}[b.kind](b) }}
+</section>
+{% endif %}
+{% endmacro %}

@@ -187,7 +187,7 @@
 <rect x="1580" y="262" width="400" height="46" rx="8" fill="#ffffff" stroke="#2e7d4f" stroke-width="1.5"/>
 <text x="1592" y="281" font-size="14" fill="#2e7d4f" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb serve</text>
 <text x="1968" y="280" font-size="10.5" fill="#2e7d4f" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">keeps running</text>
-<text x="1592" y="299" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Starts the server: HTTP and MCP</text>
+<text x="1592" y="299" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Starts the server: HTTP, MCP, and dashboard</text>
 <rect x="1335" y="362" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
 <text x="1440" y="386" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Move a memory</text>
 <rect x="1580" y="332" width="400" height="46" rx="8" fill="#ffffff" stroke="#7b3fa0" stroke-width="1.5"/>

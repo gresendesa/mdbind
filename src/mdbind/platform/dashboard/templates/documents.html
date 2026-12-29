@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% macro all() %}
+{% if documents %}<ul class="l plain">
+{% for d in documents %}<li><div><a href="{{ d.href }}">{{ d.title }}</a><div class="s">{{ d.path }}{% if d.at %}, {{ t("updated")|lower }} {{ t.ago(d.at) }}{% endif %}</div></div></li>
+{% endfor %}</ul>{% else %}<div class="info"><p>{{ t("documents_none") }}</p></div>{% endif %}
+{% endmacro %}
+{% block main %}
+{% if missing %}
+<div class="cols"><section><h2>{{ t("documents") }}</h2>{{ all() }}</section>
+<section><div class="info">{% if detail %}<p><code>{{ detail }}</code></p>{% else %}<h2>{{ t("no_adapter_title") }}</h2><p>{{ t("no_adapter_help") }}</p>{% endif %}</div></section></div>
+{% else %}<section>{{ all() }}</section>{% endif %}
+{% endblock %}

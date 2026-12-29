@@ -400,7 +400,7 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 
 ### SPR-2026-42
 
-- Status: todo (plan approved by the PO)
+- Status: doing (S42-T01 to T04 done)
 - Focus: Read-only dashboard for people, with an adapter for each template - B-070
 - PO Priority of items: B-070 = 1 (critical)
 - Sprint risk: medium (weighted average 2.29)

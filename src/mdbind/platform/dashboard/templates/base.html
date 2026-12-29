@@ -1,0 +1,42 @@
+{% import "parts.html" as ui with context %}
+<!DOCTYPE html>
+<html lang="{{ t.code }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{ title|striptags }}{% if view %} - {{ view.name }}{% endif %} - MdBind</title>
+<link rel="icon" href="/_dashboard/icon.svg?v={{ version }}" type="image/svg+xml">
+<link rel="stylesheet" href="/_dashboard/dashboard.css?v={{ version }}">
+<script src="/_dashboard/dashboard.js?v={{ version }}" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">{{ t("skip") }}</a>
+<div id="page">
+<header class="band"><div class="w">
+<div class="top">
+{% if signing_in %}<b>MdBind</b>{% else %}<a href="/"><b>{{ t("projects") }}</b></a>{% endif %}
+{% if view %}<span aria-hidden="true">/</span><b title="{{ view.name }}">{{ view.name }}</b>{% endif %}
+<span class="sp"></span>
+<a href="{% if signing_in %}/signin?next={{ next_page|urlencode|replace("/", "%2F") }}&amp;{% else %}?{% endif %}lang={{ t.other[0] }}" lang="{{ t.other[0] }}" hreflang="{{ t.other[0] }}" rel="nofollow">{{ t.other[1] }}</a>
+{% if t.user %}<form method="post" action="/signout"><button title="{{ t.user }}">{{ t("signout") }}</button></form>{% endif %}
+</div>
+{% if view %}
+<nav class="tabs" aria-label="{{ t("pages") }}">
+{% for x in view.tabs %}<a href="{{ x.href }}"{% if x.id == tab %} aria-current="page"{% endif %}>{{ x.title }}</a>
+{% endfor %}
+</nav>
+{% else %}<div class="gap"></div>{% endif %}
+<h1{% if title|striptags|length > 60 %} class="long"{% endif %}>{{ title }}</h1>
+{% if lead %}<p class="lead">{{ lead }}</p>{% endif %}
+{% block band %}{% endblock %}
+</div></header>
+<main id="main" class="w" tabindex="-1">
+{% block main %}{% endblock %}
+</main>
+<footer><div class="w">{% if not signing_in %}{{ t("data_from") }} <time datetime="{{ t.now.isoformat() }}" data-moment>{{ t.moment(t.now) }}</time>.{% endif %}
+{{ t("read_only") }}{% if view and view.history.truncated %} {{ t("truncated") }}{% endif %}</div></footer>
+</div>
+<div id="news" class="skip" role="status" data-text="{{ t("refreshed") }}"></div>
+</body>
+</html>

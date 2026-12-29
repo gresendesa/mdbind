@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block main %}
+<section>{% if detail %}<div class="warn"><p><code>{{ detail }}</code></p></div>{% endif %}
+{% if not view %}<p><a href="/">{{ t("back") }}</a></p>{% endif %}</section>
+{% endblock %}

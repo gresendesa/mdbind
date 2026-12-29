@@ -19,7 +19,7 @@ status: active
 tags: [rules, llm]
 ```
 
-* Maintain the `BOARD.md` columns dynamically to reflect active work.
+* Keep one file for each card in `cards/`, and change its `status` as soon as the work moves. `BOARD.md` explains the format; it holds no list.
 * Keep work-in-progress (WIP) minimal to ensure focus.
 * Document architectural decisions in `decisions.md`.
 * Log retrospectively any bugs, issues, or lessons in `lessons.md`.

@@ -87,7 +87,7 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-067 | `mdb` client mode: connection and reads | 1 | 3 (high) | done | [B-067](backlog/B-067.md) |
 | B-068 | Code and memory version synchronization | 2 | 3 (high) | todo | [B-068](backlog/B-068.md) |
 | B-069 | Import and export of existing memories | 2 | 2 (medium) | done | [B-069](backlog/B-069.md) |
-| B-070 | Progress dashboard for people, read-only | 1 | 3 (high) | todo | [B-070](backlog/B-070.md) |
+| B-070 | Progress dashboard for people, read-only | 1 | 3 (high) | doing | [B-070](backlog/B-070.md) |
 | B-071 | Generated consolidators | 3 | 1 (low) | todo | [B-071](backlog/B-071.md) |
 | B-072 | End-to-end multi-writer acceptance scenario | 1 | 2 (medium) | todo | [B-072](backlog/B-072.md) |
 | B-073 | Incremental validation for server writes | 1 | 2 (medium) | done | [B-073](backlog/B-073.md) |
@@ -105,6 +105,7 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-085 | Read-only copy of the memory with `mdb snapshot` | 2 | 1 (low) | todo | [B-085](backlog/B-085.md) |
 | B-086 | Agents edit every part of a memory | 1 | 3 (high) | todo | [B-086](backlog/B-086.md) |
 | B-087 | Dashboard adapters for the other templates, and guide for authors | 2 | 2 (medium) | todo | [B-087](backlog/B-087.md) |
+| B-088 | Constitution in the form of a legal text | 4 (proposed) | 2 (medium) | todo | [B-088](backlog/B-088.md) |
 
 ### Obsolete
 

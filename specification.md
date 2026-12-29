@@ -250,6 +250,7 @@ Combines a source directory of markdown templates and schema files into a determ
 
 * **Mechanics:** The engine scans the source directory, reads `manifest.yaml` (which must be present), validates template file paths, constructs a sorted file manifest, and computes SHA-256 hashes for all files (excluding `SIGNATURE.yaml`).
 * **Deterministic Zip:** ZIP archive entries are written in lexicographically sorted path order, and their timestamps are set to a fixed epoch date (1980-01-01) to ensure the ZIP file hash is identical for identical source directories.
+* **Dashboard (preview):** The optional manifest field `dashboard` names a folder with `adapter.yaml`, which describes how the dashboard shows projects of this template, and `layout.yaml`, the artifact types of the Memory Server. Both are checked here and in `mdb init`, which copies them, without rendering, to `.mdb/dashboard/adapter.yaml` and `.mdb/memory.yaml` inside the memory folder. The adapter is a description, never code; its contract is in `src/mdbind/platform/dashboard_adapter.py`.
 * **Signature:** Writes a `SIGNATURE.yaml` metadata file containing file checksums and a payload digest to guarantee template integrity.
 
 ### 8.6. `mdb init --template <package.zip|URL>` (Workspace Initialization)
@@ -261,7 +262,7 @@ Initializes a new directory using a signed template `.zip` package from a local 
 * **Rendering:** Renders the template files into the target project using Jinja2 engine, resolving variables specified in `manifest.yaml`.
 * **Standard Methodology Templates:** The repository includes five pre-bundled template directories under `templates/` that support different developer workflows and management methodologies:
   * **Default/Scrum** (`templates/default`): Complete Agile Scrum framework memory (backlog, sprint tracking, constitution, decisions).
-  * **Kanban** (`templates/kanban`): Continuous delivery flow-based board, architectural decisions, and lessons learned.
+  * **Kanban** (`templates/kanban`): Continuous delivery flow-based board with one file for each card in `cards/`, architectural decisions, and lessons learned.
   * **Shape Up / Product** (`templates/product`): Product pitches, development cycles, and architectural scoping logs.
   * **ADR / RFC-Centric** (`templates/engineering`): Structured design decision records (ADRs) and release roadmap management.
   * **Minimal** (`templates/minimal`): Minimalist lightweight task checklist and chronological project changelog.

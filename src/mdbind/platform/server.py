@@ -3,7 +3,7 @@
 Requires the optional ``mdbind[server]`` extra (Starlette + uvicorn). Nothing in
 the 1.x CLI imports this module at startup; ``mdb serve`` imports it lazily.
 
-Routes (all JSON, under ``/v1``):
+Routes (JSON under ``/v1``):
 
 - ``GET  /v1/health``: liveness, server version, mode (no authentication);
 - ``GET  /v1/schema``: the command schema document;
@@ -16,6 +16,8 @@ Routes (all JSON, under ``/v1``):
   and never the bearer token.
 - ``/mcp``: MCP streamable HTTP endpoint (B-066), tools generated from the same
   commands; see :mod:`mdbind.platform.mcp_adapter`.
+- ``/`` and ``/p/{project}/...``: the dashboard, pages for people that only read;
+  see :mod:`mdbind.platform.dashboard_web`. In team mode they need a session.
 - ``/.well-known/oauth-protected-resource`` (and ``.../mcp``): where MCP clients
   find the sign-in provider; public, and only with OAuth on.
 
@@ -126,6 +128,8 @@ class ServerConfig:
     write_queue_limit: int = DEFAULT_WRITE_QUEUE_LIMIT  # accepted writes per project (running + waiting)
     public_url: str | None = None  # external address, when a proxy hides it from the requests
     oauth_issuer: str | None = None  # sign-in provider; team mode only
+    dashboard: bool = True  # pages for people at /
+    dashboard_client_id: str | None = None  # client of the sign-in provider, to enter the dashboard with an account
 
     @property
     def mode(self) -> str:
@@ -135,6 +139,13 @@ class ServerConfig:
 def check_oauth_options(config: ServerConfig) -> None:
     """Refuse OAuth options that are incomplete or unsafe."""
 
+    if config.dashboard_client_id is not None:
+        if config.oauth_issuer is None:
+            raise ServerConfigError("--dashboard-client-id needs --oauth-issuer")
+        if not config.dashboard:
+            raise ServerConfigError("--dashboard-client-id needs the dashboard, which is off")
+        if not config.dashboard_client_id.strip():
+            raise ServerConfigError("--dashboard-client-id is empty")
     if config.oauth_issuer is None:
         return
     if not config.team:
@@ -276,11 +287,31 @@ class MemoryServer:
             if self.mcp is None:
                 raise ServerConfigError("OAuth needs the MCP endpoint: pip install 'mdbind[server]'")
             routes += self._oauth_routes()
+        if config.dashboard:
+            routes += self._dashboard_routes()
         self.app = Starlette(
             routes=routes,
             exception_handlers={HTTPException: self._http_error, Exception: self._internal_error},
             lifespan=self._lifespan,
         )
+
+    def _dashboard_routes(self) -> list[Route]:
+        from .dashboard_pages import Dashboard, ReadOnlyMemory
+        from .dashboard_session import AccountSignIn, Sessions
+        from .dashboard_web import DashboardRoutes
+
+        dashboard = Dashboard(ReadOnlyMemory(self.store), self.version)
+        try:
+            public_url = parse_public_url(self.config.public_url) if self.config.public_url else None
+        except ValueError:
+            public_url = None  # check_config refuses it before the server starts
+        if not self.config.team:
+            return DashboardRoutes(dashboard, public_url=public_url).routes
+        account = None
+        if self.config.dashboard_client_id:
+            account = AccountSignIn(self.oauth, self.config.dashboard_client_id, public_url)
+        sessions = Sessions(self.tokens, self.members)
+        return DashboardRoutes(dashboard, public_url=public_url, sessions=sessions, tokens=self.tokens, account=account).routes
 
     def _oauth_routes(self) -> list[Route]:
         """Turn OAuth on; return the public routes that tell clients which provider to use."""

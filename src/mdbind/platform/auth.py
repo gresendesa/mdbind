@@ -34,10 +34,11 @@ WRITE_ROLE = "mdbind:write:"  # followed by the exact project ID
 class Rejected(Exception):
     """The caller is refused; ``error_type`` is a command schema error type."""
 
-    def __init__(self, error_type: str, detail: str, *, status: int | None = None) -> None:
+    def __init__(self, error_type: str, detail: str, *, status: int | None = None, reason: str | None = None) -> None:
         super().__init__(detail)
         self.error_type = error_type
         self.detail = detail
+        self.reason = reason  # short name, for pages that tell it in other words
         self.status = status or HTTP_STATUS.get(error_type, 400)
 
 

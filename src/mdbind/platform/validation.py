@@ -22,6 +22,7 @@ import yaml
 from mdbind.parser import ParseError
 
 from .git import GitRepository
+from .identity import artifact_file_pattern
 from .parsed_files import ParsedFileCache
 from .store import LAYOUT_PATH
 
@@ -46,7 +47,7 @@ def _artifact_files(files: Files) -> list[str]:
     try:
         types = yaml.safe_load(files.get(LAYOUT_PATH, b"")).get("artifact_types").items()
         patterns = [
-            re.compile(rf"{re.escape(cfg['directory'].strip('/'))}/{re.escape(prefix)}-[0-9]+\.md")
+            re.compile(rf"{re.escape(cfg['directory'].strip('/'))}/{artifact_file_pattern(prefix).pattern}")
             for prefix, cfg in types
         ]
     except Exception:  # noqa: BLE001 - any malformed layout

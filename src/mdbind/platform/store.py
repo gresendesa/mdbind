@@ -10,6 +10,7 @@ import yaml
 
 from .git import CommitMutation, NotFoundError, Signature
 from .git_dulwich import DulwichGitRepository
+from .identity import check_id_format
 
 MAIN_REF = "refs/heads/main"
 LAYOUT_PATH = ".mdb/memory.yaml"
@@ -28,6 +29,28 @@ DEFAULT_LAYOUT: dict = {
         }
     },
 }
+
+
+def check_layout(layout: object) -> list[str]:
+    """Problems of the layout that a template brings; an empty list means that it is valid."""
+
+    types = layout.get("artifact_types") if isinstance(layout, Mapping) else None
+    if not isinstance(types, Mapping) or not types:
+        return ["'artifact_types' must be a mapping with at least one type"]
+    problems = []
+    if layout.get("layout_version") != 1:
+        problems.append("'layout_version' must be 1")
+    for name, cfg in types.items():
+        directory = cfg.get("directory") if isinstance(cfg, Mapping) else None
+        parts = directory.split("/") if isinstance(directory, str) else [""]
+        if any(part in ("", ".", "..", ".mdb") for part in parts) or "\\" in directory:
+            problems.append(f"the type '{name}' needs a 'directory' inside the memory")
+            continue
+        try:
+            check_id_format(str(name), cfg.get("id_format", f"{name}-{{n:03d}}"))
+        except ValueError as exc:
+            problems.append(str(exc))
+    return problems
 
 
 class ProjectExistsError(Exception):

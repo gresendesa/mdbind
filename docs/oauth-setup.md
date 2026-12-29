@@ -77,14 +77,31 @@ People need the address of the server and the client ID. The client has no secre
   claude mcp login mdbind     # or /mcp inside Claude Code
   ```
 
+## 5. Dashboard for people
+
+The dashboard at the address of the server asks for a sign-in. A bearer token always
+works. To let members enter with their account, create a second client in the same realm,
+for example `mdbind-dashboard`:
+
+- client authentication off (public client), only the standard flow;
+- PKCE method `S256`, required;
+- full scope allowed: off; no role and no audience mapper;
+- valid redirect URI, exactly `https://memory.example.com/signin/callback`.
+
+Then add `--dashboard-client-id mdbind-dashboard` to `mdb serve`. The member list is the same.
+A member sees every project. A session lasts 8 hours at most, and ends when the server restarts.
+Signing out ends it in the dashboard, not at the provider.
+
 ## Remove access
 
 | To | Do | Takes effect |
 | --- | --- | --- |
 | Remove a person | `mdb serve member remove mem-... --data DIR` | in the next request, with open downloads |
+| End open sessions of the dashboard | remove the member, or revoke the token | in the next request |
 | Stop writes to a project | remove the role at the provider | when the token is renewed (Keycloak: up to 5 minutes) |
 
-Disabling the account only at the provider lets its last token work until it expires.
+Disabling the account only at the provider lets its last token work until it expires, and an
+open session of the dashboard for up to 8 hours. Remove the member too.
 
 ## If something fails
 

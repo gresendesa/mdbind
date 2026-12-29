@@ -8,19 +8,47 @@ created: "{{ created_at }}"
 last_updated: "{{ updated_at }}"
 ```
 
-Welcome to the flow-based project board.
+Cada cartão é um arquivo em `cards/`, como `cards/C-001.md`. O quadro é montado a partir
+desses arquivos: não há lista para manter aqui.
 
-## Columns
+## Cartão
 
-### To Do
-- [ ] Implement core models
-- [ ] Set up basic configuration
+````markdown
+# C-001 - Título do cartão
 
-### In Progress
-- [ ] Initialize workspace memory
+```yaml
+section: C-001
+record_type: card
+title: Título do cartão
+status: todo
+owner: Nome da pessoa
+created: "2026-01-31"
+last_updated: "2026-01-31"
+```
 
-### Blocked
-*(None)*
+## Descrição
 
-### Done
-*(None)*
+O que precisa ser feito, e por quê.
+````
+
+## Colunas
+
+O `status` de um cartão é a coluna dele. Os limites de trabalho em andamento estão na
+constituição: [@ref: fluxo](CONSTITUTION.md#constitution.flow).
+
+| Status | Coluna |
+|--------|--------|
+| `backlog` | Pedido pendente, ainda não escolhido |
+| `todo` | Escolhido, esperando o início |
+| `doing` | Em andamento |
+| `blocked` | Parado; escreva o motivo em `reason` |
+| `done` | Pronto e validado |
+| `dropped` | Não será feito |
+
+## Como trabalhar com os cartões
+
+- Memory Server: `artifact.create` com o tipo `C` e depois `artifact.update` para mudar o `status`.
+- Sem servidor: crie o arquivo com o próximo número e depois
+  `mdb metadata update cards/C-001.md#C-001 --set status=doing`.
+- Mude só o status do cartão que andou. O Git guarda as datas, e o painel as usa para
+  dizer quanto tempo cada cartão ficou em cada coluna.

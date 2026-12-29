@@ -33,12 +33,12 @@ from mdbind.metadata import MetadataError, read_metadata_text
 from mdbind.parser import ParseError
 
 from .git import GitRepository, NotFoundError, RefUpdate
-from .identity import ArtifactIdentity, MemoryIdentity, RepositoryIdentity, SourceCoordinates
+from .identity import ArtifactIdentity, MemoryIdentity, RepositoryIdentity, SourceCoordinates, artifact_file_pattern
 from .markdown_doc import split_sections
 from .projection import ProjectionStatus
 from .store import LAYOUT_PATH, MAIN_REF
 
-PROJECTION_SCHEMA_VERSION = "1"
+PROJECTION_SCHEMA_VERSION = "2"  # 2: IDs with several numbers
 
 _DDL = """
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -86,21 +86,30 @@ def _artifact_types(layout_raw: bytes | None) -> dict[str, dict]:
     return dict(layout.get("artifact_types") or {})
 
 
+def _order(numbers: str) -> int:
+    """One number that sorts ``-2026-41`` by its parts, in order; ``-70`` stays 70."""
+
+    value = 0
+    for part in numbers[1:].split("-"):
+        value = value * 1_000_000 + int(part)
+    return min(value, 2**63 - 1)  # the largest integer of SQLite
+
+
 def _path_matcher(types: Mapping[str, dict]):
     """Return ``path -> (type, num, id) | None`` for artifact files of the layout."""
 
     rules = []
     for prefix, cfg in types.items():
         directory = str(cfg.get("directory", "")).strip("/")
-        rules.append((directory, re.compile(rf"^{re.escape(prefix)}-(\d+)\.md$"), prefix))
+        rules.append((directory, artifact_file_pattern(prefix), prefix))
 
     def match(path: str):
         folder, _, name = path.rpartition("/")
         for directory, pattern, prefix in rules:
             if folder == directory:
-                found = pattern.match(name)
+                found = pattern.fullmatch(name)
                 if found:
-                    return prefix, int(found.group(1)), name[:-3]
+                    return prefix, _order(found.group(1)), name[:-3]
         return None
 
     return match

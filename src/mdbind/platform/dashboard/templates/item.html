@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block band %}
+<p class="facts"><span>{{ record.id }}</span><span><b>{{ view.status(record) }}</b></span></p>
+{% if progress %}{{ ui.track(progress) }}{% endif %}
+{% endblock %}
+{% block main %}
+<div class="cols"><div>
+{% if rows %}<section><h2>{{ t("work") }}</h2>{{ ui.row_list(rows, []) }}</section>{% endif %}
+<section><h2 class="skip">{{ t("full_text") }}</h2><article class="md"{% if text_language %} lang="{{ text_language }}"{% endif %}>{{ html }}</article></section>
+</div><div>
+<section><h2>{{ t("summary") }}</h2>
+{% if record.metadata != "ok" %}<div class="warn"><p>{{ t("metadata_" ~ record.metadata) }}</p></div>{% endif %}
+<dl><dt>Status</dt><dd>{{ ui.tag(record.meaning, view.status(record)) }}</dd>
+{% for label, value in facts %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl></section>
+{% if path|length > 1 %}<section><h2>{{ t("path") }}</h2><ul class="l">
+{% for p in path %}<li>{{ ui.sign(p.meaning) }}<div><b>{{ view.status(p.status) }}</b>{% if p.since %}<div class="s">{{ t("since") }} {{ t.date(p.since) }}</div>{% endif %}</div>
+<span class="s r">{% if p.days is not none and not (p.current and p.meaning in ("done", "dropped")) %}{{ t.duration(p.days) }}{% if p.current %} {{ t("so_far") }}{% endif %}{% endif %}</span></li>{% endfor %}
+</ul></section>{% endif %}
+{% if told %}<section><h2>{{ t("history") }}</h2>{{ ui.changes(told[:12], own=True) }}
+{% if told|length > 12 %}<details><summary>{{ t("more", told|length - 12) }}</summary>{{ ui.changes(told[12:300], own=True) }}</details>{% endif %}</section>{% endif %}
+</div></div>
+{% endblock %}

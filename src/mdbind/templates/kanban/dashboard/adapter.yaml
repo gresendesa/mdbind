@@ -1,0 +1,119 @@
+# How the dashboard of MdBind shows this project. It is a description, never code.
+interface: 1
+
+statuses:
+  backlog: {meaning: waiting, label: {en: Not chosen yet, pt: Ainda não escolhido}}
+  todo: {meaning: waiting, label: {en: To do, pt: A fazer}}
+  doing: {meaning: active, label: {en: In progress, pt: Em andamento}}
+  blocked: {meaning: blocked, label: {en: Blocked, pt: Bloqueado}}
+  done: {meaning: done, label: {en: Done, pt: Pronto}}
+  dropped: {meaning: dropped, label: {en: Dropped, pt: Descartado}}
+
+fields:
+  owner: {label: {en: Owner, pt: Responsável}}
+  reason: {label: {en: Reason, pt: Motivo}}
+  created: {label: {en: Created, pt: Criação}}
+
+sources:
+  cards: {artifacts: C, sort: [id]}
+  board: {artifacts: C, where: {status: [todo, doing, blocked, done]}, sort: [id]}
+  requests: {artifacts: C, where: {status: backlog}, sort: [id]}
+  unknown: {artifacts: C, where: {meaning: null}, sort: [id]}
+  open: {artifacts: C, where: {status: [todo, doing, blocked]}, sort: [meaning, id]}
+  finished: {artifacts: C, where: {status: done}, sort: [-id]}
+  decisions: {records: decisions.md, id: DEC, title: [Decision], sort: [-date, -id]}
+  lessons: {records: lessons.md, id: LES, title: [Problem], sort: [-date, -id]}
+
+pages:
+  - id: board
+    title: {en: Board, pt: Quadro}
+    headline:
+      en: {one: "{doing} card in progress", other: "{doing} cards in progress"}
+      pt: {one: "{doing} cartão em andamento", other: "{doing} cartões em andamento"}
+    lead: {en: "On the board: {done} of {all} are done.", pt: "No quadro: {done} de {all} já terminaram."}
+    values:
+      doing: {count: cards, where: {status: doing}}
+      done: {count: board, where: {status: done}}
+      all: {count: board}
+    plural: doing
+    blocks:
+      - block: board
+        source: board
+        columns: [todo, doing, blocked, done]
+        limits: {file: CONSTITUTION.md, section: constitution.flow, field: wip_limits}
+        stale_days: 7
+        show: [owner, reason]
+        empty:
+          en: The board has no cards yet. Ask your agent to create the first one.
+          pt: O quadro ainda não tem cartões. Peça ao seu agente para criar o primeiro.
+      - block: list
+        source: requests
+        title: {en: Requests not chosen yet, pt: Pedidos ainda não escolhidos}
+        show: [owner]
+        empty: {en: No request is waiting to be chosen., pt: Nenhum pedido espera ser escolhido.}
+      - block: alert
+        when: {count: unknown}
+        title: {en: Cards out of the board, pt: Cartões fora do quadro}
+        text:
+          en: Some cards have no known status, so they are in no column. The list is in the page People.
+          pt: Alguns cartões não têm um status conhecido e por isso não estão em nenhuma coluna. A lista está na página Pessoas.
+      - {block: changes, source: cards, days: 7}
+
+  - id: flow
+    title: {en: Flow, pt: Ritmo}
+    headline:
+      en: {one: "Half of the cards are finished within {days} day", other: "Half of the cards are finished within {days} days"}
+      pt: {one: "Metade dos cartões fica pronta em até {days} dia", other: "Metade dos cartões fica pronta em até {days} dias"}
+    lead:
+      en: From “In progress” to “Done”, over the finished cards whose dates are known.
+      pt: Contado de “Em andamento” até “Pronto”, entre os cartões terminados com datas conhecidas.
+    values:
+      days: {median_days: finished, from: doing, to: done}
+    plural: days
+    blocks:
+      - block: bars
+        source: finished
+        measure: finished_by_week
+        weeks: 6
+        title: {en: Cards finished each week, pt: Cartões terminados por semana}
+      - block: bars
+        source: finished
+        measure: days_to_finish
+        title: {en: Days to finish each card, pt: Dias para terminar cada cartão}
+
+  - id: people
+    title: {en: People, pt: Pessoas}
+    headline: {en: Who is working on what, pt: Quem está com o quê}
+    blocks:
+      - {block: people, source: open, field: owner}
+      - block: list
+        source: unknown
+        title: {en: Cards with no known status, pt: Cartões sem status conhecido}
+        empty: {en: Every card has a known status., pt: Todos os cartões têm um status conhecido.}
+
+  - id: decisions
+    title: {en: Decisions, pt: Decisões}
+    headline:
+      en: {one: "{all} decision", other: "{all} decisions"}
+      pt: {one: "{all} decisão", other: "{all} decisões"}
+    lead: {en: Open one to see the reason., pt: Abra uma para ver o motivo.}
+    values: {all: {count: decisions}}
+    plural: all
+    blocks:
+      - block: timeline
+        source: decisions
+        date: date
+        empty: {en: No decision on record yet., pt: Nenhuma decisão registrada ainda.}
+
+  - id: lessons
+    title: {en: Lessons, pt: Lições}
+    headline:
+      en: {one: "{all} problem became a lesson", other: "{all} problems became a lesson"}
+      pt: {one: "{all} problema virou lição", other: "{all} problemas viraram lição"}
+    values: {all: {count: lessons}}
+    plural: all
+    blocks:
+      - block: timeline
+        source: lessons
+        date: date
+        empty: {en: No lesson on record yet., pt: Nenhuma lição registrada ainda.}

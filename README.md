@@ -311,7 +311,7 @@ All routes live under `/v1` and return JSON:
 | Route | Purpose |
 |---|---|
 | `GET /v1/health` | Liveness, version, mode, MCP availability (always public) |
-| `GET /v1/schema` | Command schema (version 1.6) |
+| `GET /v1/schema` | Command schema (version 1.7) |
 | `GET /v1/projects`, `POST /v1/projects` | List / create projects (`{"project": "demo"}`) |
 | `POST /v1/projects/{project}/commands/{command}` | Run a command; the body holds its parameters |
 | `GET /v1/projects/{project}/snapshots/{commit}` | Download prepared by `memory.snapshot` (needs its ticket) |
@@ -376,6 +376,13 @@ mdb serve --data ~/.mdb-server --team --public-url https://memory.example.com \
 ```
 
 See the [setup guide](https://github.com/gresendesa/mdbind/blob/main/docs/oauth-setup.md).
+
+**Dashboard (preview).** Open `http://127.0.0.1:8765/` in a browser to follow the
+projects: what is in progress, what comes next, what changed, and the constitution. It only
+reads; `--no-dashboard` turns it off. With `--team`, people sign in with a token of
+`mdb serve token`, or with their account when OAuth is on and `--dashboard-client-id` is given.
+Projects made from the Scrum and Kanban templates have their own pages; for an older memory,
+use `mdb import ... --template default` (or `kanban`). The others show their documents.
 
 **`mdb` as a client.** Connect a code repository to a project of the server,
 and the read commands use it:
@@ -485,7 +492,8 @@ server with its history, and back to files at any time:
 
 ```bash
 mdb import --data ~/.mdb-server --project mdbind --source . --path scrum \
-  [--layout layout.yaml] [--ref main] [--repo-name mdbind]
+  [--layout layout.yaml] [--template garden.zip] [--constitution CONSTITUTION.md] \
+  [--ref main] [--repo-name mdbind]
 mdb export --data ~/.mdb-server --project mdbind --out /tmp/scrum-copy [--at SHA] [--include-meta]
 ```
 
@@ -498,6 +506,15 @@ complete, and an existing project is refused. `mdb export` writes the files
 of head (or `--at`) to an empty directory, leaving `.mdb/` out unless
 `--include-meta`. Uncommitted files are not imported (a warning lists them);
 shallow clones and directories with submodules are refused.
+
+`--constitution` adds a constitution that the project keeps outside `--path`: only
+its current text, not its history. `--template` adds the dashboard adapter of a
+template, and its layout when `--layout` is not given. A memory that already has
+its own `.mdb/` files brings them, without these options.
+
+**Artifact IDs.** The `id_format` of a type in `.mdb/memory.yaml` is a prefix and a
+number, such as `B-{n:03d}`, or has the year too, such as `SPR-{year}-{n:02d}`
+(`SPR-2026-41`); then the numbers restart each year.
 
 **Projection.** `artifact.list` and `memory.search` read a disposable SQLite
 index (`<data>/projections/<project>.sqlite`) that the server keeps in step

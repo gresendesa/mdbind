@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block main %}
+<section class="first">
+{% for p in projects %}
+<a class="pj" href="{{ p.href }}"><div><h2>{{ p.name }}</h2>
+<p>{% if p.tab %}{{ p.tab }}: {% endif %}{{ p.text|striptags }}</p>
+{% if p.at %}<p class="s">{{ t("changed") }} {{ t.ago(p.at) }}</p>{% endif %}</div>
+<div>{% if p.mix %}{{ ui.mix(p.mix) }}
+<div class="key">{% for m in ["done", "active", "blocked", "waiting", "dropped", "unknown"] if p.mix.counts[m] %}{{ ui.tag(m if m != "unknown" else none, p.mix.counts[m] ~ " " ~ t("p_" ~ m, p.mix.counts[m])) }}{% endfor %}</div>{% endif %}</div></a>
+{% endfor %}
+</section>
+{% endblock %}

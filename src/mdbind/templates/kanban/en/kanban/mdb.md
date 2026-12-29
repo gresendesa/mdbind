@@ -51,5 +51,5 @@ This manual provides a synthetic reference of the `mdb` CLI tool for AI agents a
 
 1. **Orientation**: Run `mdb validate` to ensure workspace integrity.
 2. **Constitutional Check**: Run `mdb get CONSTITUTION.md#constitution` to read the rules and active memory paths.
-3. **Task Tracking**: Run `mdb get BOARD.md#kanban-board` to check current tasks.
+3. **Task Tracking**: Run `mdb search status=doing` to list the cards in progress. `BOARD.md#kanban-board` explains the cards and the columns.
 4. **Context Retrieval**: Use `mdb context-compose` or `mdb compose` on active task nodes to build complete context before executing code changes.

@@ -2,7 +2,46 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+
+# A type and one or more numbers: B-070, SPR-2026-41.
+ARTIFACT_ID_PATTERN = "^[A-Z][A-Z0-9]*(-[0-9]+)+$"
+_ARTIFACT_ID = re.compile(ARTIFACT_ID_PATTERN)
+_ID_FORMAT = re.compile(r"(?P<type>[A-Z][A-Z0-9]*)(?:-(?:[0-9]+|\{year\}))*-\{n(?::0?[1-9]d)?\}")
+
+
+def is_artifact_id(value: str) -> bool:
+    return _ARTIFACT_ID.match(value) is not None
+
+
+def artifact_type(artifact_id: str) -> str:
+    """Type of an artifact ID: ``SPR`` for ``SPR-2026-41``."""
+
+    return artifact_id.split("-", 1)[0]
+
+
+def artifact_series(artifact_id: str) -> str:
+    """The IDs that are counted together: ``SPR-2026`` for ``SPR-2026-41``, ``B`` for ``B-070``."""
+
+    return artifact_id.rsplit("-", 1)[0]
+
+
+def artifact_file_pattern(prefix: str) -> re.Pattern[str]:
+    """Names of the files of a type; the group holds the numbers, such as ``-2026-41``."""
+
+    return re.compile(rf"{re.escape(prefix)}((?:-[0-9]+)+)\.md")
+
+
+def check_id_format(prefix: str, id_format: object) -> None:
+    """Refuse a format that would create IDs that no command accepts."""
+
+    match = _ID_FORMAT.fullmatch(id_format) if isinstance(id_format, str) else None
+    if match is None or match.group("type") != prefix:
+        raise ValueError(
+            f"invalid id_format {id_format!r} of the type '{prefix}': "
+            f"use for example '{prefix}-{{n:03d}}' or '{prefix}-{{year}}-{{n:02d}}'"
+        )
 
 
 def _required(value: str, field: str) -> str:

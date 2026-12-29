@@ -44,6 +44,8 @@ from dulwich.repo import Repo
 
 from .git import CommitMutation, NotFoundError, Signature, format_message
 from .git_dulwich import DulwichGitRepository
+from .dashboard_adapter import ADAPTER_PATH, CONSTITUTION_PATH, check_adapter
+from .identity import artifact_file_pattern
 from .remote import Remote, RemoteConfig, RemoteStore
 from .store import DEFAULT_LAYOUT, ID_COUNTERS_PATH, LAYOUT_PATH, MAIN_REF, MemoryStore, validate_project_id
 from .validation import read_tree
@@ -66,6 +68,7 @@ class ImportReport:
     layout_commit: str | None
     commits: list[dict[str, str]] = field(default_factory=list)  # {"source", "memory"}
     warnings: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)  # what the dashboard of this project will lack
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -79,6 +82,7 @@ class ImportReport:
             "layout_commit": self.layout_commit,
             "anchors": self.commits,
             "warnings": self.warnings,
+            "notes": self.notes,
         }
 
 
@@ -134,6 +138,27 @@ def _subtree_id(repo: Repo, tree_id: bytes, parts: list[bytes]) -> bytes | None:
     return current
 
 
+def _find_blob(repo: Repo, tree_id: bytes, path: str) -> bytes | None:
+    """Content of a file of the source, or ``None``. Links and submodules are not files."""
+
+    *folders, name = path.strip("/").split("/")
+    folder = _subtree_id(repo, tree_id, [p.encode() for p in folders])
+    if folder is None:
+        return None
+    try:
+        mode, sha = _source_object(repo, folder)[name.encode()]
+    except KeyError:
+        return None
+    return _source_object(repo, sha).data if stat.S_ISREG(mode) else None
+
+
+def _source_file(repo: Repo, tree_id: bytes, path: str) -> bytes:
+    data = _find_blob(repo, tree_id, path)
+    if data is None:
+        raise MigrationError(f"'{path}' is not a file of the imported commit")
+    return data
+
+
 def _first_parent_chain(repo: Repo, head: bytes) -> list[Commit]:
     chain = []
     sha: bytes | None = head
@@ -172,10 +197,12 @@ def _id_counters(files: Mapping[str, bytes], layout: Mapping[str, Any]) -> dict[
     counters: dict[str, int] = {}
     for prefix, cfg in (layout.get("artifact_types") or {}).items():
         directory = str(cfg.get("directory", "")).strip("/")
-        pattern = re.compile(rf"^{re.escape(directory)}/{re.escape(prefix)}-(\d+)\.md$")
-        numbers = [int(m.group(1)) for p in files if (m := pattern.match(p))]
-        if numbers:
-            counters[prefix] = max(numbers)
+        pattern = artifact_file_pattern(prefix)
+        for path in files:
+            folder, _, name = path.rpartition("/")
+            if folder == directory and pattern.fullmatch(name):
+                series, _, number = name[:-3].rpartition("-")
+                counters[series] = max(counters.get(series, 0), int(number))
     return counters
 
 
@@ -192,7 +219,16 @@ def import_memory(
     layout: Mapping[str, Any] | None = None,
     ref: str = "HEAD",
     repo_name: str | None = None,
+    adapter: bytes | None = None,
+    constitution: str | None = None,
 ) -> ImportReport:
+    """Import ``path`` with its history.
+
+    ``adapter`` is the dashboard adapter of a template, already checked. ``constitution`` is a file
+    of the source repository, for a project that keeps it outside ``path``; only its current text
+    enters the memory, as ``CONSTITUTION.md``.
+    """
+
     data_dir = Path(data_dir)
     validate_project_id(project)
     store = MemoryStore(data_dir)
@@ -280,6 +316,24 @@ def import_memory(
             meta[LAYOUT_PATH] = yaml.safe_dump(effective_layout, sort_keys=False, allow_unicode=True).encode()
         if ID_COUNTERS_PATH not in files:
             meta[ID_COUNTERS_PATH] = yaml.safe_dump(_id_counters(files, effective_layout), sort_keys=True).encode()
+        if constitution is not None:
+            if CONSTITUTION_PATH in files:
+                raise MigrationError(f"'{clean}' already has a {CONSTITUTION_PATH}; --constitution is not needed")
+            meta[CONSTITUTION_PATH] = _source_file(src, src[head].tree, constitution)
+        elif CONSTITUTION_PATH not in files:
+            outside = _find_blob(src, src[head].tree, CONSTITUTION_PATH) is not None
+            report.notes.append(f"the memory has no {CONSTITUTION_PATH}, so the dashboard cannot show it" + (
+                f"; the repository has one outside '{clean}': import with --constitution {CONSTITUTION_PATH}"
+                if outside else ""))
+        if adapter is not None:
+            if ADAPTER_PATH in files:
+                raise MigrationError(f"'{clean}' already has a dashboard adapter; --template is not needed")
+            meta[ADAPTER_PATH] = adapter
+        elif ADAPTER_PATH not in files:
+            report.notes.append("the memory has no dashboard adapter: only its documents will be shown. "
+                                "Import with --template to use the one of a template")
+        elif problems := check_adapter(files[ADAPTER_PATH]):
+            report.warnings.append(f"the dashboard adapter has problems: {'; '.join(problems[:5])}")
         if meta:
             head_sha = target.create_commit(CommitMutation(
                 parent_commit=head_sha,

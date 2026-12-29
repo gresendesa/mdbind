@@ -51,5 +51,5 @@ Este manual fornece uma referência sintética da ferramenta `mdb` CLI para agen
 
 1. **Orientação**: Execute `mdb validate` para garantir a integridade do espaço de trabalho.
 2. **Verificação Constitucional**: Execute `mdb get CONSTITUTION.md#constitution` para ler as regras e caminhos de memória ativos.
-3. **Acompanhamento de Tarefas**: Execute `mdb get BOARD.md#kanban-board` para verificar as tarefas atuais.
+3. **Acompanhamento de Tarefas**: Execute `mdb search status=doing` para listar os cartões em andamento. `BOARD.md#kanban-board` explica os cartões e as colunas.
 4. **Recuperação de Contexto**: Use `mdb context-compose` ou `mdb compose` nos nós de tarefas ativas para construir o contexto completo antes de executar alterações de código.

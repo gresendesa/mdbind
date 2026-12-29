@@ -1,0 +1,203 @@
+# How the dashboard of MdBind shows this project. It is a description, never code.
+interface: 1
+
+statuses:
+  todo: {meaning: waiting, label: {en: To do, pt: A fazer}}
+  refined: {meaning: waiting, label: {en: Refined, pt: Detalhado}}
+  planned: {meaning: waiting, label: {en: Planned, pt: Planejado}}
+  doing: {meaning: active, label: {en: In progress, pt: Em andamento}}
+  review: {meaning: active, label: {en: In review, pt: Em revisão}}
+  blocked: {meaning: blocked, label: {en: Blocked, pt: Bloqueado}}
+  done: {meaning: done, label: {en: Done, pt: Pronto}}
+  cancelled: {meaning: dropped, label: {en: Cancelled, pt: Cancelado}}
+  obsolete: {meaning: dropped, label: {en: Dropped, pt: Descartado}}
+
+fields:
+  po_priority:
+    label: {en: Priority, pt: Prioridade}
+    values:
+      "1": {en: critical, pt: crítica}
+      "2": {en: high, pt: alta}
+      "3": {en: medium, pt: média}
+      "4": {en: low, pt: baixa}
+  risk:
+    label: {en: Risk, pt: Risco}
+    values:
+      "1": {en: low, pt: baixo}
+      "2": {en: medium, pt: médio}
+      "3": {en: high, pt: alto}
+      low: {en: low, pt: baixo}
+      medium: {en: medium, pt: médio}
+      high: {en: high, pt: alto}
+  sprint_risk:
+    label: {en: Risk, pt: Risco}
+    values:
+      "1": {en: low, pt: baixo}
+      "2": {en: medium, pt: médio}
+      "3": {en: high, pt: alto}
+      low: {en: low, pt: baixo}
+      medium: {en: medium, pt: médio}
+      high: {en: high, pt: alto}
+  owner: {label: {en: Owner, pt: Responsável}}
+  linked_sprint: {label: {en: Sprint, pt: Sprint}}
+  sprint: {label: {en: Sprint, pt: Sprint}}
+  dependencies: {label: {en: Depends on, pt: Depende de}}
+  backlog_items: {label: {en: Items, pt: Itens}}
+  selected_items: {label: {en: Items, pt: Itens}}
+  created: {label: {en: Created, pt: Criação}}
+  created_at: {label: {en: Created, pt: Criação}}
+  planned_end: {label: {en: Planned end, pt: Fim previsto}}
+  status:
+    label: {en: Status, pt: Status}
+    values:
+      proposed: {en: proposed, pt: em proposta}
+      approved: {en: approved, pt: em vigor}
+      replaced: {en: replaced, pt: trocada por outra}
+      open: {en: open, pt: em aberto}
+      mitigated: {en: mitigated, pt: amenizado}
+      resolved: {en: solved, pt: resolvido}
+
+sources:
+  current:
+    artifacts: SPR
+    where: {status: [doing, review, blocked, planned, todo]}
+    title: [focus]
+    sort: [meaning, -id]
+    limit: 1
+  sprints: {artifacts: SPR, title: [focus], sort: [-id]}
+  finished_sprints: {artifacts: SPR, where: {status: done}, title: [focus]}
+  tasks:
+    rows_of: current
+    columns:
+      id: [Task, Task ID, Tarefa, ID da tarefa]
+      status: [Status]
+      title: [Detail, Title, Description, Notes, Detalhe, Título, Descrição, Notas]
+      risk: [Risk, Risco]
+    values:
+      "[x]": done
+      "[X]": done
+      "[ ]": todo
+      Done: done
+      Doing: doing
+      Todo: todo
+      Blocked: blocked
+    label:
+      en: {one: task, other: tasks}
+      pt: {one: tarefa, other: tarefas}
+  items: {artifacts: B}
+  waiting:
+    artifacts: B
+    where: {status: [todo, refined, planned, blocked]}
+    sort: [po_priority, id]
+  no_status: {artifacts: B, where: {meaning: null}, sort: [id]}  # also a status not listed above
+  decisions: {records: decisions.md, id: DEC, title: [Decision], sort: [-date, -id]}
+  lessons: {records: experience.md, id: EXP, title: [Problem], sort: [-date, -id]}
+
+pages:
+  - id: sprint
+    title: {en: Sprint, pt: Sprint}
+    about: current
+    headline: "{title}"
+    show: [status, sprint_risk, risk, planned_end]
+    blocks:
+      - {block: text, source: current, section: [Focus, Goal, Foco, Objetivo]}
+      - {block: progress, source: tasks}
+      - block: list
+        source: tasks
+        title: {en: Work in this sprint, pt: Trabalho da sprint}
+        show: [risk]
+        empty:
+          en: No sprint is open now, or the open one has no list of tasks on record.
+          pt: Não há sprint aberta agora, ou a que está aberta não tem uma lista de tarefas registrada.
+      - block: deadline
+        source: current
+        start: created
+        end: planned_end
+        side: true
+        title: {en: "Will it be done on time?", pt: "Vai dar tempo?"}
+      - block: text
+        source: current
+        section: [Blockers and mitigations, Risks, Bloqueios e mitigações, Riscos]
+        side: true
+        title: {en: Risks and dependencies on record, pt: Riscos e dependências anotados}
+        empty: {en: None on record., pt: Nenhum registrado.}
+      - {block: changes, days: 7, side: true}
+
+  - id: backlog
+    title: {en: What comes next, pt: O que vem depois}
+    headline:
+      en: {one: "{waiting} item is waiting", other: "{waiting} items are waiting"}
+      pt: {one: "{waiting} item espera a vez", other: "{waiting} itens esperam a vez"}
+    lead:
+      en: "Of {all} items in all: {done} done, {doing} in progress, and {unknown} with no known status."
+      pt: "De {all} itens no total: {done} prontos, {doing} em andamento e {unknown} sem status conhecido."
+    values:
+      waiting: {count: waiting}
+      all: {count: items}
+      done: {count: items, where: {status: done}}
+      doing: {count: items, where: {status: [doing, review]}}
+      unknown: {count: no_status}
+    plural: waiting
+    blocks:
+      - block: list
+        source: waiting
+        group_by: po_priority
+        waits_for: dependencies
+        show: [risk]
+        empty:
+          en: Nothing is waiting. Ask your agent to add an item to the backlog.
+          pt: Nada espera a vez. Peça ao seu agente para acrescentar um item ao backlog.
+      - block: alert
+        when: {count: no_status}
+        title: {en: Some items are not counted, pt: Alguns itens não entram nas contas}
+        text:
+          en: Their metadata has no status, or one that is not known here, so they count neither as done nor as waiting. They are listed below.
+          pt: Os metadados deles não têm status, ou têm um que não é conhecido aqui, e por isso não contam como prontos nem como pendentes. Estão na lista abaixo.
+      - block: list
+        source: no_status
+        title: {en: Items with no known status, pt: Itens sem status conhecido}
+        empty: {en: Every item has a known status., pt: Todos os itens têm um status conhecido.}
+
+  - id: sprints
+    title: {en: All sprints, pt: Todas as sprints}
+    headline:
+      en: {one: "{done} sprint finished, of {all}", other: "{done} sprints finished, of {all}"}
+      pt: {one: "{done} sprint concluída, de {all}", other: "{done} sprints concluídas, de {all}"}
+    values:
+      done: {count: finished_sprints}
+      all: {count: sprints}
+    plural: done
+    blocks:
+      - block: list
+        source: sprints
+        rows: tasks
+        empty: {en: No sprint on record yet., pt: Nenhuma sprint registrada ainda.}
+
+  - id: decisions
+    title: {en: Decisions, pt: Decisões}
+    headline:
+      en: {one: "{all} decision", other: "{all} decisions"}
+      pt: {one: "{all} decisão", other: "{all} decisões"}
+    lead: {en: Open one to see the reason and what it changes., pt: Abra uma para ver o motivo e o que ela muda.}
+    values: {all: {count: decisions}}
+    plural: all
+    blocks:
+      - block: timeline
+        source: decisions
+        date: date
+        show: [status]
+        empty: {en: No decision on record yet., pt: Nenhuma decisão registrada ainda.}
+
+  - id: lessons
+    title: {en: Lessons, pt: Lições}
+    headline:
+      en: {one: "{all} problem became a lesson", other: "{all} problems became a lesson"}
+      pt: {one: "{all} problema virou lição", other: "{all} problemas viraram lição"}
+    values: {all: {count: lessons}}
+    plural: all
+    blocks:
+      - block: timeline
+        source: lessons
+        date: date
+        show: [status]
+        empty: {en: No lesson on record yet., pt: Nenhuma lição registrada ainda.}

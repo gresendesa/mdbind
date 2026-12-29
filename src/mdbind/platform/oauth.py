@@ -17,6 +17,7 @@ No message or log of this module contains a token.
 
 from __future__ import annotations
 
+import hmac
 import ipaddress
 import json
 import logging
@@ -26,7 +27,7 @@ import urllib.error
 import urllib.request
 from collections import OrderedDict
 from typing import Any, Mapping
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 import anyio
 import anyio.to_thread
@@ -89,8 +90,11 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _opener = urllib.request.build_opener(_NoRedirect)
 
 
-def _get_json(url: str, token: str | None = None) -> dict[str, Any]:
-    request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "mdbind"})
+def _get_json(url: str, token: str | None = None, form: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """Answer of the provider. With ``form``, the request is a POST."""
+
+    data = urlencode(form).encode() if form is not None else None
+    request = urllib.request.Request(url, data, headers={"Accept": "application/json", "User-Agent": "mdbind"})
     if token:
         request.add_unredirected_header("Authorization", f"Bearer {token}")
     try:
@@ -212,9 +216,18 @@ class Provider:
     def userinfo(self, token: str) -> dict[str, Any]:
         return _get_json(self._address("userinfo_endpoint"), token)
 
+    def address(self, name: str) -> str:
+        return self._address(name)
+
+    def exchange(self, form: Mapping[str, str]) -> dict[str, Any]:
+        """Tokens for an authorization code."""
+
+        return _get_json(self._address("token_endpoint"), form=form)
+
 
 def _unavailable() -> Rejected:
-    return Rejected("internal_error", "the sign-in provider does not answer; try again in a moment", status=503)
+    return Rejected("internal_error", "the sign-in provider does not answer; try again in a moment", status=503,
+                    reason="unavailable")
 
 
 def _verified_email(claims: Mapping[str, Any]) -> tuple[str | None, bool]:
@@ -247,15 +260,59 @@ class OAuthVerifier:
         threading.Thread(target=self.provider.refresh, name="mdb-oauth-keys", daemon=True).start()
 
     async def authenticate(self, token: str) -> Caller:
-        claims = await self._claims(token)
-        member = self.members.by_account(self.issuer, claims["sub"])
-        if member is None:
-            member = await self._first_sign_in(token, claims)
+        claims = await self._claims(token, self.audience)
+        # 'typ' of Keycloak (ID, Refresh, ...); 'cnf' ties the token to a key that is not checked here.
+        if str(claims.get("typ", "Bearer")).lower() != "bearer" or "cnf" in claims:
+            raise Rejected("unauthorized", "invalid token")
+        member = await self._member(token, claims)
         roles = claims.get("roles")
         granted = frozenset(r for r in roles if isinstance(r, str)) if isinstance(roles, list) else frozenset()
         return Caller(member.owner, member.id, granted)
 
-    async def _claims(self, token: str) -> dict[str, Any]:
+    async def _member(self, token: str, claims: dict[str, Any]):
+        return self.members.by_account(self.issuer, claims["sub"]) or await self._first_sign_in(token, claims)
+
+    # -- sign-in of the dashboard ----------------------------------------------------
+
+    async def address(self, name: str) -> str:
+        """An address that the provider announces."""
+
+        try:
+            return await self._in_thread(self.provider.address, name)
+        except ProviderError as exc:
+            _log.warning("OAuth provider: cannot start a sign-in: %s", exc)
+            raise _unavailable() from None
+
+    async def sign_in(self, *, code: str, verifier: str, nonce: str, client_id: str, redirect_uri: str):
+        """The member who brings ``code``. The ID token must be for this client and this sign-in."""
+
+        invalid = Rejected("unauthorized", "the provider refused the sign-in", reason="again")
+        try:
+            answer = await self._in_thread(self.provider.exchange, {
+                "grant_type": "authorization_code", "code": code, "code_verifier": verifier,
+                "client_id": client_id, "redirect_uri": redirect_uri,
+            })
+        except ProviderError as exc:
+            _log.warning("OAuth provider: cannot exchange the code of a sign-in: %s", exc)
+            raise (invalid if str(exc) in ("HTTP 400", "HTTP 401") else _unavailable()) from None
+        id_token, access_token = answer.get("id_token"), answer.get("access_token")
+        if not isinstance(id_token, str) or not isinstance(access_token, str):
+            raise invalid
+        try:
+            claims = await self._claims(id_token, client_id)
+        except Rejected as exc:
+            raise exc if exc.reason else invalid from None
+        audience, found = claims["aud"], claims.get("nonce")
+        if (
+            str(claims.get("typ", "ID")).lower() != "id"
+            or not isinstance(found, str) or not hmac.compare_digest(found.encode(), nonce.encode())
+            or claims.get("azp", client_id) != client_id
+            or (isinstance(audience, list) and len(audience) > 1 and "azp" not in claims)
+        ):
+            raise invalid
+        return await self._member(access_token, claims)
+
+    async def _claims(self, token: str, audience: str) -> dict[str, Any]:
         invalid = Rejected("unauthorized", "invalid token")
         try:
             header = jwt.get_unverified_header(token)
@@ -277,15 +334,14 @@ class OAuthVerifier:
             raise invalid
         try:
             claims = jwt.decode(
-                token, key, algorithms=[algorithm], audience=self.audience, issuer=self.issuer, leeway=LEEWAY,
+                token, key, algorithms=[algorithm], audience=audience, issuer=self.issuer, leeway=LEEWAY,
                 options={"require": ["exp", "iss", "aud", "sub"]},
             )
         except jwt.ExpiredSignatureError:
             raise Rejected("unauthorized", "expired token") from None
         except (jwt.PyJWTError, ValueError, TypeError, OverflowError):
             raise invalid from None
-        # 'typ' of Keycloak (ID, Refresh, ...); 'cnf' ties the token to a key that is not checked here.
-        if not claims["sub"] or str(claims.get("typ", "Bearer")).lower() != "bearer" or "cnf" in claims:
+        if not claims["sub"]:
             raise invalid
         return claims
 
@@ -294,9 +350,10 @@ class OAuthVerifier:
         if email is None or "email_verified" not in claims:
             email, verified = _verified_email(await self._ask_userinfo(token, claims["sub"]))
         if email is None:
-            raise Rejected("forbidden", "the sign-in provider gives no email for this account")
+            raise Rejected("forbidden", "the sign-in provider gives no email for this account", reason="no_email")
         if not verified:
-            raise Rejected("forbidden", "the email of this account is not verified at the sign-in provider")
+            raise Rejected("forbidden", "the email of this account is not verified at the sign-in provider",
+                           reason="not_verified")
         if not any(r.active and same_email(r.email, email) for r in self.members.list()):
             raise self._not_a_member()  # without waiting for the lock of the file
         try:
@@ -306,6 +363,7 @@ class OAuthVerifier:
                 "forbidden",
                 "the member with this email signed in before with another account; "
                 "ask the administrator of the server to remove and add the member again",
+                reason="other_account",
             ) from None
         if member is None:
             raise self._not_a_member()
@@ -315,7 +373,8 @@ class OAuthVerifier:
     @staticmethod
     def _not_a_member() -> Rejected:
         return Rejected(
-            "forbidden", "this account is not a member of this Memory Server; ask its administrator to add your email"
+            "forbidden", "this account is not a member of this Memory Server; ask its administrator to add your email",
+            reason="not_member",
         )
 
     async def _ask_userinfo(self, token: str, sub: str) -> dict[str, Any]:

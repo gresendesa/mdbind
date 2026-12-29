@@ -9,6 +9,7 @@ Commands:
 from __future__ import annotations
 
 import contextlib
+import logging
 import sys
 from collections.abc import Iterable
 from pathlib import Path
@@ -156,6 +157,19 @@ def _missing_parameter() -> type:
     return sys.modules[typer.BadParameter.__module__].MissingParameter
 
 
+def _declared_artifacts(memory: Path) -> list[Path]:
+    """Artifact files of the types that the template declares in ``.mdb/memory.yaml`` (B-070)."""
+
+    from mdbind.platform.identity import artifact_file_pattern
+
+    try:
+        types = yaml.safe_load((memory / ".mdb" / "memory.yaml").read_text(encoding="utf-8"))["artifact_types"]
+        rules = [(memory / str(cfg["directory"]), artifact_file_pattern(str(name))) for name, cfg in types.items()]
+    except Exception:  # noqa: BLE001 - no layout, or one that declares nothing usable
+        return []
+    return [p for folder, pattern in rules if folder.is_dir() for p in folder.iterdir() if pattern.fullmatch(p.name)]
+
+
 def _reachable_files(graph, constitution_path: Path, extra_roots: Iterable[Path] = ()) -> set[Path]:
     """Files reachable from the constitution (or ``extra_roots``) through refs and includes."""
 
@@ -197,8 +211,9 @@ def _validation_report(
 ) -> tuple[list[dict], list[dict], dict]:
     """Errors, warnings, and summary of ``graph``.
 
-    ``extra_roots``: files that need no link from the constitution. Only the
-    Memory Server uses it, for artifacts (B-081).
+    ``extra_roots``: files that need no link from the constitution. The Memory
+    Server uses it for artifacts (B-081). Those that the layout of the memory
+    declares, in ``.mdb/memory.yaml``, never need one.
     """
     from mdbind.schema_validation import validate_section_schemas, validate_workflows
 
@@ -312,7 +327,9 @@ def _validation_report(
                     continue
                 expected_files.add(path.resolve())
 
-            reachable_files = _reachable_files(graph, constitution_path, extra_roots)
+            reachable_files = _reachable_files(
+                graph, constitution_path, [*extra_roots, *_declared_artifacts(search_dir)]
+            )
 
             # Any expected file not in reachable_files is an error
             for f in sorted(expected_files):
@@ -2193,6 +2210,13 @@ def serve(
         None, "--oauth-issuer",
         help="Let members sign in at /mcp through this OAuth provider (needs --team and --public-url).",
     ),
+    dashboard: bool = typer.Option(
+        True, "--dashboard/--no-dashboard", help="Pages for people at /, read-only. With --team, they ask for a sign-in."
+    ),
+    dashboard_client_id: Optional[str] = typer.Option(
+        None, "--dashboard-client-id",
+        help="Client of the OAuth provider that lets members enter the dashboard with their account (needs --oauth-issuer).",
+    ),
 ):
     """Start the Memory Server: HTTP/JSON API under /v1."""
 
@@ -2224,7 +2248,8 @@ def serve(
             raise typer.Exit(code=2)
     config = ServerConfig(
         data_dir=data.resolve(), host=host, port=port, team=team,
-        max_body=max_body or DEFAULT_MAX_BODY, public_url=public_url, oauth_issuer=oauth_issuer, **kwargs,
+        max_body=max_body or DEFAULT_MAX_BODY, public_url=public_url, oauth_issuer=oauth_issuer,
+        dashboard=dashboard, dashboard_client_id=dashboard_client_id, **kwargs,
     )
     config.data_dir.mkdir(parents=True, exist_ok=True)
     try:
@@ -2236,8 +2261,14 @@ def serve(
     typer.echo(
         f"mdb serve: {config.mode} mode on http://{host}:{port} (data: {config.data_dir})", err=True
     )
+    if dashboard:
+        typer.echo(f"Dashboard: {(public_url or f'http://{host}:{port}').rstrip('/')}/", err=True)
     if oauth_issuer:
         typer.echo(f"OAuth sign-in at {public_url.rstrip('/')}/mcp through {oauth_issuer}", err=True)
+    if dashboard_client_id:
+        from mdbind.platform.dashboard_session import HideCodes
+
+        logging.getLogger("uvicorn.access").addFilter(HideCodes())
     uvicorn.run(
         server.app, host=host, port=port, log_level="info",
         timeout_graceful_shutdown=10, server_header=False,
@@ -2547,6 +2578,19 @@ def index_status(
 # ---------------------------------------------------------------------------
 
 
+def _template_dashboard(template: str):
+    """Adapter and layout of a template of MdBind, by the name of its folder, or of a package."""
+
+    from mdbind.template_packages import TemplatePackageError, read_template_dashboard
+
+    if template.endswith(".zip"):
+        return read_template_dashboard(Path(template))
+    known = {path.name: path for _name, path, _description in discover_local_templates()}
+    if template not in known:
+        raise TemplatePackageError(f"unknown template '{template}' (known: {', '.join(sorted(known))}, or a .zip file)")
+    return read_template_dashboard(known[template])
+
+
 @app.command("import")
 def import_cmd(
     data: Path = _DATA_OPTION,
@@ -2554,6 +2598,8 @@ def import_cmd(
     source: Path = typer.Option(..., "--source", help="Source Git repository (working tree or bare)."),
     path: str = typer.Option(..., "--path", help="Directory of the source repository holding the memory, e.g. scrum."),
     layout: Optional[Path] = typer.Option(None, "--layout", help="YAML layout file (.mdb/memory.yaml) for the project."),
+    template: Optional[str] = typer.Option(None, "--template", help="Template that gives the dashboard adapter, and the layout if --layout is not given: a template of MdBind (its folder name) or a package (.zip)."),
+    constitution: Optional[str] = typer.Option(None, "--constitution", help="Constitution kept outside --path, as a path in the source repository, e.g. CONSTITUTION.md."),
     ref: str = typer.Option("HEAD", "--ref", help="Source ref whose first-parent history is replayed."),
     repo_name: Optional[str] = typer.Option(None, "--repo-name", help="Repository name used in Code-Ref trailers (default: source directory name)."),
     identity: str = typer.Option("MdBind Import <mdb@localhost>", "--identity", help="Author 'Name <email>' of the final layout commit."),
@@ -2565,6 +2611,7 @@ def import_cmd(
 
     from mdbind.platform.auth import parse_identity
     from mdbind.platform.migration import MigrationError, import_memory
+    from mdbind.template_packages import TemplatePackageError
 
     try:
         importer = parse_identity(identity)
@@ -2573,11 +2620,17 @@ def import_cmd(
             layout_data = yaml.safe_load(layout.read_text(encoding="utf-8")) or {}
             if not isinstance(layout_data.get("artifact_types"), dict):
                 raise ValueError("--layout must define 'artifact_types'")
+        adapter = None
+        if template is not None:
+            dashboard = _template_dashboard(template)
+            adapter = dashboard.adapter
+            if layout_data is None:
+                layout_data = yaml.safe_load(dashboard.layout)
         report = import_memory(
             data.resolve(), project, source, path, importer,
-            layout=layout_data, ref=ref, repo_name=repo_name,
+            layout=layout_data, ref=ref, repo_name=repo_name, adapter=adapter, constitution=constitution,
         )
-    except (MigrationError, ValueError, OSError) as exc:
+    except (MigrationError, TemplatePackageError, ValueError, OSError) as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1)
     for warning in report.warnings:
@@ -2589,6 +2642,8 @@ def import_cmd(
     typer.echo(f"head: {report.head}")
     if report.layout_commit:
         typer.echo(f"layout commit: {report.layout_commit}")
+    for note in report.notes:
+        typer.echo(f"Note: {note}.")
 
 
 @app.command("export")

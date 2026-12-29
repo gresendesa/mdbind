@@ -36,6 +36,10 @@ Version history:
   ``memory.neighbors``, ``memory.explain`` and ``memory.diff``, and optional
   ``single_predicate`` in ``memory.query``. Every 1.5 request is accepted
   unchanged and returns the same envelope apart from ``schema_version``.
+- 1.7 (SPR-2026-42, additive): artifact IDs may have several numbers, such as
+  ``SPR-2026-41``, and the ``id_format`` of a layout may contain ``{year}``.
+  Projects whose layout declares such a type also list and search these
+  artifacts, which 1.6 left out. Every 1.6 request is accepted unchanged.
 """
 
 from __future__ import annotations
@@ -45,9 +49,11 @@ from typing import Any, Mapping
 
 import jsonschema
 
-COMMAND_SCHEMA_VERSION = "1.6"
+from .identity import ARTIFACT_ID_PATTERN
 
-_ARTIFACT_ID = {"type": "string", "pattern": "^[A-Z][A-Z0-9]*-[0-9]+$"}
+COMMAND_SCHEMA_VERSION = "1.7"
+
+_ARTIFACT_ID = {"type": "string", "pattern": ARTIFACT_ID_PATTERN}
 _SECTIONS = {
     "type": "object",
     "description": "Level-2 heading -> Markdown body. Replaces the body; creates the section if absent.",

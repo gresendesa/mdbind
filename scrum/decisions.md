@@ -7,7 +7,7 @@ record_type: decision-log
 status: active
 owner: gresendesa
 created: "2026-04-08"
-last_updated: "2026-12-27"
+last_updated: "2026-12-29"
 ```
 
 [@ref: architecture log](architecture.md#project-architecture)
@@ -15,7 +15,7 @@ last_updated: "2026-12-27"
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-12-27
+Last updated: 2026-12-29
 
 ## Purpose
 
@@ -33,6 +33,25 @@ Record the history of decisions about memory architecture and process governance
 - Future review:
 
 ## History
+
+---
+
+- ID: DEC-023
+- Date: 2026-12-29
+- Status: approved
+- Context: The prototype of the dashboard (S42-T01) had no way to open the constitution,
+  the only document that every template has.
+- Decision:
+  1. Every project shows its constitution in the dashboard, with any template and also
+     without an adapter.
+  2. The text appears as it is, in the typeface of a legal text.
+  3. The form of a legal text, with titles, articles, paragraphs, and items, is for the
+     future (B-088).
+- Impact: The constitution is a common page of the dashboard, as Projects and Item, and
+  not a page of the adapter.
+- Files affected: `scrum/sprint/SPR-2026-42.md`, `scrum/backlog/B-070.md`,
+  `scrum/backlog/B-088.md`.
+- Future review: With B-088.
 
 ---
 

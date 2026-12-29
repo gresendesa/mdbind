@@ -1,10 +1,11 @@
 name: smd-default
-version: "0.1.0"
+version: "0.2.0"
 description: Default Scrum.md template package for AI-operated Scrum memory.
 author: Scrum.md maintainers
 template_engine: jinja2
 smd_version: "0.1.0"
 memory_root: scrum
+dashboard: dashboard
 instructions:
   - scrum/instructions/LLM.md
 variables:

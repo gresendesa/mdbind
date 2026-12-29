@@ -76,10 +76,10 @@ areas:
           - {command: remote show, does: "Which server, and does it answer?", effect: reads, needs: [], options: [--json]}
       - name: Run it
         commands:
-          - {command: serve, does: "Starts the server: HTTP and MCP", effect: runs, needs: [], options: [--data, --host, --port, --team, --identity, --max-body, --public-url, --oauth-issuer]}
+          - {command: serve, does: "Starts the server: HTTP, MCP, and dashboard", effect: runs, needs: [], options: [--data, --host, --port, --team, --identity, --max-body, --public-url, --oauth-issuer, --dashboard, --dashboard-client-id]}
       - name: Move a memory
         commands:
-          - {command: import, does: "Folder of a Git repository to the server", effect: writes-server, needs: [--data, --project, --source, --path], options: [--layout, --ref, --repo-name, --identity, --json]}
+          - {command: import, does: "Folder of a Git repository to the server", effect: writes-server, needs: [--data, --project, --source, --path], options: [--layout, --template, --constitution, --ref, --repo-name, --identity, --json]}
           - {command: export, does: "Server to a folder", effect: writes-files, needs: [--data, --project, --out], options: [--at, --include-meta, --json]}
       - name: Give access to people
         commands:
