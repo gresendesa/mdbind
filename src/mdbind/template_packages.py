@@ -12,6 +12,7 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, TemplateError
 import yaml
 
+from mdbind import constitution as law
 from mdbind.templates import RenderedFile, TemplateRenderError, write_rendered_files
 from typing import Optional
 
@@ -52,6 +53,7 @@ class TemplatePackage:
     variables: list[TemplatePackageVariable]
     memory_root: str | None = None
     dashboard: str | None = None  # folder with the adapter and the layout (B-070)
+    constitution: law.Contract | None = None  # what the constitution must define (B-084)
 
 
 @dataclass(frozen=True)
@@ -82,6 +84,7 @@ class TemplatePackageInitResult:
     memory_root: str
     secret_phrase: str = ""
     hooked_files: list[str] = field(default_factory=list)
+    undefined: list[str] = field(default_factory=list)  # what the constitution still has to define
 
 
 @dataclass(frozen=True)
@@ -276,8 +279,13 @@ def init_from_template_package(
     hook_placement: str = "bottom",
     secret_phrase: Optional[str] = None,
     lang: str = "en",
+    constitution: Optional[dict[str, Any]] = None,
 ) -> TemplatePackageInitResult:
-    """Initialize project memory from a checksum-signed local template package."""
+    """Initialize project memory from a checksum-signed local template package.
+
+    ``constitution`` has the values for the contract of the template. What is missing in them is
+    marked in the text as to be defined, and listed in the result.
+    """
     package_path = package_path.resolve()
     target_root = target_root.resolve()
 
@@ -295,6 +303,12 @@ def init_from_template_package(
             actual_memory_root = package.memory_root or "scrum"
 
         _prevent_existing_memory(target_root, actual_memory_root, force=force)
+        full_context = dict(context)
+        full_context.setdefault("memory_root", actual_memory_root)
+        full_context.setdefault("template_profile", template_profile)
+        full_context.setdefault("lang", lang)
+        # Before any file is written, because the values may be refused.
+        law_file, undefined = _render_constitution(package, constitution, full_context, lang)
 
         hooked_files = []
         if hook_placement != "none":
@@ -305,11 +319,9 @@ def init_from_template_package(
                 memory_root=actual_memory_root,
             )
 
-        full_context = dict(context)
-        full_context.setdefault("memory_root", actual_memory_root)
-        full_context.setdefault("template_profile", template_profile)
-        full_context.setdefault("lang", lang)
         rendered = _render_package_files(extracted, package, full_context, lang=lang)
+        if law_file is not None:
+            rendered.append(law_file)
         dashboard = _load_dashboard(extracted, package)
         if dashboard is not None:
             meta = Path(package.memory_root or actual_memory_root) / ".mdb"  # beside the files of the template
@@ -341,7 +353,28 @@ def init_from_template_package(
             memory_root=actual_memory_root,
             secret_phrase=secret_phrase,
             hooked_files=hooked_files,
+            undefined=undefined,
         )
+
+
+def _render_constitution(
+    package: TemplatePackage, values: Optional[dict[str, Any]], context: dict[str, Any], lang: str
+) -> tuple[RenderedFile | None, list[str]]:
+    from datetime import date
+
+    if package.constitution is None:
+        if values is not None:
+            raise TemplatePackageError("This template has no contract for the constitution.")
+        return None, []
+    values = dict(values or {})
+    if values.get("constituent") is None and context.get("owner"):
+        values["constituent"] = str(context["owner"])
+    name = str(context.get("project_name") or package.name)
+    try:
+        text = law.render(package.constitution, values, project_name=name, lang=lang, today=date.today().isoformat(), draft=True)
+    except law.ConstitutionError as exc:
+        raise TemplatePackageError(f"Invalid constitution: {exc}") from exc
+    return RenderedFile(Path(package.constitution.target), text), law.missing(package.constitution, values)
 
 
 def _load_dashboard(root: Path, package: TemplatePackage) -> TemplateDashboard | None:
@@ -676,6 +709,8 @@ def _read_manifest(root: Path) -> TemplatePackage:
             raise TemplatePackageError("Template manifest field 'dashboard' must be the name of a folder.")
         _assert_safe_relative(dashboard, "Dashboard folder")
 
+    contract = _read_contract(root, data.get("constitution"), files)
+
     return TemplatePackage(
         name=name,
         version=version,
@@ -684,7 +719,25 @@ def _read_manifest(root: Path) -> TemplatePackage:
         variables=variables,
         memory_root=memory_root,
         dashboard=dashboard,
+        constitution=contract,
     )
+
+
+def _read_contract(root: Path, name: Any, files: list[TemplatePackageFile]) -> law.Contract | None:
+    if name is None:
+        return None
+    if not isinstance(name, str) or not name.strip():
+        raise TemplatePackageError("Template manifest field 'constitution' must be the name of a file.")
+    _assert_safe_relative(name, "Constitution contract")
+    if not (root / name).is_file():
+        raise TemplatePackageError(f"The constitution contract '{name}' does not exist in the package.")
+    try:
+        contract = law.load_contract((root / name).read_bytes())
+    except law.ConstitutionError as exc:
+        raise TemplatePackageError(f"Invalid constitution contract: {'; '.join(exc.problems[:5])}") from exc
+    if any(file.target.as_posix() == contract.target for file in files):
+        raise TemplatePackageError(f"'{contract.target}' comes from the contract and cannot also be in 'files'.")
+    return contract
 
 
 def _read_manifest_variables(data: dict[str, Any]) -> list[TemplatePackageVariable]:

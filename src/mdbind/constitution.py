@@ -1,0 +1,406 @@
+"""The constitution of a project: what a template asks for, and the text in articles (DEC-025).
+
+A template does not bring rules. Its ``constitution.yaml`` says what must be defined
+(placeholders), and the values come from the person. MdBind checks them, numbers the articles,
+and writes the Markdown, so no value is ever read as a template.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Any, Mapping
+
+import yaml
+
+CONTRACT_VERSION = 1
+MAX_CONTRACT = 100_000  # bytes
+MAX_ARTICLES = 150
+MAX_PARTS = 40  # items, or paragraphs, of one article
+MAX_TEXT = 2_000
+LANGUAGES = ("en", "pt_br")
+
+# What the person chooses in every constitution, with any template.
+CHOICES: dict[str, dict[str, Any]] = {
+    "origin": {
+        "ask": {"en": "Where do the rules come from?", "pt_br": "De onde vêm as regras?"},
+        "options": {
+            "dogmatic": {"en": ("dogmatic", "made from zero, in this conversation"),
+                         "pt_br": ("dogmática", "feita do zero, nesta conversa")},
+            "historical": {"en": ("historical", "based on the constitution of a project whose practices are settled"),
+                           "pt_br": ("histórica", "parte da constituição de um projeto cujas práticas já se firmaram")},
+        },
+    },
+    "purpose": {
+        "ask": {"en": "What is the text for?", "pt_br": "Para que serve o texto?"},
+        "options": {
+            "guarantee": {"en": ("guarantee", "sets limits to the power of agents and people"),
+                          "pt_br": ("garantia", "impõe limites ao poder de agentes e pessoas")},
+            "directive": {"en": ("directive", "sets goals that the project must reach"),
+                          "pt_br": ("dirigente", "aponta metas que o projeto deve alcançar")},
+            "balance": {"en": ("balance", "describes how the work is done today, to be reviewed at each stage"),
+                        "pt_br": ("balanço", "retrata como se trabalha hoje, para ser revista a cada etapa")},
+        },
+    },
+    "extension": {
+        "ask": {"en": "How long should it be?", "pt_br": "Qual deve ser o tamanho?"},
+        "options": {
+            "synthetic": {"en": ("synthetic", "only the essential; good for small teams"),
+                          "pt_br": ("sintética", "só o essencial; boa para equipes pequenas")},
+            "analytic": {"en": ("analytic", "detailed; good when a mistake is expensive"),
+                         "pt_br": ("analítica", "detalhada; boa quando um erro custa caro")},
+        },
+    },
+    "stability": {
+        "ask": {"en": "How hard should it be to change the rules?", "pt_br": "Quanto deve custar mudar as regras?"},
+        "options": {
+            "flexible": {"en": ("flexible", "changes like any other text of the project"),
+                         "pt_br": ("flexível", "muda como qualquer outro texto do projeto")},
+            "semi_rigid": {"en": ("semi-rigid", "some articles change easily, and others need a process"),
+                           "pt_br": ("semirrígida", "alguns artigos mudam facilmente, e outros exigem um processo próprio")},
+            "rigid": {"en": ("rigid", "every change needs a process, defined in the text"),
+                      "pt_br": ("rígida", "toda mudança exige um processo próprio, definido no texto")},
+            "super_rigid": {"en": ("super-rigid", "rigid, and some articles never change"),
+                            "pt_br": ("super-rígida", "é rígida, e alguns artigos nunca mudam")},
+            "immutable": {"en": ("immutable", "nothing changes, not even to correct a mistake"),
+                          "pt_br": ("imutável", "nada muda, nem para corrigir um erro")},
+        },
+    },
+}
+# How an article changes: like any text, through the process of the constitution, or never.
+_CHANGE = {"flexible": "free", "semi_rigid": "process", "rigid": "process", "super_rigid": "process", "immutable": "never"}
+
+CHANGES = "changes"  # the last title of every constitution: who approves a change, and how
+_CHANGES_TITLE = {"en": "Of the changes", "pt_br": "Das mudanças"}
+_CHANGES_DESCRIPTION = {
+    "en": "Who approves a change in these rules, and what the change needs.",
+    "pt_br": "Quem aprova uma mudança nestas regras e o que a mudança exige.",
+}
+_WORDS = {
+    "en": {"heading": "Constitution", "grant": "{who}, constituent of this project, grants this constitution.",
+           "manual": "How this memory works:", "title": "Title", "article": "Article {n}", "sole": "Sole paragraph.",
+           "and": "and", "undefined": "To be defined:", "that": "the constituent"},
+    "pt_br": {"heading": "Constituição", "grant": "{who}, constituinte deste projeto, outorga esta constituição.",
+              "manual": "Como esta memória funciona:", "title": "Título", "article": "Art. {n}", "sole": "Parágrafo único.",
+              "and": "e", "undefined": "A definir:", "that": "a pessoa constituinte"},
+}
+
+_NAME = re.compile(r"[a-z][a-z0-9_]{0,39}")
+_CONTROL = re.compile(r"[\x00-\x1f\x7f\x85\u2028\u2029\u202a-\u202e\u2066-\u2069]")
+_BLOCK = re.compile(r"(#|<|>|\||=|\[[^\]]*\]:|~~~|:::|[-*+](\s|$)|[-*_](\s*[-*_]){2,}\s*$|\d+[.)](\s|$))")
+_INSIDE = ("```", "[@", "{{", "{%", "{#", "<!--")
+
+
+class ConstitutionError(ValueError):
+    """A contract or the values are not valid; ``problems`` has all the reasons."""
+
+    def __init__(self, problems: list[str]) -> None:
+        super().__init__("; ".join(problems))
+        self.problems = problems
+
+
+@dataclass(frozen=True)
+class Placeholder:
+    """One thing that the constitution must, or may, define."""
+
+    id: str
+    title: Mapping[str, str]
+    description: Mapping[str, str]
+    required: bool
+
+
+@dataclass(frozen=True)
+class Contract:
+    """What a template asks for."""
+
+    target: str
+    manual: str
+    placeholders: tuple[Placeholder, ...]  # in the order of the text; the last one is ``changes``
+
+    def get(self, placeholder_id: str) -> Placeholder | None:
+        return next((p for p in self.placeholders if p.id == placeholder_id), None)
+
+
+# -- the contract of a template --------------------------------------------------------------------
+
+
+def _texts(value: Any, where: str, problems: list[str]) -> dict[str, str]:
+    if not isinstance(value, dict) or set(value) != set(LANGUAGES):
+        problems.append(f"{where} must have the languages {' and '.join(LANGUAGES)}")
+        return dict.fromkeys(LANGUAGES, "")
+    for lang, text in value.items():
+        if problem := text_problem(text):
+            problems.append(f"{where}.{lang} {problem}")
+    return {lang: str(text) for lang, text in value.items()}
+
+
+def load_contract(raw: bytes) -> Contract:
+    """Read ``constitution.yaml``; raise :class:`ConstitutionError` with every problem found."""
+
+    if len(raw) > MAX_CONTRACT:
+        raise ConstitutionError([f"the contract has more than {MAX_CONTRACT} bytes"])
+    try:
+        data = yaml.safe_load(raw.decode("utf-8"))
+    except (UnicodeDecodeError, yaml.YAMLError, RecursionError, ValueError) as exc:
+        raise ConstitutionError([f"it is not YAML: {exc}"]) from exc
+    if not isinstance(data, dict):
+        raise ConstitutionError(["it must be a YAML mapping"])
+    problems: list[str] = []
+    if data.get("constitution_version") != CONTRACT_VERSION:
+        problems.append(f"constitution_version must be {CONTRACT_VERSION}")
+    if unknown := sorted(str(k) for k in set(data) - {"constitution_version", "target", "manual", "placeholders"}):
+        problems.append(f"unknown fields: {', '.join(unknown)}")
+    target, manual = data.get("target"), data.get("manual")
+    if not isinstance(target, str) or target.startswith("/") or ".." in target.split("/") or target.split("/")[-1] != "CONSTITUTION.md":
+        problems.append("target must be the relative path of a CONSTITUTION.md")
+    if not isinstance(manual, str) or not re.fullmatch(r"[\w./-]+\.md#[\w./-]+", manual) or ".." in manual:
+        problems.append("manual must be the link to a section, such as mdb.md#manual")
+    rows = data.get("placeholders")
+    if not isinstance(rows, list) or not rows or len(rows) > 40:
+        raise ConstitutionError([*problems, "placeholders must be a list with 1 to 40 entries"])
+    found: list[Placeholder] = []
+    for number, row in enumerate(rows, 1):
+        name = row.get("id") if isinstance(row, dict) else None
+        if not isinstance(name, str) or not _NAME.fullmatch(name):
+            problems.append(f"placeholder {number} needs an id with small letters, digits, and _")
+            continue
+        if unknown := sorted(str(k) for k in set(row) - {"id", "title", "description", "required"}):
+            problems.append(f"{name} has unknown fields: {', '.join(unknown)}")
+        if name == CHANGES or name in CHOICES or any(p.id == name for p in found):
+            problems.append(f"the id {name} is repeated or belongs to MdBind")
+        if not isinstance(row.get("required"), bool):
+            problems.append(f"{name}.required must be true or false")
+        found.append(Placeholder(
+            name, _texts(row.get("title"), f"{name}.title", problems),
+            _texts(row.get("description"), f"{name}.description", problems), row.get("required") is True))
+    if problems:
+        raise ConstitutionError(problems)
+    found.append(Placeholder(CHANGES, _CHANGES_TITLE, _CHANGES_DESCRIPTION, True))
+    return Contract(str(target), str(manual), tuple(found))
+
+
+def describe(contract: Contract, lang: str) -> dict[str, Any]:
+    """The contract for an agent: what to define, and what each choice means."""
+
+    return {
+        "choices": [
+            {"id": name, "about": choice["ask"][lang],
+             "options": [{"id": key, "name": text[lang][0], "meaning": text[lang][1]} for key, text in choice["options"].items()]}
+            for name, choice in CHOICES.items()
+        ],
+        "placeholders": [
+            {"id": p.id, "title": p.title[lang], "description": p.description[lang], "required": p.required}
+            for p in contract.placeholders
+        ],
+    }
+
+
+# -- the values given by the person ----------------------------------------------------------------
+
+
+def text_problem(text: Any) -> str | None:
+    """Why this is not one line of plain text that Markdown and MdBind keep as text."""
+
+    if not isinstance(text, str) or not text.strip():
+        return "must be a text"
+    if len(text) > MAX_TEXT:
+        return f"has more than {MAX_TEXT} characters"
+    if _CONTROL.search(text):
+        return "must be one line, without control characters"
+    if _BLOCK.match(text.strip()):
+        return "must not start with a Markdown mark, such as '#', '-' or '1.'"
+    if mark := next((m for m in _INSIDE if m in text), None):
+        return f"must not contain '{mark}'"
+    return None
+
+
+def missing(contract: Contract, values: Mapping[str, Any]) -> list[str]:
+    """What must still be defined, in order. The process of change counts with the stability."""
+
+    choices = values.get("choices") or {}
+    articles = values.get("articles") or {}
+    left = [p.id for p in contract.placeholders if p.required and p.id != CHANGES and not articles.get(p.id)]
+    left += [name for name in CHOICES if not choices.get(name) and name != "stability"]
+    if not choices.get("stability") or not articles.get(CHANGES):
+        left.append("stability")
+    return left
+
+
+def total(contract: Contract) -> int:
+    """How many definitions a constitution of this contract needs."""
+
+    return len(missing(contract, {}))
+
+
+def check_values(contract: Contract, values: Any, *, draft: bool = False) -> list[str]:
+    """Every problem of the values; with ``draft``, what is missing is not a problem."""
+
+    if not isinstance(values, dict):
+        return ["the values must be a mapping"]
+    problems: list[str] = []
+    allowed = {"constituent", "choices", "based_on", "articles", "immutable_confirmed"}
+    if unknown := sorted(str(k) for k in set(values) - allowed):
+        problems.append(f"unknown fields: {', '.join(unknown)}")
+    choices, articles = values.get("choices") or {}, values.get("articles") or {}
+    if not isinstance(choices, dict) or not isinstance(articles, dict):
+        return [*problems, "choices and articles must be mappings"]
+
+    if (problem := text_problem(values.get("constituent"))) and not (draft and values.get("constituent") is None):
+        problems.append(f"constituent {problem}")
+    for name, chosen in choices.items():
+        if name not in CHOICES:
+            problems.append(f"unknown choice: {name}")
+        elif chosen is not None and (not isinstance(chosen, str) or chosen not in CHOICES[name]["options"]):
+            problems.append(f"{name} must be one of: {', '.join(CHOICES[name]['options'])}")
+    if choices.get("origin") == "historical":
+        if (problem := text_problem(values.get("based_on"))) and not (draft and values.get("based_on") is None):
+            problems.append(f"based_on {problem}: say which project this constitution comes from")
+    elif values.get("based_on") is not None:
+        problems.append("based_on is only for the origin 'historical'")
+
+    stability = choices.get("stability")
+    ways: list[str] = []
+    for name, rows in articles.items():
+        if contract.get(name) is None:
+            problems.append(f"unknown placeholder: {name}")
+            continue
+        if rows is None:
+            continue
+        if not isinstance(rows, list):
+            problems.append(f"{name} must be a list of articles")
+            continue
+        for number, article in enumerate(rows, 1):
+            where = f"{name}[{number}]"
+            problems += _article_problems(where, article)
+            if isinstance(article, dict):
+                ways.append(str(article.get("change") or _CHANGE.get(str(stability), "process")))
+    if len(ways) > MAX_ARTICLES:
+        problems.append(f"there are more than {MAX_ARTICLES} articles")
+    if stability and not problems and not (draft and missing(contract, values)):
+        problems += _stability_problems(stability, set(ways), values.get("immutable_confirmed") is True)
+    if not draft and (left := missing(contract, values)):
+        problems.append(f"still to be defined: {', '.join(left)}")
+    return problems
+
+
+def _article_problems(where: str, article: Any) -> list[str]:
+    if not isinstance(article, dict):
+        return [f"{where} must have a text"]
+    problems = []
+    if unknown := sorted(str(k) for k in set(article) - {"text", "items", "paragraphs", "change"}):
+        problems.append(f"{where} has unknown fields: {', '.join(unknown)}")
+    if problem := text_problem(article.get("text")):
+        problems.append(f"{where}.text {problem}")
+    for part in ("items", "paragraphs"):
+        rows = article.get(part)
+        if rows is None:
+            continue
+        if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_PARTS:
+            problems.append(f"{where}.{part} must be a list with 1 to {MAX_PARTS} texts")
+            continue
+        for number, text in enumerate(rows, 1):
+            if problem := text_problem(text):
+                problems.append(f"{where}.{part}[{number}] {problem}")
+    if article.get("change") not in (None, "free", "process", "never"):
+        problems.append(f"{where}.change must be free, process, or never")
+    return problems
+
+
+def _stability_problems(stability: str, ways: set[str], confirmed: bool) -> list[str]:
+    """The articles must agree with the stability that the person chose."""
+
+    allowed = {"flexible": {"free"}, "semi_rigid": {"free", "process"}, "rigid": {"process"},
+               "super_rigid": {"process", "never"}, "immutable": {"never"}}[stability]
+    if ways - allowed:
+        return [f"with the stability '{stability}', an article cannot have change '{sorted(ways - allowed)[0]}'"]
+    if stability == "semi_rigid" and "free" not in ways:
+        return ["semi_rigid needs at least one article with change 'free'"]
+    if stability == "semi_rigid" and "process" not in ways:
+        return ["semi_rigid needs at least one article with change 'process'"]
+    if stability == "super_rigid" and "never" not in ways:
+        return ["super_rigid needs at least one article with change 'never'"]
+    if stability == "immutable" and not confirmed:
+        return ["immutable needs immutable_confirmed: nothing can be corrected later, not even a typing error"]
+    return []
+
+
+# -- the text --------------------------------------------------------------------------------------
+
+
+def _roman(number: int) -> str:
+    text = ""
+    for value, mark in ((50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")):
+        while number >= value:
+            text, number = text + mark, number - value
+    return text
+
+
+def _ordinal(number: int, lang: str) -> str:
+    return f"{number}º" if lang == "pt_br" and number < 10 else str(number)
+
+
+def _block(fields: Mapping[str, Any]) -> str:
+    return f"```yaml\n{yaml.safe_dump(dict(fields), sort_keys=False, allow_unicode=True, width=1000)}```"
+
+
+def render(contract: Contract, values: Mapping[str, Any], *, project_name: str, lang: str, today: str, draft: bool = False) -> str:
+    """The complete constitution. With ``draft``, what is missing is marked as to be defined."""
+
+    problems = check_values(contract, values, draft=draft)
+    if problem := text_problem(project_name):
+        problems.append(f"project_name {problem}")
+    if problems:
+        raise ConstitutionError(problems)
+    words = _WORDS[lang]
+    choices, articles = values.get("choices") or {}, values.get("articles") or {}
+    left = missing(contract, values)
+    who = (values.get("constituent") or "").strip()
+    head: dict[str, Any] = {
+        "section": "constitution", "title": f"{words['heading']} - {project_name.strip()}", "project_name": project_name.strip(),
+        "status": "draft" if left or not who else "active", "owner": who or None, "created_at": today, "updated_at": today,
+        "form": "written", "origin": choices.get("origin"), "based_on": values.get("based_on"),
+        "purpose": choices.get("purpose"), "extension": choices.get("extension"), "stability": choices.get("stability"),
+        "granted_by": who or None,
+    }
+    out = [f"# {head['title']}", _block({k: v for k, v in head.items() if v is not None})]
+    out.append(f"*{words['grant'].format(who=who)}*" if who else f"*{words['undefined']} {words['that']}.*")
+    out.append(f"{words['manual']} [@ref: {contract.manual.split('#')[0]}]({contract.manual}).")
+    open_choices = [CHOICES[name]["ask"][lang] for name in CHOICES if not choices.get(name)]
+    if open_choices:
+        out.append(f"*{words['undefined']} {' '.join(open_choices)}*")
+
+    title = number = 0
+    for placeholder in contract.placeholders:
+        rows = articles.get(placeholder.id) or []
+        if not rows and not placeholder.required:
+            continue  # an optional subject without an answer disappears
+        title += 1
+        name = placeholder.title[lang]
+        out.append(f"## {words['title']} {_roman(title)} - {name}")
+        out.append(_block({"section": f"constitution.title-{title}", "title": name, "defines": placeholder.id}))
+        if not rows:
+            out.append(f"*{words['undefined']} {placeholder.description[lang]}*")
+        for article in rows:
+            number += 1
+            label = words["article"].format(n=_ordinal(number, lang))
+            out.append(f"### {label}")
+            fields = {"section": f"constitution.art-{number}", "title": label}
+            if choices.get("stability"):
+                fields["change"] = article.get("change") or _CHANGE[choices["stability"]]
+            out.append(_block(fields))
+            out += _article(article, words, lang)
+    return "\n\n".join(out) + "\n"
+
+
+def _article(article: Mapping[str, Any], words: Mapping[str, str], lang: str) -> list[str]:
+    out = [article["text"].strip()]
+    items = article.get("items") or []
+    for index, text in enumerate(items):
+        text = text.strip().rstrip(";.")
+        end = "." if index == len(items) - 1 else f"; {words['and']}" if index == len(items) - 2 else ";"
+        out.append(f"{_roman(index + 1)} – {text}{end}")
+    paragraphs = article.get("paragraphs") or []
+    for index, text in enumerate(paragraphs, 1):
+        mark = words["sole"] if len(paragraphs) == 1 else f"§ {_ordinal(index, lang)}"
+        out.append(f"{mark} {text.strip()}")
+    return out

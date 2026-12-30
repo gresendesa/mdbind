@@ -277,6 +277,9 @@ mdb init -t scrum_template.zip -r my_new_project/ --var project_name="My New App
 # Initialize a workspace memory using a remote web-based template package (requires --checksum)
 mdb init -t https://example.com/templates/scrum.zip -r my_new_project/ --checksum d8f2a...f7c22 --var project_name="My New App" --var owner="Bob"
 
+# Give the constitution of the project, when the template asks for it (docs/constitution.md)
+mdb init -t my_template.zip -r my_new_project/ --constitution values.yaml
+
 # Validate using web-based schemas and bypassing local cache
 mdb validate --root docs/ --no-cache
 

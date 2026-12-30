@@ -1456,6 +1456,93 @@ def discover_local_templates() -> list[tuple[str, Path, str]]:
     return discovered
 
 
+def _ask_constitution(contract, lang: str) -> dict:
+    """Ask in the terminal for each definition of the constitution. An empty answer leaves it for later."""
+
+    from mdbind import constitution as law
+
+    said = {
+        "en": ("Constitution of the project. Leave an answer empty to define it later.", "{n} of {all} definitions left",
+               "Number", "Which project does it come from?", "One article in each line; an empty line ends.", "optional",
+               "Which articles never change? Numbers separated by commas", "Which articles change easily? Numbers separated by commas",
+               "Nothing can be corrected later, not even a typing error. Type 'immutable' to confirm"),
+        "pt_br": ("Constituição do projeto. Deixe a resposta vazia para definir depois.", "faltam {n} de {all} definições",
+                  "Número", "De qual projeto ela vem?", "Um artigo em cada linha; uma linha vazia termina.", "opcional",
+                  "Quais artigos nunca mudam? Números separados por vírgula", "Quais artigos mudam facilmente? Números separados por vírgula",
+                  "Nada poderá ser corrigido depois, nem um erro de digitação. Digite 'imutável' para confirmar"),
+    }[lang]
+    values: dict = {"choices": {}, "articles": {}}
+    typer.echo(f"\n{said[0]}")
+
+    def progress() -> None:
+        typer.echo(f"\n({said[1].format(n=len(law.missing(contract, values)), all=law.total(contract))})")
+
+    def choose(name: str) -> None:
+        progress()
+        choice = law.CHOICES[name]
+        typer.echo(choice["ask"][lang])
+        options = list(choice["options"])
+        for number, key in enumerate(options, 1):
+            word, meaning = choice["options"][key][lang]
+            typer.echo(f"  [{number}] {word}: {meaning}")
+        while answer := input(f"{said[2]}: ").strip():
+            if answer.isdecimal() and 1 <= int(answer) <= len(options):
+                values["choices"][name] = options[int(answer) - 1]
+                return
+
+    def write(placeholder) -> None:
+        progress()
+        typer.echo(placeholder.description[lang] + ("" if placeholder.required else f" ({said[5]})"))
+        typer.echo(said[4])
+        rows: list = []
+        while line := input("> ").strip():
+            if problem := law.text_problem(line):
+                typer.echo(problem, err=True)
+            else:
+                rows.append({"text": line})
+        if rows:
+            values["articles"][placeholder.id] = rows
+
+    def mark(question: str, change: str) -> None:
+        rows = [a for p in contract.placeholders for a in values["articles"].get(p.id, [])]
+        for number, article in enumerate(rows, 1):
+            typer.echo(f"  [{number}] {article['text']}")
+        while answer := input(f"{question}: ").strip():
+            numbers = [n.strip() for n in answer.split(",")]
+            if all(n.isdecimal() and 1 <= int(n) <= len(rows) for n in numbers):
+                for n in numbers:
+                    rows[int(n) - 1]["change"] = change
+                return
+
+    choose("origin")
+    if values["choices"].get("origin") == "historical":
+        source = input(f"{said[3]} ").strip()
+        if source:
+            values["based_on"] = source
+    for placeholder in contract.placeholders:
+        if placeholder.id != law.CHANGES:
+            write(placeholder)
+    choose("purpose")
+    choose("extension")
+    choose("stability")
+    write(contract.get(law.CHANGES))
+    stability = values["choices"].get("stability")
+    if stability in ("semi_rigid", "super_rigid") and values["articles"]:
+        mark(said[7] if stability == "semi_rigid" else said[6], "free" if stability == "semi_rigid" else "never")
+    if stability == "immutable":
+        if input(f"{said[8]}: ").strip().lower() == law.CHOICES["stability"]["options"]["immutable"][lang][0]:
+            values["immutable_confirmed"] = True
+        else:
+            del values["choices"]["stability"]  # not confirmed: it stays to be defined
+    if problems := law.check_values(contract, values, draft=True):
+        typer.echo("; ".join(problems), err=True)  # the answers are kept, without the stability
+        values["choices"].pop("stability", None)
+        for rows in values["articles"].values():
+            for article in rows:
+                article.pop("change", None)
+    return values
+
+
 @app.command()
 def init(
     template: Optional[str] = typer.Option(None, "--template", "-t", help="Path or URL to the template package zip file."),
@@ -1470,6 +1557,7 @@ def init(
     hook_placement: Optional[str] = typer.Option(None, "--hook-placement", help="Placement of the rules hook inside entrypoint files (top, bottom, or none)."),
     hook_secret: Optional[str] = typer.Option(None, "--hook-secret", help="Override the generated 5-word secret phrase."),
     lang: Optional[str] = typer.Option(None, "--lang", help="Language for the templates ('en' or 'pt_br')."),
+    constitution_file: Optional[Path] = typer.Option(None, "--constitution", help="YAML or JSON file with the choices and the articles of the constitution."),
 ) -> None:
     """
     Initializes a new directory using a signed template zip package.
@@ -1648,6 +1736,20 @@ def init(
             else:
                 resolved_placement = "bottom"
 
+        # 5. The constitution: from a file, from questions in a terminal, or left to be defined
+        law_values: Any = None
+        if constitution_file:
+            try:
+                law_values = yaml.safe_load(constitution_file.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
+                typer.echo(f"Error reading the constitution file: {exc}", err=True)
+                raise typer.Exit(code=1)
+            if not isinstance(law_values, dict):
+                typer.echo("Error reading the constitution file: it must be a mapping.", err=True)
+                raise typer.Exit(code=1)
+        elif pkg.constitution is not None and sys.stdin.isatty():
+            law_values = _ask_constitution(pkg.constitution, resolved_lang)
+
         try:
             result = init_from_template_package(
                 resolved_template,
@@ -1659,6 +1761,7 @@ def init(
                 hook_placement=resolved_placement,
                 secret_phrase=hook_secret,
                 lang=resolved_lang,
+                constitution=law_values,
             )
             typer.echo(f"Successfully initialized workspace template '{result.package['name']}' ({result.package['version']}).")
             if result.hooked_files:
@@ -1666,6 +1769,10 @@ def init(
                 typer.echo(f"Generated secret phrase: '{result.secret_phrase}'")
                 typer.echo("IMPORTANT: Restart your agent/LLM session to load the new instructions.")
             typer.echo(f"Configuration file written to '{result.config_file}'.")
+            if result.undefined:
+                typer.echo(
+                    f"WARNING: the constitution is a draft. Still to be defined: {', '.join(result.undefined)}.", err=True
+                )
         except TemplatePackageError as exc:
             typer.echo(f"Error initializing template package: {exc}", err=True)
             raise typer.Exit(code=1)

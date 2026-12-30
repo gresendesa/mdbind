@@ -58,7 +58,7 @@ areas:
           - {command: metadata unset, does: "Removes one field", effect: writes-files, needs: [URI, PATH], options: [--json]}
       - name: Start a memory
         commands:
-          - {command: init, does: "Creates a memory from a template", effect: writes-files, needs: [], options: [--template, --root, --force, --memory-root, --profile, --context, --var, --checksum, --no-cache, --hook-placement, --hook-secret, --lang]}
+          - {command: init, does: "Creates a memory from a template", effect: writes-files, needs: [], options: [--template, --root, --force, --memory-root, --profile, --context, --var, --checksum, --no-cache, --hook-placement, --hook-secret, --lang, --constitution]}
           - {command: pack, does: "Turns a folder into a template (.zip)", effect: writes-files, needs: [DIRECTORY, --output], options: [--force]}
           - {command: validate-template, does: "Checks the rules that a template must follow", effect: reads, needs: [], options: [--root, --json]}
       - name: Guide AI agents
