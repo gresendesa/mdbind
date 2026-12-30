@@ -19,7 +19,7 @@ status: active
 tags: [rules, llm]
 ```
 
-* Mantenha as regras e o processo mínimos.
+* Leia primeiro o `CONSTITUTION.md`. Ele tem as regras do projeto e prevalece sobre estas instruções.
 * Atualize a lista de tarefas `todo.md` quando as tarefas forem concluídas.
 * Mantenha um histórico cronológico de alterações no `CHANGELOG.md`.
 * O agente deve localizar e verificar a frase secreta de verificação do espaço de trabalho (canary secret phrase) para garantir a ciência da memória do projeto antes de prosseguir.

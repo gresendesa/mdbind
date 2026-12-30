@@ -28,6 +28,7 @@ Record relevant changes to components, contracts, and flows.
 - The text is built by code, and not by Jinja: a value is never read as a template.
 - Each article is a section (`constitution.art-N`) with `change`: free, process, or never. B-086 will
   enforce it.
+- The five templates have a contract and a `manual.md`; `CONSTITUTION.md.j2` no longer exists.
 - Used by `mdb pack` and `mdb init`; the Memory Server will use the same functions (S43-T05).
 
 ### 2026-12-29 - Limits of the dashboard

@@ -19,8 +19,9 @@ status: active
 tags: [rules, llm]
 ```
 
-* Design decisions must be formally documented as Architecture Decision Records (ADRs) under `adr/`.
-* Propose new features via RFC documents under `rfcs/` before implementing.
+* Read `CONSTITUTION.md` first. It has the rules of the project, and it prevails over these instructions.
+* Design decisions are written as Architecture Decision Records (ADRs) under `adr/`.
+* Proposals are written as RFC documents under `rfcs/`.
 * Keep the `ADR.md` index file synchronized with all active decisions.
 * The agent must locate and verify the workspace canary secret phrase to guarantee awareness of the project memory before proceeding.
 * Validate workspace state with `mdb validate` after any major memory changes.

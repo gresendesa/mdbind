@@ -3,7 +3,7 @@
 A template does not bring rules. It says **what must be defined**, and the person gives the rules.
 MdBind checks the answers, numbers the articles, and writes `CONSTITUTION.md`.
 
-The templates of MdBind do not use this contract yet; your own templates can.
+The five templates of MdBind use this contract, and yours can too.
 
 ## The contract of a template
 
@@ -62,3 +62,14 @@ and template marks are refused.
 - What has no answer stays in the text as "To be defined", with `status: draft`, and a warning lists it.
 
 Another record can cite an article: `[@ref: Art. 3](CONSTITUTION.md#constitution.art-3)`.
+
+## The templates of MdBind
+
+They all need four subjects (the project, the powers of people, the powers of agents, and what is
+done), besides the choices and the rules of change. The rhythm of the work, the limits, and other
+rules are optional. How the memory works is in `manual.md`, and not in the constitution.
+
+In Kanban, the limits of the board are numbers in `wip_limits`, in `BOARD.md`: give them with
+`--var limit_doing=3` and `--var limit_blocked=2`, or change them later. Projects created with an
+older template keep their files. A memory whose limits are in its constitution, imported again with
+`--template kanban`, needs `wip_limits` in `BOARD.md` for the dashboard to show them.

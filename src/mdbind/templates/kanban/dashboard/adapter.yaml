@@ -40,7 +40,7 @@ pages:
       - block: board
         source: board
         columns: [todo, doing, blocked, done]
-        limits: {file: CONSTITUTION.md, section: constitution.flow, field: wip_limits}
+        limits: {file: BOARD.md, section: kanban-board, field: wip_limits}
         stale_days: 7
         show: [owner, reason]
         empty:

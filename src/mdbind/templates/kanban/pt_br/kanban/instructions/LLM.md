@@ -19,8 +19,9 @@ status: active
 tags: [rules, llm]
 ```
 
+* Leia primeiro o `CONSTITUTION.md`. Ele tem as regras do projeto e prevalece sobre estas instruções.
 * Mantenha um arquivo para cada cartão em `cards/` e mude o `status` dele assim que o trabalho andar. O `BOARD.md` explica o formato; não tem lista.
-* Mantenha o trabalho em progresso (WIP) mínimo para garantir o foco.
+* Respeite os limites de trabalho em andamento de `wip_limits`, no `BOARD.md`, quando houver.
 * Documente decisões arquiteturais em `decisions.md`.
 * Registre retrospectivamente quaisquer bugs, problemas ou lições aprendidas no `lessons.md`.
 * O agente deve localizar e verificar a frase secreta de verificação do espaço de trabalho (canary) para garantir ciência sobre a memória do projeto antes de prosseguir.

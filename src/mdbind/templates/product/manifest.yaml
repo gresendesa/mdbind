@@ -1,10 +1,11 @@
 name: smd-product
-version: "0.1.0"
+version: "0.2.0"
 description: Product-driven template package for Shape Up style development memory.
 author: MdBind maintainers
 template_engine: jinja2
 smd_version: "0.1.0"
 memory_root: product
+constitution: constitution.yaml
 instructions:
   - product/instructions/LLM.md
 variables:
@@ -17,8 +18,8 @@ variables:
     default: Product Owner
     required: true
 files:
-  - template: product/CONSTITUTION.md.j2
-    target: product/CONSTITUTION.md
+  - template: product/manual.md
+    target: product/manual.md
   - template: product/PITCHES.md.j2
     target: product/PITCHES.md
   - template: product/decisions.md.j2

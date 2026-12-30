@@ -1,0 +1,47 @@
+# What the constitution of a project must define. See docs/constitution.md.
+constitution_version: 1
+target: engineering/CONSTITUTION.md
+manual: manual.md#manual
+placeholders:
+  - id: project
+    required: true
+    title: {en: "Of the project", pt_br: "Do projeto"}
+    description:
+      en: "What the project solves, and for whom."
+      pt_br: "O que o projeto resolve, e para quem."
+  - id: people
+    required: true
+    title: {en: "Of the powers of people", pt_br: "Dos poderes das pessoas"}
+    description:
+      en: "Who decides what, and the limits of each person of the team."
+      pt_br: "Quem decide o quê, e os limites de cada pessoa da equipe."
+  - id: agents
+    required: true
+    title: {en: "Of the powers of agents", pt_br: "Dos poderes dos agentes"}
+    description:
+      en: "What AI agents do alone, and what depends on authorization."
+      pt_br: "O que os agentes de IA fazem sozinhos e o que depende de autorização."
+  - id: done
+    required: true
+    title: {en: "Of the finished work", pt_br: "Do trabalho concluído"}
+    description:
+      en: "What must happen before a task is done."
+      pt_br: "O que precisa acontecer antes de uma tarefa ser concluída."
+  - id: rhythm
+    required: false
+    title: {en: "Of the technical decisions", pt_br: "Das decisões técnicas"}
+    description:
+      en: "Which decisions need a proposal, who reviews it, and how it is approved."
+      pt_br: "Quais decisões exigem uma proposta, quem a revisa e como é aprovada."
+  - id: limits
+    required: false
+    title: {en: "Of the limits", pt_br: "Dos limites"}
+    description:
+      en: "What can never happen."
+      pt_br: "O que nunca pode acontecer."
+  - id: other
+    required: false
+    title: {en: "Of the other rules", pt_br: "Das demais regras"}
+    description:
+      en: "Any other rule that the person wants."
+      pt_br: "Qualquer outra regra que a pessoa queira."

@@ -1,10 +1,11 @@
 name: smd-kanban
-version: "0.2.0"
+version: "0.3.0"
 description: Kanban template package for continuous flow-based AI-operated memory.
 author: MdBind maintainers
 template_engine: jinja2
 smd_version: "0.1.0"
 memory_root: kanban
+constitution: constitution.yaml
 dashboard: dashboard
 instructions:
   - kanban/instructions/LLM.md
@@ -17,9 +18,15 @@ variables:
     prompt: Owner
     default: Developer
     required: true
+  - name: limit_doing
+    prompt: "Limit of cards in progress (empty: no limit)"
+    required: false
+  - name: limit_blocked
+    prompt: "Limit of blocked cards (empty: no limit)"
+    required: false
 files:
-  - template: kanban/CONSTITUTION.md.j2
-    target: kanban/CONSTITUTION.md
+  - template: kanban/manual.md
+    target: kanban/manual.md
   - template: kanban/BOARD.md.j2
     target: kanban/BOARD.md
   - template: kanban/decisions.md.j2

@@ -6,18 +6,19 @@ status: active
 owner: {{ owner }}
 created: "{{ created_at }}"
 last_updated: "{{ updated_at }}"
+wip_limits: { {%- if limit_doing|default("")|string|int > 0 %} doing: {{ limit_doing|string|int }}{% endif %}{% if limit_blocked|default("")|string|int > 0 %}{% if limit_doing|default("")|string|int > 0 %},{% endif %} blocked: {{ limit_blocked|string|int }}{% endif %} }
 ```
 
-Each card is one file in `cards/`, such as `cards/C-001.md`. The board is made from
+Each card is one file in `cards/`, such as `cards/C-2027-01-001.md`. The board is made from
 those files: there is no list to keep here.
 
 ## Card
 
 ````markdown
-# C-001 - Title of the card
+# C-2027-01-001 - Title of the card
 
 ```yaml
-section: C-001
+section: C-2027-01-001
 record_type: card
 title: Title of the card
 status: todo
@@ -33,8 +34,8 @@ What must be done, and why.
 
 ## Columns
 
-The `status` of a card is its column. The limits of work in progress are in the
-constitution: [@ref: flow](CONSTITUTION.md#constitution.flow).
+The `status` of a card is its column. The limits of cards in each column are in
+`wip_limits`, at the top of this file, such as `{doing: 3}`. Without a number, there is no limit.
 
 | Status | Column |
 |--------|--------|
@@ -49,6 +50,6 @@ constitution: [@ref: flow](CONSTITUTION.md#constitution.flow).
 
 - Memory Server: `artifact.create` with the type `C`, then `artifact.update` to change `status`.
 - Without a server: create the file with the next number, then
-  `mdb metadata update cards/C-001.md#C-001 --set status=doing`.
+  `mdb metadata update cards/C-2027-01-001.md#C-2027-01-001 --set status=doing`.
 - Change only the status of the card that moved. Git keeps the dates, and the dashboard
   uses them to tell how long each card stayed in each column.

@@ -367,14 +367,27 @@ def _render_constitution(
             raise TemplatePackageError("This template has no contract for the constitution.")
         return None, []
     values = dict(values or {})
-    if values.get("constituent") is None and context.get("owner"):
-        values["constituent"] = str(context["owner"])
+    contract = package.constitution
+    owner = context.get("owner")
+    if values.get("constituent") is None and owner and owner != next((v.default for v in package.variables if v.name == "owner"), None):
+        values["constituent"] = str(owner)  # the default of the template is nobody
+    # The variables that the templates had before the contract still work.
+    articles = dict(values.get("articles") or {}) if isinstance(values.get("articles") or {}, dict) else values["articles"]
+    for names, placeholder in ((("purpose",), "project"), (("nnr",), "limits"), (("strategic_priority", "memory_policy"), "other")):
+        given = [text for n in names for text in (context.get(n) if isinstance(context.get(n), list) else [context.get(n)]) if text]
+        if given and isinstance(articles, dict) and not articles.get(placeholder) and contract.get(placeholder):
+            articles[placeholder] = [{"text": text} for text in given]
+    if articles:
+        values["articles"] = articles
     name = str(context.get("project_name") or package.name)
     try:
-        text = law.render(package.constitution, values, project_name=name, lang=lang, today=date.today().isoformat(), draft=True)
+        text = law.render(contract, values, project_name=name, lang=lang, today=date.today().isoformat(), draft=True)
     except law.ConstitutionError as exc:
         raise TemplatePackageError(f"Invalid constitution: {exc}") from exc
-    return RenderedFile(Path(package.constitution.target), text), law.missing(package.constitution, values)
+    left = law.missing(contract, values)
+    if not values.get("constituent"):
+        left.insert(0, "constituent")
+    return RenderedFile(Path(contract.target), text), left
 
 
 def _load_dashboard(root: Path, package: TemplatePackage) -> TemplateDashboard | None:

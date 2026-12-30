@@ -41,7 +41,8 @@ class Site:
         run = CliRunner().invoke
         assert run(app, ["pack", str(TEMPLATES / name), "-o", str(package), "--force"]).exit_code == 0
         result = run(app, ["init", "--template", str(package), "--root", str(workspace), "--lang", lang,
-                           "--hook-placement", "none", "--var", "project_name=Bakery", "--var", "owner=Lia"], input="\n" * 30)
+                           "--hook-placement", "none", "--var", "project_name=Bakery", "--var", "owner=Lia",
+                           *(part for k, v in variables.items() for part in ("--var", f"{k}={v}"))], input="\n" * 30)
         assert result.exit_code == 0, result.output
         assert run(app, ["validate", "--root", str(workspace)]).exit_code == 0
         root = next(p for p in workspace.iterdir() if p.is_dir() and p.name != ".mdb")
@@ -124,7 +125,7 @@ def test_cards_made_through_the_server_reach_the_board(site):
 
 
 def test_board_over_its_limit_is_the_main_message(site):
-    site.template("kanban")
+    site.template("kanban", limit_doing=3)
     for n in range(1, 5):
         site.commit("kanban", {f"cards/C-00{n}.md": card(f"C-00{n}", f"Card {n}", status="doing")}, days_ago=9 if n == 1 else 1)
     text = site.text("/p/kanban/board")

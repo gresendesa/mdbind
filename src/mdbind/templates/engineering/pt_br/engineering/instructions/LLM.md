@@ -19,8 +19,9 @@ status: active
 tags: [rules, llm]
 ```
 
-* As decisões de design devem ser formalmente documentadas como Arquivos de Decisão Arquitetural (ADRs) sob `adr/`.
-* Proponha novas funcionalidades por meio de documentos RFC sob `rfcs/` antes de implementar.
+* Leia primeiro o `CONSTITUTION.md`. Ele tem as regras do projeto e prevalece sobre estas instruções.
+* As decisões de design são escritas como Arquivos de Decisão Arquitetural (ADRs) sob `adr/`.
+* As propostas são escritas como documentos RFC em `rfcs/`.
 * Mantenha o arquivo de índice `ADR.md` sincronizado com todas as decisões ativas.
 * O agente deve localizar e verificar a frase secreta de verificação do espaço de trabalho (canary) para garantir ciência sobre a memória do projeto antes de prosseguir.
 * Valide o estado do espaço de trabalho com `mdb validate` após qualquer alteração relevante na memória.

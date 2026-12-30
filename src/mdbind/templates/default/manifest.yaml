@@ -1,25 +1,22 @@
 name: smd-default
-version: "0.2.0"
+version: "0.3.0"
 description: Default Scrum.md template package for AI-operated Scrum memory.
 author: Scrum.md maintainers
 template_engine: jinja2
 smd_version: "0.1.0"
 memory_root: scrum
+constitution: constitution.yaml
 dashboard: dashboard
 instructions:
   - scrum/instructions/LLM.md
 variables:
   - name: project_name
     prompt: Project name
-    default: scrum.md
+    default: scrum-project
     required: true
   - name: owner
     prompt: Owner
-    default: Guilherme
-    required: true
-  - name: purpose
-    prompt: Purpose
-    default: Build and maintain an auditable Scrum memory for AI-assisted development.
+    default: Product Owner
     required: true
   - name: language
     prompt: Language
@@ -34,8 +31,6 @@ variables:
     default: standard
     required: true
 files:
-  - template: scrum/schema/constitution.schema.yaml
-    target: scrum/schema/constitution.schema.yaml
   - template: scrum/schema/backlog.schema.yaml
     target: scrum/schema/backlog.schema.yaml
   - template: scrum/schema/backlog-item.schema.yaml
@@ -48,8 +43,8 @@ files:
     target: scrum/schema/instructions.schema.yaml
   - template: scrum/instructions/LLM.md
     target: scrum/instructions/LLM.md
-  - template: scrum/CONSTITUTION.md.j2
-    target: scrum/CONSTITUTION.md
+  - template: scrum/manual.md
+    target: scrum/manual.md
   - template: scrum/backlog.md.j2
     target: scrum/backlog.md
   - template: scrum/sprints.md.j2
@@ -68,6 +63,7 @@ compatibility:
 entrypoints:
   base_memory:
     - scrum/CONSTITUTION.md
+    - scrum/manual.md
     - scrum/backlog.md
     - scrum/sprints.md
     - scrum/decisions.md

@@ -2,13 +2,15 @@
 
 import copy
 import json
+import re
+from pathlib import Path
 
 import pytest
 import yaml
 from typer.testing import CliRunner
 
 from mdbind import constitution as law
-from mdbind.cli import app
+from mdbind.cli import app, locate_templates_dir
 from mdbind.template_packages import TemplatePackageError, TemplatePackagePackError, init_from_template_package, pack_template_package
 
 runner = CliRunner()
@@ -186,7 +188,7 @@ def template(tmp_path):
     (root / "manifest.yaml").write_bytes(dump({
         "name": "garden", "version": "1", "description": "d", "author": "a", "template_engine": "jinja2", "mdb_version": "1",
         "memory_root": "land", "constitution": "constitution.yaml", "instructions": ["land/mdb.md"],
-        "variables": [{"name": "project_name", "default": "Horta"}, {"name": "owner", "default": "Rui"}],
+        "variables": [{"name": "project_name", "default": "Horta"}, {"name": "owner", "default": "Owner"}],
         "files": [{"template": "land/mdb.md", "target": "land/mdb.md"}],
     }))
     return root
@@ -278,3 +280,60 @@ def test_a_template_without_contract_works_as_before(template, tmp_path):
     with pytest.raises(TemplatePackageError, match="no contract"):
         init_from_template_package(tmp_path / "old.zip", tmp_path / "other", {"project_name": "x"}, constitution=VALUES)
     assert not (tmp_path / "other").exists()
+
+
+# -- the templates of MdBind -----------------------------------------------------------------------
+
+TEMPLATES = {"default": "scrum", "kanban": "kanban", "minimal": "minimal", "product": "product", "engineering": "engineering"}
+GIVEN = {
+    "constituent": "Ana",
+    "choices": VALUES["choices"],
+    "articles": {name: [{"text": f"Rule of {name}."}] for name in ("project", "people", "agents", "done", "changes")},
+}
+
+
+@pytest.fixture(scope="module")
+def made(tmp_path_factory):
+    """Each template in each language, with only the required answers: ``{(template, lang): folder}``."""
+
+    root = tmp_path_factory.mktemp("templates")
+    found = {}
+    for name in TEMPLATES:
+        pack_template_package(locate_templates_dir() / name, root / f"{name}.zip")
+        for lang in law.LANGUAGES:
+            where = found[name, lang] = root / f"{name}-{lang}"
+            result = init_from_template_package(
+                root / f"{name}.zip", where, {"project_name": "Horta", "owner": "Ana"}, hook_placement="none", lang=lang, constitution=GIVEN)
+            assert result.undefined == []
+    return found
+
+
+@pytest.mark.parametrize("lang", law.LANGUAGES)
+@pytest.mark.parametrize("name", TEMPLATES)
+def test_a_template_adds_no_rule_and_no_example(made, name, lang):
+    where = made[name, lang]
+    checked = runner.invoke(app, ["validate", "--root", str(where)])
+    assert checked.exit_code == 0 and "no issues found" in checked.output, checked.output
+    text = (where / TEMPLATES[name] / "CONSTITUTION.md").read_text()
+    said = re.sub(r"```yaml\n.*?```", "", text, flags=re.S)
+    rules = [line for line in said.splitlines() if line.strip() and not line.startswith("#")][2:]  # after the grant and the manual
+    assert rules == [f"Rule of {p}." for p in ("project", "people", "agents", "done", "changes")]
+    everything = "\n".join(p.read_text() for p in Path(where / TEMPLATES[name]).rglob("*.md"))
+    for example in ("Pitch-001", "Milestone 1", "prototype", "protótipo", "Guilherme", "container", "contêiner", "{{", "{%"):
+        assert example not in everything, example
+
+
+def test_both_languages_have_the_same_files(made):
+    for name in TEMPLATES:
+        names = [sorted(p.relative_to(made[name, lang]).as_posix() for p in made[name, lang].rglob("*") if p.is_file()) for lang in law.LANGUAGES]
+        assert names[0] == names[1]
+
+
+def test_the_variables_of_before_still_work(tmp_path):
+    pack_template_package(locate_templates_dir() / "default", tmp_path / "t.zip")
+    made = init(tmp_path / "t.zip", tmp_path / "new", "--var", "project_name=X", "--var", "owner=Ana", "--var", "purpose=Water the garden.")
+    assert made.exit_code == 0 and "people, agents, done" in made.output, made.output
+    assert "\nWater the garden.\n" in (tmp_path / "new/scrum/CONSTITUTION.md").read_text()
+    nobody = init(tmp_path / "t.zip", tmp_path / "other")
+    assert "Still to be defined: constituent, project" in nobody.output
+    assert "granted_by" not in (tmp_path / "other/scrum/CONSTITUTION.md").read_text()

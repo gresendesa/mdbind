@@ -1,10 +1,11 @@
 name: smd-engineering
-version: "0.1.0"
+version: "0.2.0"
 description: ADR and RFC-centric template package for technical engineering development memory.
 author: MdBind maintainers
 template_engine: jinja2
 smd_version: "0.1.0"
 memory_root: engineering
+constitution: constitution.yaml
 instructions:
   - engineering/instructions/LLM.md
 variables:
@@ -17,8 +18,8 @@ variables:
     default: Lead Architect
     required: true
 files:
-  - template: engineering/CONSTITUTION.md.j2
-    target: engineering/CONSTITUTION.md
+  - template: engineering/manual.md
+    target: engineering/manual.md
   - template: engineering/ADR.md.j2
     target: engineering/ADR.md
   - template: engineering/ROADMAP.md.j2

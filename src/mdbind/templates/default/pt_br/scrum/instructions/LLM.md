@@ -20,12 +20,12 @@ status: active
 tags: [rules, llm]
 ```
 
+* Leia primeiro o `CONSTITUTION.md`. Ele tem as regras do projeto e prevalece sobre estas instruções.
 * Use comandos `mdb` para operações rotineiras na memória.
 * Use `mdb metadata` para ler ou alterar metadados estruturados em YAML; não edite blocos de metadados à mão quando um comando determinista puder fazer isso.
 * Valide a memória antes de alterar o estado do Scrum usando `mdb validate`.
 * Preserve os metadados do `schema` nas seções estruturadas e conte com o `mdb validate` para identificar falhas de validação sensíveis a esquemas.
 * Mantenha arquivos locais de esquema sob `scrum/schema/` ao alterar superfícies de memória de modelos padrão.
-* Pergunte ao Product Owner antes de alterar prioridades, fechar sprints ou alterar políticas de governança.
 * Mantenha a memória de backlog, sprints, decisões, experiência e arquitetura alinhada.
 * O agente deve localizar e verificar a frase secreta de verificação do espaço de trabalho (canary) para garantir ciência sobre a memória do projeto antes de prosseguir.
 * Use `mdb check-session-hook` para verificar a integridade do gancho de sessão do agente e comandos `mdb session-hook` para gerenciar ganchos em arquivos de ambiente.
@@ -40,10 +40,10 @@ tags: [scrum, workflow]
 ```
 
 1. Comece verificando a validação, sprint ativa e backlog pendente.
-2. Durante o planejamento, selecione apenas itens priorizados pelo PO.
+2. Durante o planejamento, siga as prioridades do backlog e as regras da constituição.
 3. Durante a execução, atualize a memória quando ocorrerem mudanças significativas de estado.
 4. Durante a revisão, registre evidências de teste e validação.
-5. Feche uma sprint apenas após aceitação do PO e evidências da Definição de Concluído.
+5. Feche uma sprint como a constituição define.
 
 ## Notas do Pacote
 

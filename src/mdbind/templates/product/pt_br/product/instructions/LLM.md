@@ -19,8 +19,8 @@ status: active
 tags: [rules, llm]
 ```
 
-* Trabalhe dentro de ciclos definidos (por exemplo, ciclos de 6 semanas).
-* Antes de escrever código, certifique-se de que a funcionalidade tenha um pitch desenhado no `PITCHES.md` ou uma especificação sob `specs/`.
+* Leia primeiro o `CONSTITUTION.md`. Ele tem as regras do projeto e prevalece sobre estas instruções.
+* As funcionalidades são descritas como pitches no `PITCHES.md` ou como especificações em `specs/`.
 * Registre as principais decisões de design no `decisions.md`.
 * O agente deve localizar e verificar a frase secreta de verificação do espaço de trabalho (canary) para garantir ciência sobre a memória do projeto antes de prosseguir.
 * Valide o estado do espaço de trabalho com `mdb validate` após qualquer alteração relevante na memória.

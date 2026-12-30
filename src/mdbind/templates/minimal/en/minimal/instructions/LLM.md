@@ -19,7 +19,7 @@ status: active
 tags: [rules, llm]
 ```
 
-* Keep rules and process minimal.
+* Read `CONSTITUTION.md` first. It has the rules of the project, and it prevails over these instructions.
 * Update `todo.md` checklist when tasks are completed.
 * Maintain a chronological history of changes in `CHANGELOG.md`.
 * The agent must locate and verify the workspace canary secret phrase to guarantee awareness of the project memory before proceeding.

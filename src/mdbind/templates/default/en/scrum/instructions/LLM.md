@@ -20,12 +20,12 @@ status: active
 tags: [rules, llm]
 ```
 
+* Read `CONSTITUTION.md` first. It has the rules of the project, and it prevails over these instructions.
 * Use `mdb` commands for routine memory operations.
 * Use `mdb metadata` for reading or changing structured YAML metadata; do not edit metadata blocks by hand when a deterministic command can do it.
 * Validate memory before changing Scrum state using `mdb validate`.
 * Preserve `schema` metadata on structured sections and rely on `mdb validate` for schema-aware validation failures.
 * Keep local schema files under `scrum/schema/` when changing default template memory surfaces.
-* Ask the Product Owner before changing priorities, closing sprints, or altering governance policy.
 * Keep backlog, sprint, decisions, experience, and architecture memory aligned.
 * The agent must locate and verify the workspace canary secret phrase to guarantee awareness of the project memory before proceeding.
 * Use `mdb check-session-hook` to verify agent session hook health, and `mdb session-hook` commands to manage hooks in environment files.
@@ -40,10 +40,10 @@ tags: [scrum, workflow]
 ```
 
 1. Start by checking validation, active sprint, and pending backlog.
-2. During planning, select only PO-prioritized items.
+2. During planning, follow the priorities in the backlog and the rules of the constitution.
 3. During execution, update memory when meaningful state changes happen.
 4. During review, record test and validation evidence.
-5. Close a sprint only after PO acceptance and Definition of Done evidence.
+5. Close a sprint as the constitution says.
 
 ## Package Notes
 

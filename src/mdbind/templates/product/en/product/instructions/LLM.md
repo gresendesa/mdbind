@@ -19,8 +19,8 @@ status: active
 tags: [rules, llm]
 ```
 
-* Work within defined cycles (e.g. 6-week cycles).
-* Before writing code, ensure a feature has a shaped pitch in `PITCHES.md` or a specification in `specs/`.
+* Read `CONSTITUTION.md` first. It has the rules of the project, and it prevails over these instructions.
+* Features are described as pitches in `PITCHES.md`, or as specifications in `specs/`.
 * Record major design decisions in `decisions.md`.
 * The agent must locate and verify the workspace canary secret phrase to guarantee awareness of the project memory before proceeding.
 * Validate workspace state with `mdb validate` after any major memory changes.

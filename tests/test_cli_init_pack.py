@@ -300,15 +300,17 @@ def test_cli_init_interactive_selection(tmp_path: Path, monkeypatch: pytest.Monk
     # 1. Selection "3" (kanban)
     # 2. Project name: "Test Interactive"
     # 3. Owner: "Interactive Owner"
-    # 4. Language selection: "en" (or empty)
-    # 5. Rules hook placement: "none"
+    # 4. Limits of the board: 3 cards in progress, no limit of blocked ones
+    # 5. Language selection: "en" (or empty)
+    # 6. Rules hook placement: "none"
+    # 7. Constitution: every answer empty, to be defined later
     result = runner.invoke(
         app,
         [
             "init",
             "-r", str(target_root),
         ],
-        input="3\nTest Interactive\nInteractive Owner\n\nnone\n"
+        input="3\nTest Interactive\nInteractive Owner\n3\n\n\nnone\n" + "\n" * 30
     )
     
     assert result.exit_code == 0
@@ -324,9 +326,9 @@ def test_cli_init_interactive_selection(tmp_path: Path, monkeypatch: pytest.Monk
     assert const_path.exists()
     const_content = const_path.read_text(encoding="utf-8")
     assert "Test Interactive" in const_content
-    # Confirm it contains the routing sections
-    assert "Kanban Board" in const_content
-    assert "BOARD.md#kanban-board" in const_content
+    assert "status: draft" in const_content and "manual.md#manual" in const_content
+    assert "BOARD.md#kanban-board" in (target_root / "kanban" / "manual.md").read_text(encoding="utf-8")
+    assert "wip_limits: { doing: 3 }" in board_path.read_text(encoding="utf-8")
 
 
 def test_init_language_en(tmp_path: Path):
@@ -352,7 +354,8 @@ def test_init_language_en(tmp_path: Path):
     assert const_file.exists()
     content = const_file.read_text(encoding="utf-8")
     assert "Constitution - EN Minimal" in content
-    assert "Workspace Readme" in content
+    assert "granted_by: Owner" not in content  # the default of the template is nobody
+    assert "To be defined: What the project solves" in content
 
 
 def test_init_language_pt_br(tmp_path: Path):
@@ -378,6 +381,6 @@ def test_init_language_pt_br(tmp_path: Path):
     assert const_file.exists()
     content = const_file.read_text(encoding="utf-8")
     assert "Constituição - PT Minimal" in content
-    assert "Objetivo" in content
+    assert "A definir: O que o projeto resolve" in content
 
 
