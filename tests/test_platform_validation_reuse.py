@@ -12,6 +12,7 @@ from mdbind.index import index_repository
 from mdbind.platform import validation
 from mdbind.platform.commands import CommandRequest
 from mdbind.platform.git import Signature
+from mdbind.platform import sandbox
 from mdbind.platform.parsed_files import ParsedFileCache
 from mdbind.platform.service import MemoryCommandService
 from mdbind.platform.store import MAIN_REF, MemoryStore
@@ -169,6 +170,7 @@ def test_schema_document_is_checked_once_per_content(tmp_path, monkeypatch):
     from jsonschema import Draft202012Validator
 
     schema_validation._schema_problem.cache_clear()
+    monkeypatch.setattr(sandbox, "_run", lambda name, *args: sandbox._WORK[name](*args))  # here, to count the calls
     calls = []
     original = Draft202012Validator.check_schema
     monkeypatch.setattr(Draft202012Validator, "check_schema", lambda schema: calls.append(1) or original(schema))

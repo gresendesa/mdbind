@@ -39,6 +39,25 @@ Record observed problems in the development process, their causes, and how to pr
 
 ---
 
+- ID: EXP-011
+- Date: 2026-12-30
+- Context: SPR-2026-43 / B-086 and B-084 (S43-T08, S43-T09)
+- Problem: Until 1.4.0, who could write to one project could make the server open
+  any address or show part of a file of its machine, through the `schema` of a
+  section, and could stop it for everybody with a slow expression or text.
+- Impact: Not observed in use. It affects servers with writers who are not
+  trusted, or agents that copy text of others.
+- Root cause: The server reused the validation of the local `mdb`, where the
+  person who writes the files is the one who runs the command.
+- Corrective action: On the server, a schema is a file of the memory, and files
+  and schemas are read in a helper process with limits of time and memory.
+- Preventive action: `tests/test_platform_hostile_content.py`. Every new use of
+  local code by the server asks first who wrote the content.
+- Status: resolved in 1.5.0
+- Owner: gresendesa
+
+---
+
 - ID: EXP-010
 - Date: 2026-12-27
 - Context: SPR-2026-37 / B-073 (S37-T01)

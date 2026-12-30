@@ -20,7 +20,8 @@ from collections import OrderedDict
 from pathlib import Path
 
 from mdbind.models import ParsedSection
-from mdbind.parser import parse_file
+
+from . import sandbox
 
 DEFAULT_MAX_BYTES = 64 * 1024 * 1024
 _ENTRY_OVERHEAD = 512  # approximate cost of the key and of the bookkeeping
@@ -74,8 +75,8 @@ class ParsedFileCache:
                     directive.target_uri = _move(directive.target_uri, stored_root, here)
             return sections
 
-        sections = parse_file(path)
-        data = pickle.dumps(sections, pickle.HIGHEST_PROTOCOL)
+        data = sandbox.parse(path)
+        sections = pickle.loads(data)  # written by our own helper
         with self._lock:
             self.parses += 1
             if key not in self._entries and len(data) + _ENTRY_OVERHEAD <= self.max_bytes:

@@ -338,7 +338,7 @@ def commit(store, project, files):
 
 def test_diff(repo, local, tmp_path):
     first = {k: v for k, v in scrum_files().items() if k.startswith(("backlog/B-0", "decisions"))}
-    first = dict(list(first.items())[-30:]) | {"backlog/B-001.md": first["backlog/B-001.md"]}
+    first = dict(list(first.items())[-30:]) | {name: first[name] for name in ("backlog/B-001.md", "backlog/B-067.md")}
     second = {k: v for k, v in first.items() if k != "backlog/B-001.md"}
     second["backlog/B-067.md"] = first["backlog/B-067.md"].replace(b"section: B-067", b"section: B-967")
     broken = {**second, "bad.md": (ODD + ODD).encode(), "date.md": b"# D\n\n```yaml\nsection: d\nday: 2026-13-45\n```\n",

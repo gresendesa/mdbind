@@ -15,6 +15,7 @@ import yaml
 from .git import CommitMutation, NotFoundError, Signature
 from .git_dulwich import DulwichGitRepository
 from .identity import check_id_format
+from .sandbox import check_size
 
 MAIN_REF = "refs/heads/main"
 LAYOUT_PATH = ".mdb/memory.yaml"
@@ -39,6 +40,10 @@ DEFAULT_LAYOUT: dict = {
 def check_layout(layout: object) -> list[str]:
     """Problems of the layout that a template brings; an empty list means that it is valid."""
 
+    try:
+        check_size(layout)
+    except ValueError as exc:
+        return [str(exc)]
     types = layout.get("artifact_types") if isinstance(layout, Mapping) else None
     if not isinstance(types, Mapping) or not types:
         return ["'artifact_types' must be a mapping with at least one type"]

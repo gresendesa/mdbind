@@ -13,7 +13,7 @@ import logging
 import sys
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 import typer
 
@@ -210,7 +210,7 @@ def _validation_report(
     commit_ref: str | None = None,
     no_cache: bool = False,
     extra_roots: Iterable[Path] = (),
-    schemas_inside: Path | None = None,
+    check_schemas: Callable[..., list[dict]] | None = None,
 ) -> tuple[list[dict], list[dict], dict]:
     """Errors, warnings, and summary of ``graph``.
 
@@ -268,7 +268,10 @@ def _validation_report(
         _dfs_cycle(uri, frozenset(), visited_global)
 
     # 3. Per-section local schema validation.
-    errors.extend(validate_section_schemas(graph, repo_root=repo_root, no_cache=no_cache, inside=schemas_inside))
+    if check_schemas is not None:
+        errors.extend(check_schemas(graph.index.sections.values()))
+    else:
+        errors.extend(validate_section_schemas(graph, repo_root=repo_root, no_cache=no_cache))
 
     # 4. Workflow status and transition validation.
     if repo_root:

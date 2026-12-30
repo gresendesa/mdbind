@@ -24,6 +24,7 @@ from mdbind.parser import ParseError
 from .git import GitRepository
 from .identity import artifact_file_pattern
 from .parsed_files import ParsedFileCache
+from .sandbox import check_schemas
 from .store import LAYOUT_PATH
 
 Files = Mapping[str, bytes]
@@ -84,10 +85,13 @@ def _errors_for_tree(
             graph = index_repository(root, no_cache=True, parsed_files=parsed_files)
         except ParseError as exc:
             return frozenset({f"[parse_error] {text(exc)}"})
-        errors, _warnings, _summary = _validation_report(
-            graph, repo_root=root, no_cache=False, schemas_inside=root,
-            extra_roots=[root / path for path in _artifact_files(files)],
-        )
+        try:
+            errors, _warnings, _summary = _validation_report(
+                graph, repo_root=root, no_cache=False, check_schemas=lambda sections: check_schemas(sections, root),
+                extra_roots=[root / path for path in _artifact_files(files)],
+            )
+        except RecursionError:
+            return frozenset({"[include_too_deep] the chain of @include has too many levels"})
         return frozenset(
             f"[{e['type']}] {text(e.get('uri', ''))}: {text(e.get('detail', ''))}"
             for e in errors

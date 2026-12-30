@@ -21,6 +21,17 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-30 - Helper process for what people and agents write
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-43 (T09).
+- Change: `platform/sandbox.py` keeps up to two helper processes, started when needed. They read Markdown files and check
+  schemas, for validation and for graph reads. At 20 seconds or 1 GB the process ends, and the write is refused.
+- Reason: Python cannot stop a regular expression or a parser inside a thread, and the whole server waited.
+- Contract impact: new validation errors `schema_not_allowed`, `schema_too_complex`, and `include_too_deep`. Metadata with more
+  than 20,000 values or 40 levels, and dates that do not exist, are a `parse_error`. The local `mdb` does not change.
+
 ### 2026-12-30 - Files of a memory, changed on the server
 
 - Status: active

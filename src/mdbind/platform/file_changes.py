@@ -33,6 +33,7 @@ from .store import ID_COUNTERS_PATH, LAYOUT_PATH, check_layout
 FOLDER_FILE = ".gitkeep"  # Git keeps no empty folder; the templates use the same name
 WHOLE_FILE = "(file)"
 MAX_CONFLICT_CHARS = 20_000
+MAX_EDITED_CHARS = 4 * 1024 * 1024  # an edit repeated many times cannot make a file larger than this
 
 
 class ApprovalRequired(Exception):
@@ -45,12 +46,19 @@ class FilesChanged(Exception):
         self.conflicts = conflicts
 
 
+def _is_git_name(name: str) -> bool:
+    """A name that Git, in some system, takes as ``.git`` or as a file that commands it."""
+
+    name = name.lower().split(":")[0].rstrip(". ")
+    return name in (".git", "git~1", ".gitmodules")
+
+
 def check_path(path: str) -> str:
     """A path inside the memory, in the only form that is accepted."""
 
     parts = path.split("/")
     if not path.isprintable() or "\\" in path or any(
-        p in ("", ".", "..") or p.lower() == ".git" or p != p.strip() or len(p.encode()) > 255 for p in parts
+        p in ("", ".", "..") or _is_git_name(p) or p != p.strip() or len(p.encode()) > 255 for p in parts
     ):
         raise InvalidRequest(f"invalid path {path[:200]!r}: use a path inside the memory, such as 'docs/plan.md'")
     if parts[0].lower() == ".mdb" and path not in (LAYOUT_PATH, ADAPTER_PATH):
@@ -142,6 +150,9 @@ class _Changes:
             raise InvalidRequest(f"{path}: 'old_text' was not found; it must be exactly as in the file, with spaces and line breaks")
         if times > 1 and not change.get("replace_all"):
             raise InvalidRequest(f"{path}: 'old_text' was found {times} times; give more text around it, or pass 'replace_all': true")
+        size = len(text) + times * (len(new) - len(old))
+        if size > MAX_EDITED_CHARS and size > len(text):
+            raise InvalidRequest(f"{path}: the file would have {size:,} characters; the limit of an edit is {MAX_EDITED_CHARS:,}")
         self.now[path] = text.replace(old, new).encode("utf-8")
 
     def move(self, change: Mapping[str, Any]) -> None:
