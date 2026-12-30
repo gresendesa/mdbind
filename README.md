@@ -514,8 +514,9 @@ template, and its layout when `--layout` is not given. A memory that already has
 its own `.mdb/` files brings them, without these options.
 
 **Artifact IDs.** The `id_format` of a type in `.mdb/memory.yaml` is a prefix and a
-number, such as `B-{n:03d}`, or has the year too, such as `SPR-{year}-{n:02d}`
-(`SPR-2026-41`); then the numbers restart each year.
+number, such as `B-{n:03d}`. It may also have the year, or the year and the month: with
+`B-{year}-{month}-{n:03d}` (`B-2027-01-001`) the numbers restart each month. IDs that already
+exist never change.
 
 **Projection.** `artifact.list` and `memory.search` read a disposable SQLite
 index (`<data>/projections/<project>.sqlite`) that the server keeps in step

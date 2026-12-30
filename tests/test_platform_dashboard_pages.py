@@ -113,12 +113,14 @@ def test_cards_made_through_the_server_reach_the_board(site):
     call = lambda command, **p: site.client.post(f"/v1/projects/kanban/commands/{command}", json=p).json()  # noqa: E731
     made = call("artifact.create", type="C", title="Sell bread")
     assert made["error"] is None, made
+    card = made["data"]["id"]
+    assert card.startswith("C-20") and card.endswith("-001")  # year, month, and number
     assert "Sell bread" in site.text("/p/kanban/board") and "Ainda não escolhido" in site.text("/p/kanban/board")
     head = made["new_commit"]
-    moved = call("artifact.update", id="C-001", metadata={"status": "doing"}, base_commit=head)
+    moved = call("artifact.update", id=card, metadata={"status": "doing"}, base_commit=head)
     assert moved["error"] is None, moved
     assert "1 cartão em andamento" in site.text("/p/kanban/board")
-    assert "passou de “Ainda não escolhido” para “Em andamento”" in site.text("/p/kanban/item/C-001")
+    assert "passou de “Ainda não escolhido” para “Em andamento”" in site.text(f"/p/kanban/item/{card}")
 
 
 def test_board_over_its_limit_is_the_main_message(site):

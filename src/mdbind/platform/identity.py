@@ -5,10 +5,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-# A type and one or more numbers: B-070, SPR-2026-41.
+# A type and one or more numbers: B-070, SPR-2026-41, B-2027-01-001.
 ARTIFACT_ID_PATTERN = "^[A-Z][A-Z0-9]*(-[0-9]+)+$"
 _ARTIFACT_ID = re.compile(ARTIFACT_ID_PATTERN)
-_ID_FORMAT = re.compile(r"(?P<type>[A-Z][A-Z0-9]*)(?:-(?:[0-9]+|\{year\}))*-\{n(?::0?[1-9]d)?\}")
+_ID_FORMAT = re.compile(r"(?P<type>[A-Z][A-Z0-9]*)(?:-(?:[0-9]+|\{year\}(?:-\{month\})?))*-\{n(?::0?[1-9]d)?\}")
 
 
 def is_artifact_id(value: str) -> bool:
@@ -22,7 +22,7 @@ def artifact_type(artifact_id: str) -> str:
 
 
 def artifact_series(artifact_id: str) -> str:
-    """The IDs that are counted together: ``SPR-2026`` for ``SPR-2026-41``, ``B`` for ``B-070``."""
+    """The IDs that are counted together: ``B-2027-01`` for ``B-2027-01-001``, ``B`` for ``B-070``."""
 
     return artifact_id.rsplit("-", 1)[0]
 
@@ -40,7 +40,8 @@ def check_id_format(prefix: str, id_format: object) -> None:
     if match is None or match.group("type") != prefix:
         raise ValueError(
             f"invalid id_format {id_format!r} of the type '{prefix}': "
-            f"use for example '{prefix}-{{n:03d}}' or '{prefix}-{{year}}-{{n:02d}}'"
+            f"use for example '{prefix}-{{n:03d}}' or '{prefix}-{{year}}-{{month}}-{{n:03d}}' "
+            "(a month always follows its year)"
         )
 
 

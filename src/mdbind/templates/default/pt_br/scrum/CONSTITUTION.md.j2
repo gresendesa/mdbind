@@ -92,12 +92,12 @@ section: constitution.naming-convention.backlog-items
 title: IDs dos Itens de Backlog
 status: active
 owner: "{{ owner }}"
-id_format: B-XXX
-example: B-001
+id_format: B-YYYY-MM-NNN
+example: B-2027-01-001
 tags: [backlog, ids]
 ```
 
-* Formato: `B-XXX` (ex. `B-001`).
+* Formato: `B-YYYY-MM-NNN` (ex. `B-2027-01-001`).
 
 ### Sprints
 
@@ -106,12 +106,12 @@ section: constitution.naming-convention.sprints
 title: IDs de Sprints
 status: active
 owner: "{{ owner }}"
-id_format: SPR-YYYY-NN
-example: SPR-2026-01
+id_format: SPR-YYYY-MM-NNN
+example: SPR-2027-01-001
 tags: [sprints, ids]
 ```
 
-* Formato: `SPR-YYYY-NN` (ex. `SPR-2026-01`).
+* Formato: `SPR-YYYY-MM-NNN` (ex. `SPR-2027-01-001`).
 
 ### Tarefas Internas de Sprint
 
@@ -120,12 +120,12 @@ section: constitution.naming-convention.sprint-internal-tasks
 title: IDs de Tarefas Internas de Sprint
 status: active
 owner: "{{ owner }}"
-id_format: S{N}-TXX
-example: S1-T03
+id_format: TXX
+example: T03
 tags: [sprints, tasks, ids]
 ```
 
-* Formato: `S{N}-TXX` (ex. `S1-T03`).
+* Formato: `TXX` (ex. `T03`).
 
 ### Regras de Identificação
 
@@ -343,11 +343,11 @@ section: constitution.agent-memory-management.backlog-items
 title: Detalhes do Item de Backlog
 status: active
 owner: "{{ owner }}"
-path: scrum/backlog/B-XXX.md
+path: scrum/backlog/B-YYYY-MM-NNN.md
 tags: [backlog, memory, details]
 ```
 
-* Caminho: `scrum/backlog/B-XXX.md` para cada item.
+* Caminho: `scrum/backlog/B-YYYY-MM-NNN.md` para cada item.
 
 ### Consolidador de Sprints
 
@@ -369,11 +369,11 @@ section: constitution.agent-memory-management.sprint-details
 title: Detalhes de Sprint
 status: active
 owner: "{{ owner }}"
-path: scrum/sprints/SPR-YYYY-NN.md
+path: scrum/sprints/SPR-YYYY-MM-NNN.md
 tags: [sprints, memory, details]
 ```
 
-* Caminho: `scrum/sprints/SPR-YYYY-NN.md` para cada sprint.
+* Caminho: `scrum/sprints/SPR-YYYY-MM-NNN.md` para cada sprint.
 
 ### Memória de Arquitetura
 

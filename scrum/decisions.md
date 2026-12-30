@@ -36,6 +36,32 @@ Record the history of decisions about memory architecture and process governance
 
 ---
 
+- ID: DEC-025
+- Date: 2026-12-30
+- Status: approved
+- Context: The PO reviewed the example of S43-T01 and defined what a constitution is in MdBind.
+- Decision:
+  1. The constitution is written in articles, which other records can cite.
+  2. It is always written, and always granted by the user, who is its constituent.
+  3. The user chooses, with guidance in plain words: the origin (made from zero, or based on the
+     constitution of another project); the stability (flexible, semi-rigid, rigid, super-rigid, or
+     immutable); the extension (concise or detailed); and the purpose (limits, goals, or a
+     portrait of the present).
+  4. It regulates the power of the agents and that of the people.
+  5. The AI classifies the constitution by itself (does practice follow the text; ideology;
+     content). With the permission of the user, the project keeps this analysis, which people do
+     not change. The criteria: normative, nominal, or semantic; orthodox or eclectic; material or
+     formal. In a new project the first one is a forecast (see B-090).
+  6. The agent asks a few questions at a time and always shows how much is left.
+  7. An immutable constitution cannot be corrected, not even a typing error: the agent warns, and
+     asks for a second confirmation.
+- Impact: The placeholders of the templates include these choices. The rules that make a stability
+  effective on the server belong to B-086, because today no command changes a constitution.
+- Files affected: `scrum/backlog/B-084.md`, `scrum/backlog/B-086.md`, `scrum/backlog/B-090.md`.
+- Future review: None.
+
+---
+
 - ID: DEC-024
 - Date: 2026-12-29
 - Status: approved

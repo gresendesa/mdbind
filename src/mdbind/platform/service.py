@@ -514,8 +514,8 @@ class MemoryCommandService:
         except ValueError as exc:
             raise InvalidRequest(str(exc)) from exc
         today = self._today()
-        id_format = id_format.replace("{year}", today[:4])
-        series = artifact_series(id_format)  # the numbers restart each year when the format has it
+        id_format = id_format.replace("{year}", today[:4]).replace("{month}", today[5:7])
+        series = artifact_series(id_format)  # the numbers restart with each year or month that the format has
 
         pattern = re.compile(rf"^{re.escape(series)}-(\d+)\.md$")
         highest = 0

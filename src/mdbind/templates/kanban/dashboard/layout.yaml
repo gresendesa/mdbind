@@ -3,6 +3,6 @@ layout_version: 1
 artifact_types:
   C:
     directory: cards
-    id_format: "C-{n:03d}"
+    id_format: "C-{year}-{month}-{n:03d}"
     record_type: card
     initial_status: backlog

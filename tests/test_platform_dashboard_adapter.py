@@ -253,13 +253,34 @@ def test_ids_with_one_number_do_not_change(service):
     assert not run(service, "artifact.get", id="B-").ok and not run(service, "artifact.get", id="B-1-").ok
 
 
+def test_numbers_restart_each_month_and_old_ids_stay(service, monkeypatch):
+    """A project may change its format: what exists keeps its ID and its place in the order."""
+
+    old = run(service, "artifact.create", type="B", title="old").data["path"]
+    repo = service.store.open_project("demo")
+    head = repo.resolve_commit(MAIN_REF)
+    layout = copy.deepcopy(LAYOUT)
+    layout["artifact_types"]["B"]["id_format"] = "B-{year}-{month}-{n:03d}"
+    commit = repo.create_commit(CommitMutation(parent_commit=head, message="x", files={LAYOUT_PATH: dump(layout)}, author=ANA))
+    repo.compare_and_swap_ref(MAIN_REF, head, commit)
+    made = []
+    for day in ("2027-01-31", "2027-01-31", "2027-02-01", "2028-01-01", "2027-01-31"):
+        monkeypatch.setattr(service, "_today", lambda day=day: day)
+        made.append(run(service, "artifact.create", type="B", title=day).data["path"])
+    assert old == "backlog/B-001.md"
+    assert made == [f"backlog/B-{i}.md" for i in ("2027-01-001", "2027-01-002", "2027-02-001", "2028-01-001", "2027-01-003")]
+    listed = [a["id"] for a in run(service, "artifact.list", type="B").data["artifacts"]]
+    assert listed == ["B-001", "B-2027-01-001", "B-2027-01-002", "B-2027-01-003", "B-2027-02-001", "B-2028-01-001"]
+    assert run(service, "artifact.get", id="B-2027-01-002").data["metadata"]["title"] == "2027-01-31"
+
+
 def test_order_follows_each_number():
     assert _order("-70") == 70
     assert _order("-2025-10") < _order("-2026-2") < _order("-2026-10")
     assert _order("-" + "9" * 40) == 2**63 - 1
 
 
-@pytest.mark.parametrize("value", ["B{n}", "X-{n}", "B-{n}-x", "B-{year}", "B-{n.real}", "B-{n:>99999999}", "../B-{n}", None])
+@pytest.mark.parametrize("value", ["B{n}", "X-{n}", "B-{n}-x", "B-{year}", "B-{month}-{n}", "B-{month}-{year}-{n}", "B-{year}-{month}", "B-{n.real}", "B-{n:>99999999}", "../B-{n}", None])
 def test_formats_that_no_command_accepts_are_refused(value, service):
     with pytest.raises(ValueError):
         check_id_format("B", value)

@@ -40,6 +40,9 @@ Version history:
   ``SPR-2026-41``, and the ``id_format`` of a layout may contain ``{year}``.
   Projects whose layout declares such a type also list and search these
   artifacts, which 1.6 left out. Every 1.6 request is accepted unchanged.
+- 1.8 (SPR-2026-43, additive): the ``id_format`` of a layout may contain
+  ``{year}-{month}``, for IDs such as ``B-2027-01-001``. Every 1.7 request is
+  accepted unchanged.
 """
 
 from __future__ import annotations
@@ -51,7 +54,7 @@ import jsonschema
 
 from .identity import ARTIFACT_ID_PATTERN
 
-COMMAND_SCHEMA_VERSION = "1.7"
+COMMAND_SCHEMA_VERSION = "1.8"
 
 _ARTIFACT_ID = {"type": "string", "pattern": ARTIFACT_ID_PATTERN}
 _SECTIONS = {

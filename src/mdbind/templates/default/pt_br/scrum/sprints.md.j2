@@ -47,13 +47,13 @@ status: active
 owner: "{{ owner }}"
 created_at: {{ created_at }}
 updated_at: {{ updated_at }}
-sprint_id_format: SPR-YYYY-NN
-detail_file_pattern: scrum/sprints/SPR-YYYY-NN.md
+sprint_id_format: SPR-YYYY-MM-NNN
+detail_file_pattern: scrum/sprints/SPR-YYYY-MM-NNN.md
 tags: [convention, sprints, ids]
 ```
 
-* Sprint ID: `SPR-YYYY-NN`.
-* Detailed file: `scrum/sprints/SPR-YYYY-NN.md`.
+* Sprint ID: `SPR-YYYY-MM-NNN`.
+* Detailed file: `scrum/sprints/SPR-YYYY-MM-NNN.md`.
 
 [@ref: Sprint ID convention](CONSTITUTION.md#constitution.naming-convention.sprints)
 [@ref: Sprint detail rule](CONSTITUTION.md#constitution.agent-memory-management.sprint-details)
@@ -73,44 +73,44 @@ tags: [sprints, registry]
 
 No concrete sprints registered yet.
 
-### SPR-YYYY-NN Template
+### SPR-YYYY-MM-NNN Template
 
 ```yaml
-section: sprints.template.SPR-YYYY-NN
+section: sprints.template.SPR-YYYY-MM-NNN
 title: Sprint Template
 status: template
 owner: "{{ owner }}"
 created_at: {{ created_at }}
 updated_at: {{ updated_at }}
-sprint_id: SPR-YYYY-NN
+sprint_id: SPR-YYYY-MM-NNN
 sprint_status:
 focus:
 po_priority_summary:
 sprint_risk:
-detail_file: scrum/sprints/SPR-YYYY-NN.md
+detail_file: scrum/sprints/SPR-YYYY-MM-NNN.md
 tags: [sprints, template]
 ```
 
 Use this template when registering a new sprint:
 
 ```markdown
-### SPR-YYYY-NN - Sprint title
+### SPR-YYYY-MM-NNN - Sprint title
 
 ```yaml
-section: sprints.SPR-YYYY-NN
-sprint_id: SPR-YYYY-NN
+section: sprints.SPR-YYYY-MM-NNN
+sprint_id: SPR-YYYY-MM-NNN
 title: Sprint title
 status: planned
 focus:
 po_priority_summary:
 sprint_risk:
-detail_file: scrum/sprints/SPR-YYYY-NN.md
+detail_file: scrum/sprints/SPR-YYYY-MM-NNN.md
 owner: "{{ owner }}"
 created_at:
 updated_at:
 ```
 
-Detailed sprint URI: `sprints/SPR-YYYY-NN.md#SPR-YYYY-NN`
+Detailed sprint URI: `sprints/SPR-YYYY-MM-NNN.md#SPR-YYYY-MM-NNN`
 ```
 
 [@ref: Risk calculation](CONSTITUTION.md#constitution.sprint-planning.sprint-risk-calculation)

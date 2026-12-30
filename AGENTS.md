@@ -32,9 +32,9 @@ source file.
 1. Antes de qualquer implementacao relevante:
 - ler CONSTITUTION.md
 - ler scrum/backlog.md
-- ler scrum/backlog/B-XXX.md dos itens em doing e da sprint ativa
+- ler scrum/backlog/<ID do item>.md dos itens em doing e da sprint ativa
 - ler scrum/sprint.md
-- ler scrum/sprint/SPR-YYYY-NN.md da sprint ativa
+- ler scrum/sprint/<ID da sprint>.md da sprint ativa
 - ler scrum/experience.md
 - ler scrum/decisions.md
 
@@ -62,9 +62,11 @@ source file.
 
 ## Convencoes de identificacao
 
-- Backlog: B-XXX
-- Sprint: SPR-YYYY-NN
-- Tarefas da sprint: S{N}-TXX
+- Backlog: B-YYYY-MM-NNN (ex. B-2027-01-001)
+- Sprint: SPR-YYYY-MM-NNN (ex. SPR-2027-01-001)
+- Tarefas da sprint: TXX, citada com o ID da sprint
+- A numeracao recomeca a cada mes. Vale para registros criados a partir de janeiro de 2027;
+  os anteriores (B-XXX, SPR-YYYY-NN, S{N}-TXX) mantem os seus IDs.
 
 Nenhum item deve entrar em doing sem ID e Prioridade PO.
 
@@ -75,14 +77,14 @@ Atualizar sempre que houver mudanca:
 - scrum/backlog.md:
   - manter somente consolidado sintetico dos itens
 
-- scrum/backlog/B-XXX.md:
+- scrum/backlog/<ID do item>.md:
   - manter detalhes completos por item
   - atualizar escopo, criterios, dependencias, owner, risco e data
 
 - scrum/sprint.md:
   - manter somente consolidado sintetico das sprints
 
-- scrum/sprint/SPR-YYYY-NN.md:
+- scrum/sprint/<ID da sprint>.md:
   - no inicio: escopo, owners, risco e ordem
   - no fim: concluidos, pendencias e resumo
 

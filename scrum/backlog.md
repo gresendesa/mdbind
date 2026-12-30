@@ -101,12 +101,13 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-081 | Create artifacts in memories with a constitution | 1 | 1 (low) | done | [B-081](backlog/B-081.md) |
 | B-082 | Several named Memory Servers in one repository | 3 | 2 (medium) | todo | [B-082](backlog/B-082.md) |
 | B-083 | OAuth sign-in for the Memory Server | 1 | 3 (high) | done | [B-083](backlog/B-083.md) |
-| B-084 | Create projects from a template through MCP | 1 | 2 (medium) | todo | [B-084](backlog/B-084.md) |
+| B-084 | Create projects from a template through MCP | 1 | 2 (medium) | doing | [B-084](backlog/B-084.md) |
 | B-085 | Read-only copy of the memory with `mdb snapshot` | 2 | 1 (low) | todo | [B-085](backlog/B-085.md) |
 | B-086 | Agents edit every part of a memory | 1 | 3 (high) | todo | [B-086](backlog/B-086.md) |
 | B-087 | Dashboard adapters for the other templates, and guide for authors | 2 | 2 (medium) | todo | [B-087](backlog/B-087.md) |
 | B-088 | Constitution in the form of a legal text | 4 | 2 (medium) | todo | [B-088](backlog/B-088.md) |
-| B-089 | IDs with year and month | 1 | 1 (low) | todo | [B-089](backlog/B-089.md) |
+| B-089 | IDs with year and month | 1 | 1 (low) | doing | [B-089](backlog/B-089.md) |
+| B-090 | Analysis of the constitution from the practice | 3 | 2 (medium) | todo | [B-090](backlog/B-090.md) |
 
 ### Obsolete
 

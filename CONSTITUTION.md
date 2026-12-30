@@ -49,18 +49,21 @@ Accepted release risk:
 Official ID standards:
 
 1. Backlog items
-- Format: B-XXX
-- Example: B-001
+- Format: B-YYYY-MM-NNN
+- Example: B-2027-01-001
 
 2. Sprints
-- Format: SPR-YYYY-NN
-- Example: SPR-2026-01
+- Format: SPR-YYYY-MM-NNN
+- Example: SPR-2027-01-001
 
 3. Sprint internal tasks
-- Format: S{N}-TXX
-- Example: S1-T03
+- Format: TXX, cited with the ID of its sprint
+- Example: T03 of SPR-2027-01-001
 
 Rules:
+- The numbers of items and sprints restart each month (DEC-024).
+- These formats are for records created from January 2027. The previous ones were B-XXX, SPR-YYYY-NN,
+  and S{N}-TXX, and the records that have them keep them.
 - IDs cannot be reused.
 - Discontinued IDs must be marked as obsolete.
 - Any new item must have an ID before entering doing.
@@ -129,7 +132,7 @@ The scrum/ folder is the operational memory of the project and must follow these
 - Must act as a synthetic backlog consolidator.
 - Must contain only ID, title, status, PO priority, risk, and pointer to the detailed file.
 
-2. backlog/B-XXX.md
+2. backlog/<ID of the item>.md
 - Each backlog item must have its own file under scrum/backlog/.
 - The detailed file must contain scope, acceptance criteria, dependencies, owner, and update history.
 
@@ -137,7 +140,7 @@ The scrum/ folder is the operational memory of the project and must follow these
 - Must act as a synthetic sprint consolidator.
 - Must contain only summary status, focus, risk, and pointer to the detailed file.
 
-4. sprint/SPR-YYYY-NN.md
+4. sprint/<ID of the sprint>.md
 - Each sprint must have its own file under scrum/sprint/.
 - The detailed file must contain planning, tasks, risk, execution, blockers, and closure.
 

@@ -409,7 +409,7 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 
 ### SPR-2026-43
 
-- Status: todo (plan approved)
+- Status: doing
 - Focus: A project starts with a conversation - B-084 and B-089
 - PO Priority of items: B-084 = 1, B-089 = 1
 - Sprint risk: medium (weighted average 2.1)
