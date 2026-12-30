@@ -12,6 +12,7 @@
 {% if record.metadata != "ok" %}<div class="warn"><p>{{ t("metadata_" ~ record.metadata) }}</p></div>{% endif %}
 <dl><dt>Status</dt><dd>{{ ui.tag(record.meaning, view.status(record)) }}</dd>
 {% for label, value in facts %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl></section>
+{{ ui.pointing(pointing) }}
 {% if path|length > 1 %}<section><h2>{{ t("path") }}</h2><ul class="l">
 {% for p in path %}<li>{{ ui.sign(p.meaning) }}<div><b>{{ view.status(p.status) }}</b>{% if p.since %}<div class="s">{{ t("since") }} {{ t.date(p.since) }}</div>{% endif %}</div>
 <span class="s r">{% if p.days is not none and not (p.current and p.meaning in ("done", "dropped")) %}{{ t.duration(p.days) }}{% if p.current %} {{ t("so_far") }}{% endif %}{% endif %}</span></li>{% endfor %}

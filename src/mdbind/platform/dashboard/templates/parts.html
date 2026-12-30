@@ -15,6 +15,32 @@
 
 {% macro name(record) %}{% if record.id in view.snapshot.artifacts %}{{ view.link(record) }}{% else %}{{ view.title(record) }}{% endif %}{% endmacro %}
 
+{% macro pointer_rows(items, left) %}
+<ul class="l pt">
+{% for i in items[:SHOWN.pointers] %}{% set r = i.record %}
+<li>{{ sign(r.meaning) if r and r.id in view.snapshot.artifacts else page_sign() }}<div><a href="{{ i.href }}">{{ i.title }}</a>
+<div class="s">{% if r %}{% if i.status %}{{ i.status }}, {% endif %}{{ r.id }}{% else %}{{ t("document") }}{% endif %}</div><div class="s how">{{ view.how(i.pointer) }}</div></div></li>
+{% endfor %}
+</ul>
+{% if items|length > SHOWN.pointers %}{% set rest = items|length - SHOWN.pointers %}
+<details class="next"><summary>{{ t("points_more", [rest, SHOWN.pointers]|min, left=rest) }}</summary>{{ pointer_rows(items[SHOWN.pointers:], rest) }}</details>{% endif %}
+{% endmacro %}
+
+{% macro page_sign() %}<svg class="ic page" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 1.5h8l4 4v13H4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 9h6M7 13h6" stroke="currentColor" stroke-width="1.8"/></svg>{% endmacro %}
+
+{# What points to a record or document: 10, and the rest on demand, also without JavaScript. #}
+{% macro pointing_list(p) %}
+{% if p.total > SHOWN.pointers and p.kinds|length > 1 %}
+<p class="only"><a href="?#points"{% if not p.only %} aria-current="true"{% endif %}>{{ t("all") }} {{ p.total }}</a>
+{% for id, name, n in p.kinds %}<a href="?from={{ (id or "doc")|urlencode }}#points"{% if p.only == id %} aria-current="true"{% endif %}>{{ name }} {{ n }}</a>
+{% endfor %}</p>{% endif %}
+{% if p["items"] %}{{ pointer_rows(p["items"], p.count) }}{% else %}<p>{{ t("points_none") }}</p>{% endif %}
+{% if p.count > p["items"]|length %}<p class="s">{{ t("points_cut", p["items"]|length, total=p.count) }}</p>{% endif %}
+{% if p.lists %}<p class="s after">{{ t("points_lists") }} {% for i in p.lists %}{% if not loop.first %}, {% endif %}<a href="{{ i.href }}">{{ i.title }}</a>{% endfor %}.</p>{% endif %}
+{% endmacro %}
+
+{% macro pointing(p) %}<section id="points"><h2>{{ t("points") }}{% if p.total %} <small>{{ p.total }}</small>{% endif %}</h2>{{ pointing_list(p) }}</section>{% endmacro %}
+
 {% macro facts(pairs) %}{% for label, value in pairs %}{% if not loop.first %}, {% endif %}{{ label|lower }}: {{ value }}{% endfor %}{% endmacro %}
 
 {% macro empty(b, text=None) %}<div class="info"><p>{{ b.empty_text or text or t("nothing") }}</p></div>{% endmacro %}
@@ -115,9 +141,10 @@
 {% endmacro %}
 
 {% macro timeline_item(i, show) %}{% set r = i.record %}{% set extra = view.facts(r, show) %}
-<details><summary><span>{{ view.title(r) }}<span class="s">{{ r.id }}{% if i.date %}, {{ t.ago(i.date) }}{% endif %}{% for label, value in extra %}, {{ value }}{% endfor %}</span></span></summary>
+<details id="{{ r.id }}"><summary><span>{{ view.title(r) }}<span class="s">{{ r.id }}{% if i.date %}, {{ t.ago(i.date) }}{% endif %}{% for label, value in extra %}, {{ value }}{% endfor %}</span></span></summary>
 <div class="md">{% if r.body.strip() %}{{ view.markdown.render(r.body, r.path, title=True)[0] }}{% else %}<p>{{ t("nothing") }}</p>{% endif %}
-{% if r.id in view.snapshot.artifacts %}<p>{{ view.link(r) }}</p>{% endif %}</div></details>
+{% if r.id in view.snapshot.artifacts %}<p>{{ view.link(r) }}</p>{% endif %}</div>
+{% if r.id not in view.snapshot.artifacts %}{% set p = view.pointing_to(r.id, limit=MAX_ENTRY_POINTERS) %}{% if p.total %}<h3 class="g">{{ t("points") }} <small>{{ p.total }}</small></h3>{{ pointer_rows(p["items"], p.count) }}{% if p.count > MAX_ENTRY_POINTERS %}<p class="s">{{ t("showing", MAX_ENTRY_POINTERS, total=p.count) }}</p>{% endif %}{% endif %}{% endif %}</details>
 {% endmacro %}
 
 {% macro block_timeline(b) %}

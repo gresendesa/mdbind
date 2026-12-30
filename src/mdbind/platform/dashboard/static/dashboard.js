@@ -11,13 +11,20 @@
     const tab = document.querySelector(".tabs [aria-current]");
     if (tab) tab.parentElement.scrollLeft = tab.offsetLeft - (innerWidth - tab.offsetWidth) / 2;
   };
+  // an address such as #DEC-027 opens the record that it names
+  const reveal = () => {
+    const e = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (e && e.tagName === "DETAILS") { e.open = true; e.scrollIntoView(); }
+  };
   enhance();
+  reveal();
+  addEventListener("hashchange", reveal);
   let tag = null, busy = false;
   const look = async () => {
     if (busy || document.hidden) return;
     busy = true;
     try {
-      const answer = await fetch(location.pathname, { headers: tag ? { "If-None-Match": tag } : {}, cache: "no-store" });
+      const answer = await fetch(location.pathname + location.search, { headers: tag ? { "If-None-Match": tag } : {}, cache: "no-store" });
       if (answer.redirected) return location.reload(); // the session ended: go to the sign-in
       const fresh = answer.headers.get("ETag");
       if (answer.status !== 200 || !fresh || fresh === tag) return;

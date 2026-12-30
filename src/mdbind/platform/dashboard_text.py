@@ -156,6 +156,25 @@ _WORDS: dict[str, tuple[Any, Any]] = {
     "summary": ("Summary", "Resumo"),
     "full_text": ("Full text", "Texto completo"),
     "full_record": ("Read the full record", "Ler o registro completo"),
+    # what points here
+    "points": ("What points here", "Quem aponta para cá"),
+    "points_none": ("Nothing points here yet.", "Nada aponta para cá ainda."),
+    "points_field": ("In its field “{field}”", "No campo “{field}”"),
+    "points_link": ("Has a link to here", "Tem um link para cá"),
+    "points_text": ("In the text: {text}", "No texto: {text}"),
+    "points_lists": ("Also in the lists:", "Também aparece nas listas:"),
+    "points_more": ("Load {n} more, of {left}", "Carregar mais {n}, de {left}"),
+    "points_cut": ("Showing {n} of {total}. Choose a type to see the others.", "Mostrando {n} de {total}. Escolha um tipo para ver os outros."),
+    "document": ("Document", "Documento"),
+    "all": ("All", "Tudo"),
+    "kind_backlog-item": ("Items", "Itens"),
+    "kind_item": ("Items", "Itens"),
+    "kind_sprint": ("Sprints", "Sprints"),
+    "kind_card": ("Cards", "Cartões"),
+    "kind_decision": ("Decisions", "Decisões"),
+    "kind_decisions": ("Decisions", "Decisões"),
+    "kind_lesson": ("Lessons", "Lições"),
+    "kind_lessons": ("Lessons", "Lições"),
     "history": ("What happened to it", "O que aconteceu"),
     "path": ("Time in each status", "Tempo em cada status"),
     "since": ("Since", "Desde"),
@@ -211,6 +230,10 @@ class Language:
         self.user = user  # who reads, when there is a sign-in
         self.now = now
         self._index = LANGUAGES.index(code)
+
+    @staticmethod
+    def knows(key: str) -> bool:
+        return key in _WORDS
 
     @property
     def other(self) -> tuple[str, str]:

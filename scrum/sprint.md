@@ -414,3 +414,11 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 - PO Priority of items: B-084 = 1, B-089 = 1
 - Sprint risk: medium (weighted average 2.1)
 - Detailed file: scrum/sprint/SPR-2026-43.md
+
+### SPR-2026-44
+
+- Status: doing
+- Focus: See the whole project - B-094, B-095, and B-096
+- PO Priority of items: B-094 = 1, B-095 = 1, B-096 = 1
+- Sprint risk: medium (weighted average 2.3)
+- Detailed file: scrum/sprint/SPR-2026-44.md

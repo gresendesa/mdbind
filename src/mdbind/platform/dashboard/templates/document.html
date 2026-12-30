@@ -2,4 +2,5 @@
 {% block band %}{% if at %}<p class="lead">{{ t("updated") }} {{ t.ago(at) }}</p>{% endif %}{% endblock %}
 {% block main %}
 <section><article class="md"{% if text_language %} lang="{{ text_language }}"{% endif %}>{{ html }}</article></section>
+{{ ui.pointing(pointing) }}
 {% endblock %}

@@ -59,6 +59,13 @@ def _encoded(page: str) -> str:
     return quote(page, safe="")
 
 
+def _only(request: Request) -> str | None:
+    """The type chosen in the list of what points to a record; documents have no type."""
+
+    chosen = request.query_params.get("from")
+    return "" if chosen == "doc" else chosen
+
+
 class DashboardRoutes:
     """The pages for Starlette. ``public_url`` is the address of the server behind a proxy."""
 
@@ -111,15 +118,15 @@ class DashboardRoutes:
 
     async def page(self, request: Request) -> Response:
         project, page = request.path_params["project"], request.path_params["page"]
-        return await self._answer(request, lambda t: self.dashboard.page(project, page, t), project)
+        return await self._answer(request, lambda t: self.dashboard.page(project, page, t, _only(request)), project)
 
     async def item(self, request: Request) -> Response:
         project, artifact = request.path_params["project"], request.path_params["artifact"]
-        return await self._answer(request, lambda t: self.dashboard.item(project, artifact, t), project)
+        return await self._answer(request, lambda t: self.dashboard.item(project, artifact, t, _only(request)), project)
 
     async def document(self, request: Request) -> Response:
         project, path = request.path_params["project"], request.path_params["path"]
-        return await self._answer(request, lambda t: self.dashboard.document(project, path, t), project)
+        return await self._answer(request, lambda t: self.dashboard.document(project, path, t, _only(request)), project)
 
     async def _answer(self, request: Request, make: Callable, project: str | None = None) -> Response:
         """``make`` returns ``(status, HTML)``, or an address to go to."""

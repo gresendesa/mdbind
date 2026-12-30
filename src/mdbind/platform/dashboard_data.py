@@ -167,6 +167,8 @@ class Snapshot:
         self._read = repo.file_reader(commit)
         self._entries = {e.path: e.object_id for e in repo.list_tree(commit)}
         self._texts: dict[str, str] = {}
+        self.pointers: Any = None  # made by the first page that needs it
+        self.lock = threading.Lock()
 
     @property
     def paths(self) -> Sequence[str]:
@@ -195,6 +197,16 @@ class Snapshot:
 
     def raw(self, path: str) -> bytes | None:
         return self._read(path) if path in self._entries else None
+
+    @cached_property
+    def record_types(self) -> dict[str, str]:
+        """``{prefix: record_type}`` of the layout."""
+
+        try:
+            types = yaml.safe_load(self.raw(LAYOUT_PATH) or b"")["artifact_types"].items()
+            return {str(name): str(cfg["record_type"]) for name, cfg in types if "record_type" in cfg}
+        except Exception:  # noqa: BLE001 - any malformed layout
+            return {}
 
     @cached_property
     def artifacts(self) -> dict[str, Record]:

@@ -21,6 +21,18 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-30 - Index of what points to each record, in the dashboard
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-44 (T01, T02) / B-094.
+- Change: `platform/dashboard_pointers.py` reads each text of a commit once and keeps, for every record and document, its
+  sources: a metadata field, a link, or an ID in the text. The snapshot of the commit keeps the index. Records that live
+  together in one file, such as decisions, are sources and targets of their own. A document that cites most of the records
+  of a type is a general list, and is not counted.
+- Contract impact: None in the CLI, MCP, or adapters. Pages accept `?from=TYPE` to filter the list.
+- Flow impact: The first page of an item after a change makes the index; the others reuse it.
+
 ### 2026-12-30 - Helper process for what people and agents write
 
 - Status: active

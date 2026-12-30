@@ -31,18 +31,22 @@ from .dashboard_adapter import (
     words,
 )
 from .dashboard_data import BlockReader, History, HistoryCache, MetadataCache, Record, Snapshot, as_date
+from .dashboard_pointers import FIELD, LINK, Pointers, entries_of
 from .dashboard_text import Language, Markdown, guess_language
 from .git import GitRepository, NotFoundError
+from .identity import artifact_type
 from .store import MAIN_REF, MemoryStore
 
 _log = logging.getLogger("mdbind.dashboard")
 
 MAX_SNAPSHOTS = 16
+MAX_POINTERS = 300  # shown in one page; the filter reaches the others
+MAX_ENTRY_POINTERS = 30  # of each record in a page that shows many of them
 DOCUMENTS_PAGE = "documents"
 _PIECES = re.compile(r"(\{[a-z][a-z0-9_-]*\})")
 _NO_ADAPTER = Adapter(INTERFACE_VERSION, {}, {}, {}, {}, ())
 _BAND_BLOCKS = ("text", "progress")  # at the start of a page, they belong to its header
-_SHOWN = {"changes": 8, "list": 100, "timeline": 200, "closed": 5}  # the rest opens on demand
+_SHOWN = {"changes": 8, "list": 100, "timeline": 200, "closed": 5, "pointers": 10}  # the rest opens on demand
 
 
 class ReadOnlyMemory:
@@ -91,6 +95,7 @@ class ProjectView:
         self.reader = BlockReader(self.adapter, snapshot, history, language.now.date())
         self._by_path = {r.path: r.id for r in snapshot.artifacts.values()}
         self.markdown = Markdown(self.address_of, language)
+        self._shown_sources: dict[str, dict[str, Any]] = {}
 
     @functools.cached_property
     def name(self) -> str:
@@ -154,7 +159,10 @@ class ProjectView:
         if value is None or value == "":
             return Markup(self.t("no_value"))
         entry = self.adapter.fields.get(name)
-        known = ((entry or {}).get("values") or {}).get(str(value))
+        values = (entry or {}).get("values") or {}
+        known = values.get(str(value))
+        if known is None and name == "status":  # a note may follow it: "approved (item 1 replaced)"
+            known = values.get(str(value).partition(" (")[0])
         if known is not None:
             return Markup(self.markdown.inline(self.words(known)))
         if name == "status":
@@ -183,6 +191,81 @@ class ProjectView:
 
     def link(self, record: Record) -> Markup:
         return Markup('<a href="{}">{}</a>').format(item_address(self.id, record.id), self.title(record))
+
+    # -- what points here ----------------------------------------------------------------------
+
+    @functools.cached_property
+    def _together(self) -> dict[str, tuple[str, Record]]:
+        """Records without a page of their own: they live together in one file."""
+
+        found = entries_of(self.adapter.sources, self.reader.records)
+        return {k: v for k, v in found.items() if k not in self.snapshot.artifacts}
+
+    @property
+    def pointers(self) -> Pointers:
+        """Read once for each commit; the snapshot keeps it."""
+
+        with self.snapshot.lock:
+            if self.snapshot.pointers is None:
+                self.snapshot.pointers = Pointers(self.snapshot, {k: r for k, (_, r) in self._together.items()})
+            return self.snapshot.pointers
+
+    def _pointing(self, key: str) -> dict[str, Any]:
+        """How a record or document is shown in the lists of what points to another one."""
+
+        if key not in self._shown_sources:  # a page of decisions shows the same ones many times
+            self._shown_sources[key] = self._source(key)
+        return self._shown_sources[key]
+
+    def _source(self, key: str) -> dict[str, Any]:
+        if key in self.snapshot.artifacts:
+            record = self.best(self.reader.artifact(key))
+            return {"status": self.status(record), "kind": artifact_type(key), "record": record, "title": self.title(record), "href": item_address(self.id, key)}
+        if key in self._together:
+            source, record = self._together[key]
+            page = next((p.id for p in self.adapter.pages for b in p.spec.get("blocks") or ()
+                         if b["block"] == "timeline" and b.get("source") == source), None)
+            href = f"{self.page_address(page)}#{quote(key)}" if page else self.address_of(record.path)
+            status = self.field_value("status", record.status) if record.status else None  # such as "approved"
+            return {"status": status, "kind": artifact_type(key), "record": record, "title": self.title(record), "href": href}
+        return {"status": None, "kind": "", "record": None, "title": self.document_title(key), "href": self.address_of(key)}
+
+    def kind_name(self, kind: str) -> str:
+        """Name of a type of record: by the layout of the memory, by its source in the adapter, or its prefix."""
+
+        if not kind:
+            return self.t("documents")
+        source = next((s for k, (s, _) in self._together.items() if artifact_type(k) == kind), None)
+        for name in (self.snapshot.record_types.get(kind), source):
+            if name and self.t.knows(f"kind_{name}"):
+                return self.t(f"kind_{name}")
+        return kind
+
+    def pointing_to(self, key: str, only: str | None = None, limit: int = MAX_POINTERS) -> dict[str, Any]:
+        """What points to a record or document. ``only``: one type of source."""
+
+        found, lists = [], []
+        for pointer in self.pointers.to.get(key, ()):
+            source = self._pointing(pointer.source)
+            if source["href"] is None:
+                continue
+            (lists if pointer.source in self.pointers.lists else found).append({**source, "pointer": pointer})
+        kinds: dict[str, int] = {}
+        for item in found:
+            kinds[item["kind"]] = kinds.get(item["kind"], 0) + 1
+        only = only if only in kinds else None
+        shown = [i for i in found if only is None or i["kind"] == only]
+        return {"total": len(found), "count": len(shown), "items": shown[:limit], "lists": lists, "only": only,
+                "kinds": [(k, self.kind_name(k), n) for k, n in sorted(kinds.items(), key=lambda x: (x[0] == "", x[0]))]}
+
+    def how(self, pointer: Any) -> Markup:
+        """How a source points, in words."""
+
+        if pointer.how == FIELD:
+            return Markup("{}").format(self.t("points_field", field=self.field_label(pointer.field)))
+        if pointer.how == LINK:
+            return Markup("{}").format(self.t("points_link"))
+        return Markup("{}").format(self.t("points_text", text=pointer.excerpt))
 
     def rows_word(self, artifact_id: str, number: int) -> str:
         """What the rows inside an artifact are called."""
@@ -309,7 +392,7 @@ class Dashboard:
             loader=jinja2.PackageLoader("mdbind.platform", "dashboard/templates"), autoescape=True,
             undefined=jinja2.StrictUndefined, trim_blocks=True, lstrip_blocks=True,
         )
-        self._jinja.globals.update(MEANINGS=MEANINGS, SHOWN=_SHOWN, version=version, item_address=item_address)
+        self._jinja.globals.update(MEANINGS=MEANINGS, SHOWN=_SHOWN, MAX_ENTRY_POINTERS=MAX_ENTRY_POINTERS, version=version, item_address=item_address)
 
     # -- reading ------------------------------------------------------------------------------
 
@@ -391,10 +474,10 @@ class Dashboard:
         view = self.view(project, language)
         return view.tabs[0]["href"]
 
-    def page(self, project: str, page_id: str, language: Language) -> tuple[int, str]:
+    def page(self, project: str, page_id: str, language: Language, only: str | None = None) -> tuple[int, str]:
         view = self.view(project, language)
         if page_id == "constitution":
-            return self._constitution(view)
+            return self._constitution(view, only)
         page = next((p for p in view.adapter.pages if p.id == page_id), None)
         if page is None:
             if page_id == DOCUMENTS_PAGE:
@@ -415,7 +498,7 @@ class Dashboard:
             facts=view.facts(about, page.spec.get("show") or ()) if about else [],
         )
 
-    def _constitution(self, view: ProjectView) -> tuple[int, str]:
+    def _constitution(self, view: ProjectView, only: str | None) -> tuple[int, str]:
         t = view.t
         text = view.snapshot.text(CONSTITUTION_PATH)
         if not text or not text.strip():
@@ -423,7 +506,7 @@ class Dashboard:
                                      lead=t("constitution_help"), detail=None)
         html, parts = view.markdown.render(text, CONSTITUTION_PATH, title=True, law=True)
         return 200, self._render("constitution.html", t, view=view, tab="constitution", title=t("constitution"),
-                                 lead=t("constitution_lead"), html=html, parts=parts, text_language=guess_language(text))
+                                 lead=t("constitution_lead"), pointing=view.pointing_to(CONSTITUTION_PATH, only), html=html, parts=parts, text_language=guess_language(text))
 
     def _documents(self, view: ProjectView) -> tuple[int, str]:
         t = view.t
@@ -434,7 +517,7 @@ class Dashboard:
             lead=t("no_adapter_lead") if missing else t("documents_lead"), detail=view.adapter_error,
         )
 
-    def document(self, project: str, path: str, language: Language) -> tuple[int, str]:
+    def document(self, project: str, path: str, language: Language, only: str | None = None) -> tuple[int, str]:
         view = self.view(project, language)
         address = view.address_of(path)
         if address is None:
@@ -442,9 +525,9 @@ class Dashboard:
         text = view.snapshot.text(path) or ""
         html, _ = view.markdown.render(text, path)
         return 200, self._render("document.html", language, view=view, tab=DOCUMENTS_PAGE, title=view.document_title(path),
-                                 html=html, at=view.history.touched.get(path), text_language=guess_language(text))
+                                 pointing=view.pointing_to(path, only), html=html, at=view.history.touched.get(path), text_language=guess_language(text))
 
-    def item(self, project: str, artifact_id: str, language: Language) -> tuple[int, str]:
+    def item(self, project: str, artifact_id: str, language: Language, only: str | None = None) -> tuple[int, str]:
         view = self.view(project, language)
         record = view.reader.artifact(artifact_id)
         if record is None:
@@ -457,7 +540,7 @@ class Dashboard:
             progress = {"kind": "progress", "records": rows, "total": len(rows), "counts": view.reader.counts(rows), "empty": False}
         told = view.reader.changes(reversed(view.history.by_artifact.get(artifact_id, [])))
         return 200, self._render(
-            "item.html", language, view=view, tab=None, title=view.title(record), record=record, html=html,
+            "item.html", language, view=view, tab=None, pointing=view.pointing_to(artifact_id, only), title=view.title(record), record=record, html=html,
             progress=progress, rows=rows, facts=view.facts(record, [n for n in view.adapter.fields if n != "status"]),
             path=list(reversed(view.reader.path_of(artifact_id))), told=told, text_language=guess_language(record.body),
         )
