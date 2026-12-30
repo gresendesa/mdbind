@@ -103,7 +103,7 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-083 | OAuth sign-in for the Memory Server | 1 | 3 (high) | done | [B-083](backlog/B-083.md) |
 | B-084 | Create projects from a template through MCP | 1 | 2 (medium) | doing | [B-084](backlog/B-084.md) |
 | B-085 | Read-only copy of the memory with `mdb snapshot` | 2 | 1 (low) | todo | [B-085](backlog/B-085.md) |
-| B-086 | Agents edit every part of a memory | 1 | 3 (high) | todo | [B-086](backlog/B-086.md) |
+| B-086 | Agents edit every part of a memory | 1 | 3 (high) | doing | [B-086](backlog/B-086.md) |
 | B-087 | Dashboard adapters for the other templates, and guide for authors | 2 | 2 (medium) | todo | [B-087](backlog/B-087.md) |
 | B-088 | Constitution in the form of a legal text | 4 | 2 (medium) | todo | [B-088](backlog/B-088.md) |
 | B-089 | IDs with year and month | 1 | 1 (low) | doing | [B-089](backlog/B-089.md) |
@@ -111,6 +111,9 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-091 | Bring many existing memories to a central server | 1 (proposed) | 3 (high) | todo | [B-091](backlog/B-091.md) |
 | B-092 | Many projects: folders, search, and pages | 1 (proposed) | 2 (medium) | todo | [B-092](backlog/B-092.md) |
 | B-093 | Tell the server where to push a project, and when | 1 (proposed) | 3 (high) | todo | [B-093](backlog/B-093.md) |
+| B-094 | Dashboard: what points to each record | 1 | 2 (medium) | todo | [B-094](backlog/B-094.md) |
+| B-095 | Dashboard: map of the files | 1 | 3 (high) | todo | [B-095](backlog/B-095.md) |
+| B-096 | Dashboard: overview of the project, and what is finished | 1 | 2 (medium) | todo | [B-096](backlog/B-096.md) |
 
 ### Obsolete
 

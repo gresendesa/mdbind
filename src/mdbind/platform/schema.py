@@ -43,8 +43,10 @@ Version history:
 - 1.8 (SPR-2026-43, additive): the ``id_format`` of a layout may contain
   ``{year}-{month}``, for IDs such as ``B-2027-01-001``. New commands of the
   server (:data:`SERVER_COMMANDS`) list and describe the templates, and preview
-  and create a project; new error type ``preview_required``. Every 1.7 request
-  is accepted unchanged.
+  and create a project; new error type ``preview_required``. ``section_order`` in
+  ``artifact.create`` and ``artifact.update``. New commands ``file.list``, ``file.get`` and
+  ``file.change`` (DEC-027), and the error type ``approval_required``. Every 1.7 request
+  is accepted unchanged. A section whose ``schema`` is out of the memory is no longer accepted.
 """
 
 from __future__ import annotations
@@ -109,6 +111,42 @@ _BASE_COMMIT = {
     "type": "string",
     "pattern": "^[0-9a-f]{40}$",
     "description": "Memory commit the caller read. Enables conflict detection and automatic reapply.",
+}
+
+_PATH = {"type": "string", "minLength": 1, "maxLength": 500, "description": "Path inside the memory, such as 'docs/plan.md'."}
+
+#: For each action of ``file.change``: the fields that it needs, and those that it also accepts.
+FILE_ACTIONS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "write": (("content",), ("encoding",)),
+    "edit": (("old_text", "new_text"), ("replace_all",)),
+    "move": (("to",), ("folder",)),
+    "delete": ((), ("folder",)),
+    "create_folder": ((), ()),
+}
+_FILE_CHANGES = {
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 200,
+    "description": (
+        "Applied in order; all of them enter in one commit, or none. "
+        "write: 'content' (the complete file). edit: 'old_text' and 'new_text'. move: 'to'. delete. create_folder."
+    ),
+    "items": {
+        "type": "object",
+        "required": ["action", "path"],
+        "additionalProperties": False,
+        "properties": {
+            "action": {"enum": list(FILE_ACTIONS)},
+            "path": _PATH,
+            "content": {"type": "string", "description": "write: the complete new content."},
+            "encoding": {"enum": ["utf-8", "base64"], "description": "write: base64 for a file that is not text; default: utf-8."},
+            "old_text": {"type": "string", "minLength": 1, "description": "edit: exact text of the file, which must be there only once."},
+            "new_text": {"type": "string", "description": "edit: what takes its place; empty to remove it."},
+            "replace_all": {"type": "boolean", "description": "edit: change every occurrence."},
+            "to": {**_PATH, "description": "move: the new path."},
+            "folder": {"type": "boolean", "description": "move and delete: true when 'path' is a folder, with everything in it."},
+        },
+    },
 }
 
 COMMANDS: dict[str, dict[str, Any]] = {
@@ -208,6 +246,57 @@ COMMANDS: dict[str, dict[str, Any]] = {
                 "status": {"type": "string", "minLength": 1},
                 "owner": {"type": "string", "minLength": 1},
                 "priority": {"type": "integer", "description": "Matches the po_priority metadata key."},
+            },
+        },
+    },
+    # -- 1.8: the files of the memory, as in a local folder (DEC-027) ------------------------------
+    "file.list": {
+        "mutating": False,
+        "description": "Files and folders of one folder of the memory, in pages.",
+        "parameters": {
+            "type": "object",
+            "required": ["project"],
+            "additionalProperties": False,
+            "properties": {
+                "project": _COMMON["project"],
+                "folder": {**_PATH, "description": "Folder to list; default: the whole memory, from its root."},
+                "recursive": {"type": "boolean", "default": False, "description": "Every file below, instead of one level."},
+                "at": _AT,
+                "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 200},
+                "after": {"type": "string", "maxLength": 500, "description": "data.next of the page before."},
+            },
+        },
+    },
+    "file.get": {
+        "mutating": False,
+        "description": "Read any file of the memory, whole or by lines.",
+        "parameters": {
+            "type": "object",
+            "required": ["project", "path"],
+            "additionalProperties": False,
+            "properties": {
+                "project": _COMMON["project"],
+                "path": _PATH,
+                "at": _AT,
+                "first_line": {"type": "integer", "minimum": 1, "default": 1},
+                "max_lines": {"type": "integer", "minimum": 1, "maximum": 100000, "description": "Default: as many as fit."},
+            },
+        },
+    },
+    "file.change": {
+        "mutating": True,
+        "description": "Create folders, and create, edit, move, and delete files of the memory, in one commit.",
+        "parameters": {
+            "type": "object",
+            "required": ["project", "changes"],
+            "additionalProperties": False,
+            "properties": {
+                **_COMMON,
+                "base_commit": {**_BASE_COMMIT, "description": "data.commit of the read of these files. Needed to replace or delete what exists."},
+                "changes": _FILE_CHANGES,
+                "message": {"type": "string", "minLength": 1, "maxLength": 200, "description": "What changed and why, in one line, for the history."},
+                "approved_by": {"type": "string", "minLength": 1, "maxLength": 200, "description": (
+                    "Only for a change of the constitution that needs its process: who approved exactly this text.")},
             },
         },
     },
@@ -584,6 +673,8 @@ RESULT_ERROR_TYPES = (
     "result_too_large",
     # 1.8: creation of a project without the preview of the same text
     "preview_required",
+    # 1.8: change of the constitution without the approval that it asks for
+    "approval_required",
 )
 
 

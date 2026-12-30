@@ -212,6 +212,7 @@ a command, edit the YAML and run `python docs/cli-map/render.py`.
 | `mdb check-session-hook` | Verify agent session rules hook configuration and display secret canary phrase |
 | `mdb session-hook` | Command group to inject or remove agent session instruction rules hooks |
 | `mdb remote add/show` | Read from a Memory Server instead of local files (preview) |
+| `mdb file list/get/put/edit/move/delete/mkdir/apply` | Read and change the files of the memory on a Memory Server |
 | `mdb serve` | Run the Memory Server: HTTP/JSON API and MCP endpoint (preview, needs `mdbind[server]`) |
 | `mdb serve token create/list/revoke` | Manage team-mode API tokens |
 | `mdb serve member add/list/remove` | Manage who may sign in with OAuth |
@@ -440,6 +441,29 @@ claude mcp add --transport http mdbind http://127.0.0.1:8765/mcp
 claude mcp add --transport http mdbind https://memory.example.com/mcp \
   --header "Authorization: Bearer $MDB_TOKEN"
 ```
+
+**Files.** What an agent can do in the folder of a local memory, it can do on the
+server, with `file.list`, `file.get`, and `file.change` (MCP: `file_change`), or with
+`mdb file`: create folders, and write, edit, move, and delete files. The changes of
+one call enter in one commit, or none does, so a file moves together with the links to it:
+
+```json
+{"base_commit": "<commit of the read>", "message": "rename the plan", "changes": [
+  {"action": "move", "path": "docs/plan.md", "to": "docs/roadmap.md"},
+  {"action": "edit", "path": "backlog.md", "old_text": "docs/plan.md", "new_text": "docs/roadmap.md"}
+]}
+```
+
+- Replacing or deleting what exists needs the `base_commit` in which it was read. If somebody
+  changed the file since then, nothing is written, and the answer is a `conflict` with the difference.
+- The history keeps what was deleted. The number of a deleted record is not used again.
+- Refused: a change that breaks links or schemas, paths out of the memory, and the files of the server
+  in `.mdb/`, except the layout and the description of the dashboard.
+- A file that nothing links to is accepted, with a warning.
+- Articles of the constitution: see [docs/constitution.md](docs/constitution.md#changing-it-on-the-server).
+
+On a Memory Server, the `schema` of a section must be a file of the same memory: the server opens no
+address of the web, and no other file of its machine.
 
 **Read-only copy.** `memory.snapshot` (MCP: `memory_snapshot`) prepares a
 download of the whole memory at one commit: the head, or the commit given in

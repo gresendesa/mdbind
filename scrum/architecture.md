@@ -21,6 +21,20 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-30 - Files of a memory, changed on the server
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-43 (T08) / B-086, DEC-027.
+- Change: `platform/file_changes.py` applies a list of actions (write, edit, move, delete, create folder) over the files at
+  head, and the service writes them in one commit, with the same queue, retries, and validation as the other writes.
+  The rules of the constitution are in `constitution.protected_changes`.
+- Contract impact: new commands `file.list`, `file.get`, and `file.change`, and error type `approval_required` (409), in schema
+  1.8. New group `mdb file`. A file without links is a warning, only in `file.change`.
+- Security: on the server, the `schema` of a section must be a file of the memory, and a `$ref` in a schema is never
+  downloaded, also in the local `mdb`. Before, a writer could make the server open an address or a file.
+- Flow impact: a deleted record leaves its number in `.mdb/ids.yaml`, so that it is not used again.
+
 ### 2026-12-30 - The conversation that creates a project
 
 - Status: active

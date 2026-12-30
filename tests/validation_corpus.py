@@ -67,7 +67,7 @@ CORPUS: dict[str, tuple[dict[str, bytes], set[str]]] = {
     "schema_not_string": (
         _with(**{"scrum/a.md": section("a", "schema: [1]", "status: todo")}), {"schema_validation_error"}),
     "schema_unreachable": (
-        _with(**{"scrum/a.md": section("a", "schema: http://127.0.0.1:9/s.json")}), {"schema_unreachable_uri"}),
+        _with(**{"scrum/a.md": section("a", "schema: http://127.0.0.1:9/s.json")}), {"schema_not_allowed"}),
     "workflow_status": (
         _with(**{"scrum/items/w1.md": section("W-1", "status: other")}), {"workflow_status_error"}),
     "unreachable_file": (_with(**{"scrum/lost.md": section("lost")}), {"unreachable_file"}),

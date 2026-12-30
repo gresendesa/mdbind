@@ -24,7 +24,11 @@ def validate_section_schemas(
     graph,
     repo_root: Path | None = None,
     no_cache: bool = False,
+    inside: Path | None = None,
 ) -> list[dict[str, Any]]:
+    """``inside``: refuse every schema out of this folder, also those of the web. For the Memory Server,
+    which must not open an address or a file of its machine because somebody wrote it in a memory."""
+
     errors: list[dict[str, Any]] = []
 
     for uri, section in sorted(graph.index.sections.items()):
@@ -38,6 +42,13 @@ def validate_section_schemas(
                 schema_path="schema",
                 path="schema",
                 detail="schema reference must be a string",
+            ))
+            continue
+        if inside is not None and not _is_inside(section, schema_ref, inside):
+            errors.append(_error(
+                uri=uri, schema=schema_ref, schema_path="schema", path="schema",
+                detail="on a Memory Server, the schema must be a file of the memory",
+                error_type="schema_not_allowed",
             ))
             continue
         if _is_web_uri(schema_ref):
@@ -160,6 +171,16 @@ def _error(
     }
 
 
+def _is_inside(section, schema_ref: str, folder: Path) -> bool:
+    if _is_web_uri(schema_ref) or "\0" in schema_ref:
+        return False
+    try:
+        path = _resolve_schema_path(Path(section.file_path).resolve().parent, schema_ref).resolve()
+    except (OSError, RuntimeError, ValueError):
+        return False
+    return path.is_relative_to(folder.resolve())
+
+
 def _is_web_uri(schema_ref: str) -> bool:
     return schema_ref.startswith(("http://", "https://"))
 
@@ -225,6 +246,8 @@ def _validate_with_jsonschema(instance: dict[str, Any], schema: dict[str, Any], 
 
     try:
         from jsonschema import Draft202012Validator
+        from referencing import Registry
+        from referencing.exceptions import Unresolvable
 
         problem = _schema_problem(text)
         if problem is not None:
@@ -235,8 +258,12 @@ def _validate_with_jsonschema(instance: dict[str, Any], schema: dict[str, Any], 
                 error_type="schema_invalid",
             )
 
-        validator = Draft202012Validator(schema)
-        errors = sorted(validator.iter_errors(instance), key=lambda err: list(err.path))
+        # without a registry, jsonschema would download the address of a '$ref'
+        validator = Draft202012Validator(schema, registry=Registry())
+        try:
+            errors = sorted(validator.iter_errors(instance), key=lambda err: list(err.path))
+        except Unresolvable as err:
+            raise SchemaValidationError(f"a '$ref' of the schema cannot be used: {err}", path="schema", error_type="schema_invalid") from err
         if errors:
             err = errors[0]
             raise SchemaValidationError(err.message, path=_json_path(list(err.path)))

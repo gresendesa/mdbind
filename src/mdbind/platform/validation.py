@@ -85,7 +85,8 @@ def _errors_for_tree(
         except ParseError as exc:
             return frozenset({f"[parse_error] {text(exc)}"})
         errors, _warnings, _summary = _validation_report(
-            graph, repo_root=root, no_cache=False, extra_roots=[root / path for path in _artifact_files(files)]
+            graph, repo_root=root, no_cache=False, schemas_inside=root,
+            extra_roots=[root / path for path in _artifact_files(files)],
         )
         return frozenset(
             f"[{e['type']}] {text(e.get('uri', ''))}: {text(e.get('detail', ''))}"

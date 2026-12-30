@@ -32,6 +32,8 @@ client_app = typer.Typer(
     help="Connect mdb to a Memory Server. (To publish a server memory to a Git repository: mdb serve remote.)"
 )
 app.add_typer(client_app, name="remote")
+file_app = typer.Typer(help="Read and change the files of the memory on the Memory Server.")
+app.add_typer(file_app, name="file")
 
 
 def version_callback(value: bool):
@@ -208,6 +210,7 @@ def _validation_report(
     commit_ref: str | None = None,
     no_cache: bool = False,
     extra_roots: Iterable[Path] = (),
+    schemas_inside: Path | None = None,
 ) -> tuple[list[dict], list[dict], dict]:
     """Errors, warnings, and summary of ``graph``.
 
@@ -265,7 +268,7 @@ def _validation_report(
         _dfs_cycle(uri, frozenset(), visited_global)
 
     # 3. Per-section local schema validation.
-    errors.extend(validate_section_schemas(graph, repo_root=repo_root, no_cache=no_cache))
+    errors.extend(validate_section_schemas(graph, repo_root=repo_root, no_cache=no_cache, inside=schemas_inside))
 
     # 4. Workflow status and transition validation.
     if repo_root:
@@ -2273,6 +2276,213 @@ def client_show(json_output: bool = typer.Option(False, "--json", help="Output a
         typer.echo(f"state:   {'error: ' + status['error'] if status['error'] else 'ok'}")
     if status["error"]:
         raise typer.Exit(code=1)
+
+
+# ---------------------------------------------------------------------------
+# mdb file (B-086, DEC-027): the files of the memory on the server
+# ---------------------------------------------------------------------------
+
+_FILE_PATH = typer.Argument(..., metavar="PATH", help="Path inside the memory, such as docs/plan.md.")
+_FILE_BASE = typer.Option(None, "--base", help="Commit in which you read the file ('mdb file get --json' shows it). Needed to replace or delete.")
+_FILE_FOLDER = typer.Option(False, "--folder", help="PATH is a folder: apply to everything in it.")
+_FILE_MESSAGE = typer.Option(None, "--message", "-m", help="What changed and why, for the history.")
+_FILE_APPROVED = typer.Option(None, "--approved-by", help="Who approved this change of the constitution, when its process asks for it.")
+_FILE_JSON = typer.Option(False, "--json", help="Output as JSON.")
+
+
+def _file_server():
+    """The configured server. Local files need no command: any editor changes them."""
+
+    server = _server_memory(None)
+    if server is None:
+        typer.echo("Error: no Memory Server configured here (see 'mdb remote add'); change local files with any editor.", err=True)
+        raise typer.Exit(code=1)
+    return server
+
+
+def _change_files(changes: list, base: Optional[str], message: Optional[str], approved_by: Optional[str], json_output: bool) -> None:
+    given = {"base_commit": base, "message": message, "approved_by": approved_by}
+    server = _file_server()
+    with _server_errors():
+        answer = server.client.send(server.remote.project, "file.change", {"changes": changes, **{k: v for k, v in given.items() if v}})
+        result = {
+            "commit": answer["new_commit"], "files": [str(f) for f in answer["affected_files"]],
+            "warnings": [str(w) for w in answer["validation"]["warnings"]],
+        }
+    if json_output:
+        typer.echo(_json_dumps(result, indent=2))
+        return
+    typer.echo(f"Changed {len(result['files'])} file(s) in commit {result['commit']}")
+    for name in result["files"]:
+        typer.echo(f"  - {name}")
+    for warning in result["warnings"]:
+        typer.echo(f"Warning: {warning}", err=True)
+
+
+def _read_input(source: Path) -> bytes:
+    try:
+        return sys.stdin.buffer.read() if str(source) == "-" else source.read_bytes()
+    except OSError as exc:
+        typer.echo(f"Error: cannot read {source}: {exc.strerror}", err=True)
+        raise typer.Exit(code=1)
+
+
+@file_app.command("list")
+def file_list(
+    folder: Optional[str] = typer.Argument(None, help="Folder to list; default: the root of the memory."),
+    recursive: bool = typer.Option(False, "--recursive", help="Every file below, instead of one level."),
+    at: Optional[str] = typer.Option(None, "--at", help="Memory commit; default: the current one."),
+    json_output: bool = _FILE_JSON,
+):
+    """List the files and folders of the memory on the server."""
+
+    server, entries, after = _file_server(), [], None
+    with _server_errors():
+        while True:
+            page = server.read("file.list", recursive=recursive, limit=1000, **{
+                k: v for k, v in (("folder", folder), ("at", at), ("after", after)) if v})
+            at = page["commit"]  # the other pages come from the same version
+            entries += [{"path": str(e["path"]), "type": str(e["type"])} for e in page["entries"]]
+            after = page["next"]
+            if not after:
+                break
+    if json_output:
+        typer.echo(_json_dumps({"commit": at, "entries": entries}, indent=2))
+        return
+    for entry in entries:
+        typer.echo(entry["path"] + ("/" if entry["type"] == "folder" else ""))
+
+
+@file_app.command("get")
+def file_get(
+    path: str = _FILE_PATH,
+    at: Optional[str] = typer.Option(None, "--at", help="Memory commit; default: the current one."),
+    out: Optional[Path] = typer.Option(None, "--out", help="Write to this local file instead of the screen."),
+    json_output: bool = _FILE_JSON,
+):
+    """Read a file of the memory on the server, exactly as it is."""
+
+    import base64
+
+    server, content, line = _file_server(), b"", 1
+    with _server_errors():
+        while True:
+            part = server.read("file.get", path=path, first_line=line, **({"at": at} if at else {}))
+            at = part["commit"]
+            if part["encoding"] == "base64":
+                content = base64.b64decode(part["content"], validate=True)
+                break
+            content += part["content"].encode()
+            if part["last_line"] >= part["lines"]:
+                break
+            line = int(part["last_line"]) + 1
+    if out is not None:
+        try:
+            out.write_bytes(content)
+        except OSError as exc:
+            typer.echo(f"Error: cannot write {out}: {exc.strerror}", err=True)
+            raise typer.Exit(code=1)
+    if json_output:
+        text = {} if out is not None else {"encoding": part["encoding"], "content": part["content"] if part["encoding"] == "base64" else content.decode()}
+        typer.echo(_json_dumps({"path": path, "commit": at, "size": len(content), **text}, indent=2))
+    elif out is not None:
+        typer.echo(f"Written: {out} (commit {at})")
+    else:
+        sys.stdout.flush()
+        typer.get_binary_stream("stdout").write(content)
+
+
+@file_app.command("put")
+def file_put(
+    path: str = _FILE_PATH,
+    source: Path = typer.Option(..., "--from", help="Local file with the complete content; - for standard input."),
+    base: Optional[str] = _FILE_BASE,
+    message: Optional[str] = _FILE_MESSAGE,
+    approved_by: Optional[str] = _FILE_APPROVED,
+    json_output: bool = _FILE_JSON,
+):
+    """Create a file in the memory on the server, or replace it (with --base)."""
+
+    import base64
+
+    content = _read_input(source)
+    try:
+        change = {"content": content.decode("utf-8")}
+    except UnicodeDecodeError:
+        change = {"content": base64.b64encode(content).decode(), "encoding": "base64"}
+    _change_files([{"action": "write", "path": path, **change}], base, message, approved_by, json_output)
+
+
+@file_app.command("edit")
+def file_edit(
+    path: str = _FILE_PATH,
+    old: str = typer.Option(..., "--old", help="Exact text of the file, which must be there only once."),
+    new: str = typer.Option(..., "--new", help="What takes its place; empty to remove it."),
+    replace_all: bool = typer.Option(False, "--all", help="Change every occurrence."),
+    message: Optional[str] = _FILE_MESSAGE,
+    approved_by: Optional[str] = _FILE_APPROVED,
+    json_output: bool = _FILE_JSON,
+):
+    """Replace a piece of text in a file of the memory on the server."""
+
+    change = {"action": "edit", "path": path, "old_text": old, "new_text": new, **({"replace_all": True} if replace_all else {})}
+    _change_files([change], None, message, approved_by, json_output)
+
+
+@file_app.command("move")
+def file_move(
+    path: str = _FILE_PATH,
+    to: str = typer.Argument(..., help="New path."),
+    folder: bool = _FILE_FOLDER,
+    message: Optional[str] = _FILE_MESSAGE,
+    json_output: bool = _FILE_JSON,
+):
+    """Move or rename a file or a folder of the memory on the server."""
+
+    _change_files([{"action": "move", "path": path, "to": to, **({"folder": True} if folder else {})}], None, message, None, json_output)
+
+
+@file_app.command("delete")
+def file_delete(
+    path: str = _FILE_PATH,
+    base: str = typer.Option(..., "--base", help="Commit in which you read it ('mdb file list --json' or 'get --json' shows it)."),
+    folder: bool = _FILE_FOLDER,
+    message: Optional[str] = _FILE_MESSAGE,
+    json_output: bool = _FILE_JSON,
+):
+    """Delete a file or a folder of the memory on the server. The history keeps it."""
+
+    _change_files([{"action": "delete", "path": path, **({"folder": True} if folder else {})}], base, message, None, json_output)
+
+
+@file_app.command("mkdir")
+def file_mkdir(path: str = _FILE_PATH, message: Optional[str] = _FILE_MESSAGE, json_output: bool = _FILE_JSON):
+    """Create a folder in the memory on the server."""
+
+    _change_files([{"action": "create_folder", "path": path}], None, message, None, json_output)
+
+
+@file_app.command("apply")
+def file_apply(
+    source: Path = typer.Argument(..., help="JSON or YAML list of changes, as in 'file.change'; - for standard input."),
+    base: Optional[str] = _FILE_BASE,
+    message: Optional[str] = _FILE_MESSAGE,
+    approved_by: Optional[str] = _FILE_APPROVED,
+    json_output: bool = _FILE_JSON,
+):
+    """Apply several changes to files of the memory on the server, all in one commit or none."""
+
+    import yaml
+
+    try:
+        changes = yaml.safe_load(_read_input(source))
+    except (yaml.YAMLError, ValueError) as exc:
+        typer.echo(f"Error: {source} is not valid JSON or YAML: {exc}", err=True)
+        raise typer.Exit(code=1)
+    if not isinstance(changes, list) or not changes:
+        typer.echo(f"Error: {source} must have a list of changes", err=True)
+        raise typer.Exit(code=1)
+    _change_files(changes, base, message, approved_by, json_output)
 
 
 # ---------------------------------------------------------------------------

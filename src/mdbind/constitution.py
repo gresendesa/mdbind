@@ -516,3 +516,75 @@ def _article(article: Mapping[str, Any], words: Mapping[str, str], lang: str) ->
         mark = words["sole"] if len(paragraphs) == 1 else f"§ {_ordinal(index, lang)}"
         out.append(f"{mark} {text.strip()}")
     return out
+
+
+_HEADING_LINE = re.compile(r"^(#{1,6})\s")
+_FENCE_LINE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
+_STRICT = ("semi_rigid", "rigid", "super_rigid", "immutable")
+
+
+def _split(text: str) -> tuple[dict[str, Any], str, dict[str, list[tuple[str, str]]]]:
+    """``(metadata, everything but the articles, {article: [(change, text)]})`` of a constitution."""
+
+    blocks: list[tuple[int, list[str]]] = [(0, [])]
+    fence = ""
+    for line in text.splitlines(keepends=True):
+        if marker := _FENCE_LINE.match(line):
+            if not fence:
+                fence = marker[1]
+            elif marker[1].startswith(fence):
+                fence = ""
+        elif not fence and (heading := _HEADING_LINE.match(line)):
+            blocks.append((len(heading[1]), []))
+        blocks[-1][1].append(line)
+    head: dict[str, Any] = {}
+    rest: list[str] = []
+    articles: dict[str, list[tuple[str, str]]] = {}
+    inside = 0  # level of the open article; its lower headings belong to it
+    for level, lines in blocks:
+        block = "".join(lines)
+        if inside and level > inside:
+            change, start = articles[name][-1]
+            articles[name][-1] = (change, start + block)
+            continue
+        inside = 0
+        found = re.search(r"^```yaml\n(.*?)^```", block, re.M | re.S)
+        try:
+            fields = yaml.safe_load(found[1]) if found else None
+        except (yaml.YAMLError, ValueError, RecursionError):
+            fields = None
+        fields = fields if isinstance(fields, dict) else {}
+        name = str(fields.get("section", ""))
+        if name == "constitution" and not head:
+            head = fields
+        if name.startswith("constitution.art-"):
+            articles.setdefault(name, []).append((str(fields.get("change", "")), block))
+            inside = level
+        else:
+            rest.append(block)
+    return head, "".join(rest), articles
+
+
+def protected_changes(before: str, after: str) -> tuple[list[str], list[str]]:
+    """What a change of a constitution touches: ``(what never changes, what needs the process)``.
+
+    A constitution without these marks, such as one written by hand, protects nothing, as in a local folder.
+    """
+
+    head, rest, articles = _split(before)
+    _, new_rest, new_articles = _split(after)
+
+    def same(old: list[tuple[str, str]] | None, new: list[tuple[str, str]] | None) -> bool:
+        return [t.strip() for _, t in old or ()] == [t.strip() for _, t in new or ()]
+
+    if head.get("stability") == "immutable":
+        return (["an immutable constitution"] if before.strip() != after.strip() else []), []
+    touched = [name for name in articles if not same(articles[name], new_articles.get(name))]
+    never = [n for n in touched if any(change == "never" for change, _ in articles[n])]
+    process = [n for n in touched if n not in never and any(change == "process" for change, _ in articles[n])]
+    marked = head.get("stability") in _STRICT or any(c in ("never", "process") for a in articles.values() for c, _ in a)
+    if marked:
+        process += [f"{name} (new)" for name in new_articles if name not in articles]
+        if rest.split() != new_rest.split():
+            process.append("the text around the articles")
+    return never, process

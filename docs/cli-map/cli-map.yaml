@@ -13,7 +13,7 @@
 # --help exists everywhere and is not listed.
 
 title: mdb
-subtitle: 42 commands, two worlds
+subtitle: 50 commands, two worlds
 concepts:
   - "Section: a heading with a YAML block. Its address is file.md#id."
   - "Links between sections: @ref (mentions) and @include (embeds)."
@@ -21,7 +21,7 @@ concepts:
   - "After mdb remote add, the commands to read, follow links, find, and build documents, and diff, use the Memory Server; --root always means local files."
   - "query, search, and diff need --root when no server is configured."
   - "--data is the folder where a Memory Server keeps its projects. These commands run on that machine."
-  - "Creating and changing items on the server has no mdb command yet: agents use MCP, programs use HTTP."
+  - "mdb file changes any file of the memory on the server. Items also have their own tools: agents use MCP, programs use HTTP."
 
 areas:
   - name: Memory files
@@ -74,6 +74,16 @@ areas:
         commands:
           - {command: remote add, does: "This repository reads from a server", effect: writes-files, needs: [URL, --project], options: [--new-token]}
           - {command: remote show, does: "Which server, and does it answer?", effect: reads, needs: [], options: [--json]}
+      - name: Change its files
+        commands:
+          - {command: file list, does: "Files and folders", effect: reads, needs: [], options: [FOLDER, --recursive, --at, --json]}
+          - {command: file get, does: "One file, exactly as it is", effect: reads, needs: [PATH], options: [--at, --out, --json]}
+          - {command: file put, does: "Creates a file, or replaces it (--base)", effect: writes-server, needs: [PATH, --from], options: [--base, --message, --approved-by, --json]}
+          - {command: file edit, does: "Replaces a piece of text", effect: writes-server, needs: [PATH, --old, --new], options: [--all, --message, --approved-by, --json]}
+          - {command: file move, does: "Moves or renames", effect: writes-server, needs: [PATH, TO], options: [--folder, --message, --json]}
+          - {command: file delete, does: "Deletes; the history keeps it", effect: writes-server, needs: [PATH, --base], options: [--folder, --message, --json]}
+          - {command: file mkdir, does: "Creates a folder", effect: writes-server, needs: [PATH], options: [--message, --json]}
+          - {command: file apply, does: "Several changes at once, all or none", effect: writes-server, needs: [SOURCE], options: [--base, --message, --approved-by, --json]}
       - name: Run it
         commands:
           - {command: serve, does: "Starts the server: HTTP, MCP, and dashboard", effect: runs, needs: [], options: [--data, --host, --port, --team, --identity, --max-body, --public-url, --oauth-issuer, --dashboard, --dashboard-client-id, --member-projects]}

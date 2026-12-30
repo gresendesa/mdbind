@@ -46,7 +46,8 @@ Record the history of decisions about memory architecture and process governance
   through `mdb`: create folders, and create, edit, and delete files.
 - Impact: Replaces the rule of the specification that clients send semantic commands and never files. The server is
   still the only writer: each change is one commit with its author, and is not lost when two agents write at the same
-  time. B-086 implements it. How it relates to the stability of the constitution (DEC-025) is open there.
+  time. The PO confirmed one exception: an article of the constitution that never changes (DEC-025) is refused on the
+  server. Those with a process ask who approved. B-086 implements it.
 - Files affected: `scrum/backlog/B-086.md`, `scrum/memory-server.md`.
 - Future review: None.
 

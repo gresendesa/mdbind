@@ -50,7 +50,7 @@ PROJECT_LIST_TOOL = "project_list"
 INSTRUCTIONS = """\
 MdBind Memory Server: the shared project memory (backlog items, sprints,
 decisions) of one or more projects, stored as Markdown in Git. The server is
-the only writer: never edit memory files, call these tools.
+the only writer: change its files with these tools, and never in a copy.
 
 Workflow:
 1. project_list -> pick the project ID; pass it as 'project' to every tool.
@@ -81,6 +81,11 @@ Workflow:
 8. To create a project, talk with the person first: template_list, template_describe (its
    'conversation' says how), project_preview, show the text, and project_create only after
    the person says yes to it. A project is only for what the person asked to keep: never create one by yourself.
+9. What you could do in a local folder of the memory, you can do here: file_list, file_get, and file_change
+   (create folders; write, edit, move, and delete files; many in one commit). For records, such as backlog
+   items, sprints, decisions, and lessons, prefer the artifact tools: they give the ID and keep the dates. Link a new
+   document from another one, in the same change, so that people find it. When you move or delete a file, change
+   the links to it in the same call. Delete only what the person asked for.
 Results are JSON envelopes: check 'ok', then 'data'; on failure 'error.type'.
 """
 
@@ -107,6 +112,17 @@ _GUIDANCE: dict[str, str] = {
     "artifact.record_execution": (
         "Use to log progress on an artifact; appends a dated line to its 'Execution log' "
         "section. Appends never conflict, base_commit is optional."
+    ),
+    "file.list": "Use to see which files and folders a project has. When data.next is not null, call again with it in 'after'.",
+    "file.get": (
+        "Use to read a document, or any file that is not a record. data.commit is the base_commit for a following file_change. "
+        "When data.complete is false, read the rest with 'first_line' before replacing the file."
+    ),
+    "file.change": (
+        "Use for documents, folders, and files; for the metadata or the sections of a record, prefer the artifact tools. Prefer the "
+        "action 'edit' for a small change. On error.type 'validation_failed', nothing was written: fix what validation.errors says, such as "
+        "links to a file that moved, in the same 'changes'. On 'approval_required', the constitution asks for its process: show the "
+        "new text to the person, wait for an explicit yes, and never fill 'approved_by' by yourself."
     ),
     "artifact.list": "Use to browse artifacts (filter by type, status, owner, priority) at head.",
     "memory.search": "Use to find artifacts by words when the ID is unknown (FTS5 query syntax).",
@@ -184,7 +200,7 @@ def build_tools() -> list[types.Tool]:
             input_schema=copy.deepcopy(spec["parameters"]),
             annotations=types.ToolAnnotations(
                 read_only_hint=not spec["mutating"],
-                destructive_hint=False,
+                destructive_hint=command == "file.change",  # it may delete; the history keeps everything
                 idempotent_hint=not spec["mutating"],
                 open_world_hint=False,
             ),

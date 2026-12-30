@@ -98,6 +98,22 @@ folder of the server. The name of the file is the name of the template (lowercas
 `_`), and it cannot replace one of MdBind. The checksum in a package shows damage, not who made it: add only
 packages that you trust.
 
+## Changing it on the server
+
+`file.change` and `mdb file` change `CONSTITUTION.md` like any other file, but follow its own rules, in the
+`change` of each article:
+
+| `change` | On the server |
+|----------|---------------|
+| `free` | Changes like any text |
+| `process` | Needs `approved_by`, the name of who approved exactly this text; without it, the error is `approval_required` |
+| `never` | Refused, for everybody. Nobody can delete the article or change its mark either |
+
+A new article, and the text around the articles, count as `process`, unless the constitution is flexible. An
+immutable constitution does not change at all. The name goes to the history; the server cannot know
+whether the person really approved. In a local folder nothing stops the change, and a constitution
+without these marks is free on the server too.
+
 ## The templates of MdBind
 
 They all need four subjects (the project, the powers of people, the powers of agents, and what is

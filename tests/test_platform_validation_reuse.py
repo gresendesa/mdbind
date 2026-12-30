@@ -180,22 +180,19 @@ def test_schema_document_is_checked_once_per_content(tmp_path, monkeypatch):
     assert len(calls) == 2 and sum("schema_invalid" in error for error in errors) == 2
 
 
-def test_web_schema_is_requested_on_every_validation(tmp_path, monkeypatch):
-    import io
+def test_the_server_never_requests_a_web_schema(tmp_path, monkeypatch):
+    """The local ``mdb validate`` does; on the server, whoever writes a memory would choose the address."""
+
     import urllib.request
 
-    answers = [b'{"required": ["zzz"]}', OSError("down"), b"{}"]
-    monkeypatch.setattr(
-        urllib.request, "urlopen",
-        lambda *a, **k: (_ for _ in ()).throw(answers[0]) if isinstance(answers[0], Exception) else io.BytesIO(answers[0]),
-    )
+    asked = []
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: asked.append(a))
     files = {**base_files(), "scrum/a.md": section("a", "schema: http://example.test/s.json",
                                                   body="[@ref](b.md#b)").encode()}
-    cache, seen = ParsedFileCache(), []
-    while answers:
-        seen.append({e[1:e.index("]")] for e in _errors_for_tree(files, tmp_path, cache)} - {"broken_ref"})
-        answers.pop(0)
-    assert seen == [{"schema_validation_error"}, {"schema_unreachable_uri"}, set()]
+    cache = ParsedFileCache()
+    for _ in range(2):
+        assert {e[1:e.index("]")] for e in _errors_for_tree(files, tmp_path, cache)} - {"broken_ref"} == {"schema_not_allowed"}
+    assert asked == []
 
 
 def _item(title: str, body: str = "") -> bytes:

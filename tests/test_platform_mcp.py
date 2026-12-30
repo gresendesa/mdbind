@@ -177,6 +177,28 @@ def test_sections_follow_section_order(local):
     mcp_session(local)(fn)
 
 
+def test_files_change_as_in_a_local_folder(local):
+    async def fn(client):
+        async def call(tool, **arguments):
+            return env(await client.call_tool(tool, {"project": "demo", **arguments}))
+
+        made = await call("file_change", changes=[
+            {"action": "create_folder", "path": "ideas"}, {"action": "write", "path": "ideas/plan.md", "content": "# Plan\n\nold\n"}])
+        assert made["ok"] and made["affected_files"] == ["ideas/.gitkeep", "ideas/plan.md"], made
+        read = await call("file_get", path="ideas/plan.md")
+        assert read["data"]["content"] == "# Plan\n\nold\n"
+        lost = await call("file_change", changes=[{"action": "delete", "path": "ideas/plan.md"}])
+        assert lost["error"]["type"] == "invalid_request"
+        gone = await call("file_change", base_commit=read["data"]["commit"], return_diff=True,
+                          changes=[{"action": "delete", "path": "ideas", "folder": True}])
+        assert gone["ok"] and "-old" in gone["data"]["diff"]
+        assert "ideas" not in [e["path"] for e in (await call("file_list"))["data"]["entries"]]
+
+    mcp_session(local)(fn)
+    (tool,) = [t for t in build_tools() if t.name == "file_change"]
+    assert tool.annotations.destructive_hint is True
+
+
 def test_conflict_is_a_typed_tool_error(local):
     async def fn(client):
         await client.call_tool("artifact_create", {"project": "demo", "type": "B", "title": "T",

@@ -249,6 +249,13 @@ class Client:
     def command(self, project: str, name: str, parameters: dict[str, Any]) -> dict[str, Any]:
         return self._envelope(self._json(f"/v1/projects/{project}/commands/{name}", body=parameters))
 
+    def send(self, project: str, name: str, parameters: dict[str, Any]) -> dict[str, Any]:
+        """A write. Returns the whole answer, which says the new commit and the files."""
+
+        answer = self._json(f"/v1/projects/{project}/commands/{name}", body=parameters)
+        self._envelope(answer)
+        return answer
+
     def _not_a_server(self) -> RemoteError:
         return RemoteError(f"the answer of {self.address.url} is not the one of a Memory Server; check the address")
 
@@ -263,6 +270,9 @@ class Client:
             _check_version(answer.get("schema_version"))  # an old server refuses what it does not know
         if kind in ("unauthorized", "forbidden"):
             detail = f"{self.address.url} refused the access: {detail}. Run 'mdb remote add' again to give a token"
+        checked = answer.get("validation")
+        if kind == "validation_failed" and isinstance(checked, dict) and isinstance(checked.get("errors"), list):
+            detail += ": " + "; ".join(str(e) for e in checked["errors"][:5])
         raise RemoteError(detail or kind, kind)
 
     def _json(self, path: str, body: dict[str, Any] | None = None, with_token: bool = True) -> dict[str, Any]:

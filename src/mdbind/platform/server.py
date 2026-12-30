@@ -107,6 +107,7 @@ STATUS_BY_ERROR: dict[str | None, int] = {
     "ref_locked": 503,
     "retry_exhausted": 503,
     "preview_required": 409,
+    "approval_required": 409,
 }
 
 class ServerConfigError(ValueError):

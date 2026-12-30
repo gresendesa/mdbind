@@ -23,6 +23,7 @@ file is deleted.
 
 from __future__ import annotations
 
+import base64
 import difflib
 import functools
 import logging
@@ -68,6 +69,7 @@ from .parsed_files import ParsedFileCache
 from .projection_sqlite import ProjectionQueryError, ProjectionRegistry
 from .remote import sync_status
 from .request_ids import DIGEST_TRAILER, REQUEST_TRAILER, RequestIndex, request_digest
+from .file_changes import ApprovalRequired, FilesChanged, apply_changes
 from .schema import COMMANDS, InvalidRequest, validate_parameters
 from .snapshots import SnapshotCache
 from .store import ID_COUNTERS_PATH, LAYOUT_PATH, MAIN_REF, MemoryStore
@@ -87,12 +89,17 @@ class _Conflict(Exception):
         self.conflicts = conflicts
 
 
+MAX_FILE_CHARS = 100_000  # of one answer of file.get; the rest comes with another first_line
+MAX_BINARY_BYTES = 1024 * 1024
+
+
 @dataclass
 class _Plan:
-    files: dict[str, bytes]
-    artifact_id: str
+    files: dict[str, bytes | None]  # None deletes the file
+    artifact_id: str | None  # None: a change of files, which are not one record
     message: str
     data: dict[str, Any] = field(default_factory=dict)
+    trailers: dict[str, str] = field(default_factory=dict)
 
 
 def _diff(base: str, current: str, label: str) -> str:
@@ -201,6 +208,8 @@ class MemoryCommandService:
             return self._read_projection(request, repo, params)
         if COMMANDS[request.name].get("graph") or request.name == "memory.get":
             return self._read_graph(request, repo, params)
+        if request.name in ("file.list", "file.get"):
+            return self._read_files(request, repo, params)
         if not COMMANDS[request.name]["mutating"]:
             return self._read(request, repo, params)
         if request.author is None:
@@ -244,6 +253,66 @@ class MemoryCommandService:
             attempts=1,
             data=data,
         )
+
+    def _read_files(self, request: CommandRequest, repo: GitRepository, params: dict) -> CommandResult:
+        project = params["project"]
+        try:
+            commit = repo.resolve_commit(params.get("at") or MAIN_REF)
+            data = self._list_files(repo, commit, params) if request.name == "file.list" else self._get_file(repo, commit, params)
+        except NotFoundError as exc:
+            return self._failure(request, project, "not_found", str(exc))
+        except InvalidRequest as exc:
+            return self._failure(request, project, "invalid_request", str(exc))
+        except ValueError as exc:
+            return self._failure(request, project, "result_too_large", str(exc))
+        return CommandResult(
+            command=request.name, identities=(), affected_files=(), previous_commit=None, new_commit=None,
+            validation=ValidationReport(valid=True), project=project, attempts=1, data={"commit": commit, **data},
+        )
+
+    @staticmethod
+    def _list_files(repo: GitRepository, commit: str, params: dict) -> dict[str, Any]:
+        folder = params.get("folder", "").strip("/")
+        prefix = f"{folder}/" if folder else ""
+        found: dict[str, dict[str, Any]] = {}
+        for entry in repo.list_tree(commit, folder):
+            name, _, below = entry.path[len(prefix):].partition("/")
+            if below and not params.get("recursive"):
+                found.setdefault(prefix + name, {"path": prefix + name, "type": "folder", "files": 0})["files"] += 1
+            else:
+                found[entry.path] = {"path": entry.path, "type": "file"}
+        if folder and not found:
+            raise NotFoundError(f"no such folder: {folder}")
+        entries = [found[path] for path in sorted(found) if path > params.get("after", "")]
+        page = entries[: int(params.get("limit", 200))]
+        return {"folder": folder, "entries": page, "total": len(found), "next": page[-1]["path"] if len(entries) > len(page) else None}
+
+    @staticmethod
+    def _get_file(repo: GitRepository, commit: str, params: dict) -> dict[str, Any]:
+        path = params["path"]
+        content = repo.read_blob(commit, path).data
+        about = {"path": path, "size": len(content)}
+        try:
+            text = content.decode("utf-8")
+        except UnicodeDecodeError:
+            if len(content) > MAX_BINARY_BYTES:
+                raise ValueError(f"{path} is not text and has {len(content)} bytes; use memory.snapshot to read it") from None
+            return {**about, "encoding": "base64", "content": base64.b64encode(content).decode()}
+        lines = re.findall(r"[^\n]*\n|[^\n]+$", text)
+        first = int(params.get("first_line", 1))
+        if first > max(1, len(lines)):
+            raise InvalidRequest(f"{path} has {len(lines)} line(s)")
+        taken, size = [], 0
+        for line in lines[first - 1: first - 1 + int(params.get("max_lines", len(lines) or 1))]:
+            size += len(line)
+            if size > MAX_FILE_CHARS:
+                if not taken:
+                    raise ValueError(f"line {first} of {path} is too long; use memory.snapshot to read it")
+                break
+            taken.append(line)
+        last = first - 1 + len(taken)
+        return {**about, "encoding": "utf-8", "lines": len(lines), "first_line": first, "last_line": last,
+                "complete": first == 1 and last == len(lines), "content": "".join(taken)}
 
     def _read_projection(self, request: CommandRequest, repo: GitRepository, params: dict) -> CommandResult:
         project = params["project"]
@@ -375,6 +444,7 @@ class MemoryCommandService:
             "artifact.update": self._plan_update,
             "artifact.transition": self._plan_transition,
             "artifact.record_execution": self._plan_record_execution,
+            "file.change": self._plan_files,
         }
         build = builders[request.name]
         request_id = params.get("request_id")
@@ -387,10 +457,12 @@ class MemoryCommandService:
                     return self._replay(request, repo, params, done, digest)
             try:
                 plan = build(repo, head, params, request.author)
-            except _Conflict as exc:
+            except ApprovalRequired as exc:
+                return self._failure(request, project, "approval_required", str(exc), attempts=attempt, previous=head)
+            except (_Conflict, FilesChanged) as exc:
                 return self._failure(
                     request, project, "conflict",
-                    "sections changed since base_commit", attempts=attempt,
+                    "sections changed since base_commit" if isinstance(exc, _Conflict) else "files changed since base_commit", attempts=attempt,
                     conflicts=tuple(exc.conflicts), previous=head,
                 )
             except NotFoundError as exc:
@@ -399,8 +471,14 @@ class MemoryCommandService:
                 return self._failure(request, project, "invalid_request", str(exc), attempts=attempt)
 
             candidate = read_tree(repo, head)
-            candidate.update(plan.files)
+            for path, content in plan.files.items():
+                if content is None:
+                    candidate.pop(path, None)
+                else:
+                    candidate[path] = content
             new_errors, candidate_errors = self.validator.check(repo, head, candidate)
+            loose = tuple(e for e in new_errors if e.startswith("[unreachable_file]")) if plan.artifact_id is None else ()
+            new_errors = tuple(e for e in new_errors if e not in loose)  # a file that nothing links to breaks nothing
             if new_errors:
                 return self._failure(
                     request, project, "validation_failed",
@@ -408,7 +486,7 @@ class MemoryCommandService:
                     validation=ValidationReport(valid=False, errors=new_errors), previous=head,
                 )
 
-            trailers = {"Mdb-Command": request.name, "Mdb-Artifact": plan.artifact_id}
+            trailers = {"Mdb-Command": request.name, **({"Mdb-Artifact": plan.artifact_id} if plan.artifact_id else {}), **plan.trailers}
             if params.get("code_ref"):
                 trailers["Code-Ref"] = params["code_ref"]
             if request_id:
@@ -436,16 +514,16 @@ class MemoryCommandService:
                 self.on_commit(project)
             return CommandResult(
                 command=request.name,
-                identities=(self._identity(project, plan.artifact_id),),
+                identities=(self._identity(project, plan.artifact_id),) if plan.artifact_id else (),
                 affected_files=update.changed_paths,
                 previous_commit=head,
                 new_commit=commit,
-                validation=ValidationReport(valid=True),
+                validation=ValidationReport(valid=True, warnings=loose),
                 project=project,
                 author=request.author,
                 code_ref=params.get("code_ref"),
                 attempts=attempt,
-                data={"id": plan.artifact_id, **plan.data, **self._return_diff(repo, params, head, commit)},
+                data={**({"id": plan.artifact_id} if plan.artifact_id else {}), **plan.data, **self._return_diff(repo, params, head, commit)},
             )
         return self._failure(
             request, project, "retry_exhausted",
@@ -462,11 +540,11 @@ class MemoryCommandService:
             return self._failure(
                 request, project, "request_id_reused",
                 f"request_id was already used by a different write ({done.trailers.get('Mdb-Command')} "
-                f"on {artifact_id}, commit {done.commit_sha}); nothing was written now. "
+                f"on {artifact_id or 'files'}, commit {done.commit_sha}); nothing was written now. "
                 "Check that commit, and use a new request_id for a new write",
             )
         parent = done.parents[0]
-        data: dict[str, Any] = {"id": artifact_id}
+        data: dict[str, Any] = {"id": artifact_id} if artifact_id else {}
         if request.name == "artifact.create":
             data["path"] = self._artifact_path(repo, done.commit_sha, artifact_id)
         elif request.name == "artifact.transition":
@@ -475,7 +553,7 @@ class MemoryCommandService:
             data["status"] = params["status"]
         return CommandResult(
             command=request.name,
-            identities=(self._identity(project, artifact_id),),
+            identities=(self._identity(project, artifact_id),) if artifact_id else (),
             affected_files=repo.changed_paths(parent, done.commit_sha),
             previous_commit=parent,
             new_commit=done.commit_sha,
@@ -682,6 +760,28 @@ class MemoryCommandService:
         text = self._set_metadata(text, artifact_id, {})
         text = self._sync_preamble_bullets(text, None)
         return _Plan({path: text.encode()}, artifact_id, f"memory: record execution on {artifact_id}")
+
+    def _plan_files(self, repo, head, params, author) -> _Plan:
+        base = params.get("base_commit")
+        if base:
+            try:
+                repo.resolve_commit(base)
+            except NotFoundError as exc:
+                raise InvalidRequest(f"unknown base_commit {base}") from exc
+
+        def read_base(path: str) -> bytes | None:
+            try:
+                return repo.read_blob(base, path).data
+            except NotFoundError:
+                return None
+
+        who = " ".join(params.get("approved_by", "").split())
+        files, approved = apply_changes(
+            read_tree(repo, head), params["changes"], read_base=read_base if base else None, approved_by=who)
+        paths = sorted({c["path"] for c in params["changes"]})
+        said = " ".join(params.get("message", "").split())
+        message = said or f"change {paths[0]}" + (f" and {len(paths) - 1} more" if len(paths) > 1 else "")
+        return _Plan(files, None, f"memory: {message}", trailers={"Mdb-Approved-By": who} if approved else {})
 
     # -- helpers --------------------------------------------------------------------
 
