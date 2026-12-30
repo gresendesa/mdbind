@@ -673,11 +673,19 @@ class BlockReader:
     def _finished(self, artifact_id: str) -> tuple[date | None, date | None]:
         """Day the work began and day it ended, for a finished artifact; ``None`` for what Git does not tell."""
 
+        return self._span(artifact_id, "done")
+
+    def ended(self, artifact_id: str) -> date | None:
+        """Day in which an artifact was finished or dropped, if Git tells it."""
+
+        return next((end for meaning in CLOSED if (end := self._span(artifact_id, meaning)[1])), None)
+
+    def _span(self, artifact_id: str, closed: str) -> tuple[date | None, date | None]:
         periods = [(self.adapter.meaning(status), day) for status, day in self.history.periods(artifact_id)]
-        if not periods or periods[-1][0] != "done":
+        if not periods or periods[-1][0] != closed:
             return None, None
         end = len(periods) - 1
-        while end and periods[end - 1][0] == "done":  # several statuses may mean "done"
+        while end and periods[end - 1][0] == closed:  # several statuses may mean "done"
             end -= 1
         if all(meaning is None for meaning, _ in periods[:end]):
             return None, None  # already finished when it entered the memory, or when its status was first written

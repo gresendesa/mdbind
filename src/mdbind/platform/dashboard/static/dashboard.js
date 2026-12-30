@@ -19,6 +19,10 @@
   enhance();
   reveal();
   addEventListener("hashchange", reveal);
+  // a choice in a list is applied at once; the search waits for Enter or its button
+  document.addEventListener("change", (e) => {
+    if (e.target.matches(".find select")) e.target.form.requestSubmit();
+  });
   let tag = null, busy = false;
   const look = async () => {
     if (busy || document.hidden) return;

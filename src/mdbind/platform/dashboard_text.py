@@ -11,7 +11,7 @@ from __future__ import annotations
 import posixpath
 import re
 from datetime import date, datetime, timezone
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 from urllib.parse import quote, unquote, urlsplit
 
 from markdown_it import MarkdownIt
@@ -175,6 +175,33 @@ _WORDS: dict[str, tuple[Any, Any]] = {
     "kind_decisions": ("Decisions", "Decisões"),
     "kind_lesson": ("Lessons", "Lições"),
     "kind_lessons": ("Lessons", "Lições"),
+    "n_backlog-item": (("{n} item", "{n} items"), ("{n} item", "{n} itens")),
+    "n_sprint": (("{n} sprint", "{n} sprints"), ("{n} sprint", "{n} sprints")),
+    "n_card": (("{n} card", "{n} cards"), ("{n} cartão", "{n} cartões")),
+    "and": ("and", "e"),
+    # finished
+    "finished": ("Finished", "Concluídos"),
+    "finished_title": (("{what} finished", "{what} finished"), ("{what} já terminou", "{what} já terminaram")),
+    "finished_lead": ("From the newest to the oldest. What left the plan is here too.",
+                      "Do mais recente para o mais antigo. O que saiu do plano também fica aqui."),
+    "finished_none": ("Nothing finished yet", "Nada terminou ainda"),
+    "finished_none_lead": ("What ends appears here by itself.", "O que terminar aparece aqui sozinho."),
+    "search": ("Search", "Buscar"),
+    "search_hint": ("Title or ID", "Título ou ID"),
+    "show": ("Show", "Mostrar"),
+    "dropped_kind": ("{kind} out of the plan", "{kind} fora do plano"),
+    "period": ("Period", "Período"),
+    "period_all": ("The whole project", "Todo o projeto"),
+    "apply": ("Search", "Buscar"),
+    "found": (("{n} found", "{n} found"), ("{n} encontrado", "{n} encontrados")),
+    "found_none": ("Nothing found. Try another word or period.", "Nada encontrado. Tente outra palavra ou outro período."),
+    "found_undated": (("{n} more has no known day, and appears only in the whole project.", "{n} more have no known day, and appear only in the whole project."),
+                      ("Mais {n} não tem dia conhecido e só aparece em todo o projeto.", "Mais {n} não têm dia conhecido e só aparecem em todo o projeto.")),
+    "about_day": ("about {date}", "por volta de {date}"),
+    "about_help": ("“About” is the date of the sprint or group: the history does not tell the exact day.",
+                   "“Por volta de” é a data da sprint ou do grupo: o histórico não diz o dia exato."),
+    "day_unknown": ("day not known", "dia não conhecido"),
+    "done_in": ("Done in", "Feito em"),
     "history": ("What happened to it", "O que aconteceu"),
     "path": ("Time in each status", "Tempo em cada status"),
     "since": ("Since", "Desde"),
@@ -244,6 +271,14 @@ class Language:
         if isinstance(text, tuple):
             text = text[0 if n == 1 else 1]
         return text.format(n=n, **values) if n is not None or values else text
+
+    def join(self, parts: Iterable[Any]) -> str:
+        *first, last = [str(p) for p in parts]
+        return f"{', '.join(first)} {self('and')} {last}" if first else last
+
+    def month(self, value: date) -> str:
+        name = _MONTHS[self.code][value.month - 1]
+        return f"{name} {value.year}" if self.code == "en" else f"{name[0].upper()}{name[1:]} de {value.year}"
 
     def date(self, value: date) -> str:
         month = _MONTHS[self.code][value.month - 1]

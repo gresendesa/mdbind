@@ -118,7 +118,7 @@ class DashboardRoutes:
 
     async def page(self, request: Request) -> Response:
         project, page = request.path_params["project"], request.path_params["page"]
-        return await self._answer(request, lambda t: self.dashboard.page(project, page, t, _only(request)), project)
+        return await self._answer(request, lambda t: self.dashboard.page(project, page, t, _only(request), request.query_params), project)
 
     async def item(self, request: Request) -> Response:
         project, artifact = request.path_params["project"], request.path_params["artifact"]

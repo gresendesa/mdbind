@@ -31,6 +31,7 @@ from .dashboard_adapter import (
     words,
 )
 from .dashboard_data import BlockReader, History, HistoryCache, MetadataCache, Record, Snapshot, as_date
+from .dashboard_finished import choose, ended
 from .dashboard_pointers import FIELD, LINK, Pointers, entries_of
 from .dashboard_text import Language, Markdown, guess_language
 from .git import GitRepository, NotFoundError
@@ -43,6 +44,7 @@ MAX_SNAPSHOTS = 16
 MAX_POINTERS = 300  # shown in one page; the filter reaches the others
 MAX_ENTRY_POINTERS = 30  # of each record in a page that shows many of them
 DOCUMENTS_PAGE = "documents"
+FINISHED_PAGE = "finished"
 _PIECES = re.compile(r"(\{[a-z][a-z0-9_-]*\})")
 _NO_ADAPTER = Adapter(INTERFACE_VERSION, {}, {}, {}, {}, ())
 _BAND_BLOCKS = ("text", "progress")  # at the start of a page, they belong to its header
@@ -124,13 +126,21 @@ class ProjectView:
         return f"/p/{quote(self.id)}/{quote(page)}"
 
     @property
+    def has_finished(self) -> bool:
+        """Whether the common page of what ended exists. A page of the adapter with the same name takes its place."""
+
+        return (any(s["meaning"] == "done" for s in self.adapter.statuses.values())
+                and not any(p.id == FINISHED_PAGE for p in self.adapter.pages))
+
+    @property
     def tabs(self) -> list[dict[str, str]]:
         own = [{"id": p.id, "title": words(p.title, self.t.code)} for p in self.adapter.pages]
         common = {"id": "constitution", "title": self.t("constitution")}
         documents = [] if any(p.id == DOCUMENTS_PAGE for p in self.adapter.pages) else [
             {"id": DOCUMENTS_PAGE, "title": self.t("documents")}
         ]
-        found = [*own[:1], common, *own[1:], *documents] if own else [*documents, common]
+        finished = [{"id": FINISHED_PAGE, "title": self.t("finished")}] if self.has_finished else []
+        found = [*own[:1], common, *own[1:2], *finished, *own[2:], *documents] if own else [*documents, common]
         return [{**tab, "href": self.page_address(tab["id"])} for tab in found]
 
     # -- words --------------------------------------------------------------------------------
@@ -240,6 +250,10 @@ class ProjectView:
             if name and self.t.knows(f"kind_{name}"):
                 return self.t(f"kind_{name}")
         return kind
+
+    def kind_count(self, kind: str, number: int) -> str:
+        key = f"n_{self.snapshot.record_types.get(kind)}"
+        return self.t(key, number) if self.t.knows(key) else f"{number} {kind}"
 
     def pointing_to(self, key: str, only: str | None = None, limit: int = MAX_POINTERS) -> dict[str, Any]:
         """What points to a record or document. ``only``: one type of source."""
@@ -474,7 +488,8 @@ class Dashboard:
         view = self.view(project, language)
         return view.tabs[0]["href"]
 
-    def page(self, project: str, page_id: str, language: Language, only: str | None = None) -> tuple[int, str]:
+    def page(self, project: str, page_id: str, language: Language, only: str | None = None,
+             asked: Mapping[str, str] | None = None) -> tuple[int, str]:
         view = self.view(project, language)
         if page_id == "constitution":
             return self._constitution(view, only)
@@ -482,6 +497,8 @@ class Dashboard:
         if page is None:
             if page_id == DOCUMENTS_PAGE:
                 return self._documents(view)
+            if page_id == FINISHED_PAGE and view.has_finished:
+                return self._finished(view, asked or {})
             raise NotFoundError(page_id)
         if page.error:
             return 200, self._render("message.html", language, view=view, tab=page.id, title=language("bad_page"),
@@ -507,6 +524,15 @@ class Dashboard:
         html, parts = view.markdown.render(text, CONSTITUTION_PATH, title=True, law=True)
         return 200, self._render("constitution.html", t, view=view, tab="constitution", title=t("constitution"),
                                  lead=t("constitution_lead"), pointing=view.pointing_to(CONSTITUTION_PATH, only), html=html, parts=parts, text_language=guess_language(text))
+
+    def _finished(self, view: ProjectView, asked: Mapping[str, str]) -> tuple[int, str]:
+        t = view.t
+        found = ended(view.reader, view.best)
+        chosen = choose(found, asked)
+        done = [(kind, n) for _, kind, meaning, n in chosen["kinds"] if meaning == "done"]
+        title = t("finished_title", sum(n for _, n in done), what=t.join(view.kind_count(k, n) for k, n in done[:3])) if done else t("finished_none")
+        return 200, self._render("finished.html", t, view=view, tab=FINISHED_PAGE, title=title,
+                                 lead=t("finished_lead") if found else t("finished_none_lead"), chosen=chosen)
 
     def _documents(self, view: ProjectView) -> tuple[int, str]:
         t = view.t

@@ -100,7 +100,7 @@ def test_a_new_project_shows_the_pages_of_its_method(site, name, lang):
     site.template(name, lang)
     first = site.client.get(f"/p/{name}", follow_redirects=False)
     assert first.status_code == 303 and first.headers["location"] == f"/p/{name}/{PAGES[name][0]}"
-    for page in [*PAGES[name], "constitution", "documents"]:
+    for page in [*PAGES[name], "constitution", "finished", "documents"]:
         for headers in (PT, EN):
             html = site.client.get(f"/p/{name}/{page}", headers=headers)
             assert html.status_code == 200, page

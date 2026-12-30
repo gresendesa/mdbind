@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block main %}
+{% set c = chosen %}
+<section>
+{% if c.kinds %}
+<form class="find" method="get" role="search">
+<label>{{ t("search") }}<input type="search" name="q" value="{{ c.search }}" maxlength="200" placeholder="{{ t("search_hint") }}"></label>
+<label>{{ t("show") }}<select name="kind">
+{% for value, kind, meaning, n in c.kinds %}<option value="{{ value }}"{% if value == c.kind %} selected{% endif %}>{{ view.kind_name(kind) if meaning == "done" else t("dropped_kind", kind=view.kind_name(kind)) }} ({{ n }})</option>
+{% endfor %}</select></label>
+<label>{{ t("period") }}<select name="period"><option value="">{{ t("period_all") }}</option>
+{% for value, month in c.months %}<option value="{{ value }}"{% if value == c.period %} selected{% endif %}>{{ t.month(month) }}</option>
+{% endfor %}</select></label>
+<button>{{ t("apply") }}</button>
+</form>
+<p class="s" role="status">{% if c.total %}{{ t("found", c.total) }}{% else %}{{ t("found_none") }}{% endif %}{% if c.undated %}. {{ t("found_undated", c.undated) }}{% endif %}</p>
+<ul class="l pt">
+{% for e in c["items"] %}{% set r = e.record %}
+<li id="{{ r.id }}">{{ ui.sign(r.meaning) }}<div>{{ view.link(r) }}
+<div class="s">{{ r.id }}, {% if not e.day %}{{ t("day_unknown") }}{% elif e.about %}{{ t("about_day", date=t.date(e.day)) }}{% else %}{{ t.date(e.day) }}{% endif %}</div>
+{% if e.parent %}<div class="s">{{ t("done_in") if r.meaning == "done" else view.kind_name(e.parent.id.split("-")[0]) + ":" }} {{ view.link(e.parent) }}</div>{% endif %}</div></li>
+{% endfor %}
+</ul>
+{% if c.left > 0 %}<p class="load"><a href="?{{ {"q": c.search, "kind": c.kind, "period": c.period or "", "n": c.more}|urlencode }}#{{ c["items"][-1].record.id }}">{{ t("points_more", [c.left, 20]|min, left=c.left) }}</a></p>
+{% elif c.total > c["items"]|length %}<p class="s">{{ t("showing", c["items"]|length, total=c.total) }}</p>{% endif %}
+{% if c["items"]|selectattr("about")|list %}<p class="s after">{{ t("about_help") }}</p>{% endif %}
+{% else %}<div class="info"><p>{{ t("nothing") }}</p></div>{% endif %}
+</section>
+{% endblock %}

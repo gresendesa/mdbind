@@ -113,7 +113,7 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-093 | Tell the server where to push a project, and when | 1 (proposed) | 3 (high) | todo | [B-093](backlog/B-093.md) |
 | B-094 | Dashboard: what points to each record | 1 | 2 (medium) | doing | [B-094](backlog/B-094.md) |
 | B-095 | Dashboard: map of the files | 1 | 3 (high) | todo | [B-095](backlog/B-095.md) |
-| B-096 | Dashboard: overview of the project, and what is finished | 1 | 2 (medium) | todo | [B-096](backlog/B-096.md) |
+| B-096 | Dashboard: overview of the project, and what is finished | 1 | 2 (medium) | doing | [B-096](backlog/B-096.md) |
 | B-097 | Backup routine of a Memory Server | 4 | 2 (medium) | todo | [B-097](backlog/B-097.md) |
 | B-098 | Move the memory of MdBind out of the code repository | 2 (proposed) | 3 (high) | todo | [B-098](backlog/B-098.md) |
 

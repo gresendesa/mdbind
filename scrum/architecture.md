@@ -21,6 +21,16 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-30 - Common page of what ended
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-44 (T03) / B-096.
+- Change: `platform/dashboard_finished.py` lists the finished and dropped records of every project whose adapter has a status
+  that means "done". The day comes from the history of Git, or else from the record that holds it, such as its sprint.
+- Contract impact: `finished` becomes a common page name. A page of an adapter with this name keeps its place.
+- Flow impact: No migration of projects.
+
 ### 2026-12-30 - Index of what points to each record, in the dashboard
 
 - Status: active
