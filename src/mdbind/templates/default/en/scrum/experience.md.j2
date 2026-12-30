@@ -1,107 +1,61 @@
-# Experience - Retrospective and Process Memory
+# Lessons - {{ project_name }}
 
 ```yaml
 section: experience
-title: Experience Memory
+title: Lessons
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
-type: process_memory
-scope: retrospectives_and_incidents
-tags: [experience, retrospective, incident, process, memory]
+created: "{{ created_at }}"
+last_updated: "{{ updated_at }}"
 ```
 
-This file records problems observed in the development process, their causes, and how recurrence should be prevented.
+What went wrong or surprised the team, why, and how not to repeat it.
 
-[@include: Experience record format](experience.md#experience.record-format)
+Each lesson is one file in `experience/`, such as `experience/EXP-2027-01-001.md`.
+
 [@ref: Files of this memory](manual.md#manual.files)
-[@ref: Decision memory](decisions.md#decisions)
-[@ref: Rules of the project](CONSTITUTION.md#constitution)
-
-## Objective
-
-```yaml
-section: experience.objective
-title: Experience Objective
-status: active
-owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
-tags: [objective, experience]
-```
-
-Register process learning in a form that can be reused by agents during planning, execution, retrospectives, and incident analysis.
-
-## Record Format
-
-```yaml
-section: experience.record-format
-title: Experience Record Format
-status: active
-owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
-record_id_format: EXP-XXX
-fields:
-  - id
-  - date
-  - context
-  - problem
-  - impact
-  - root_cause
-  - corrective_action
-  - preventive_action
-  - status
-  - owner
-allowed_statuses:
-  - open
-  - mitigated
-  - resolved
-  - obsolete
-tags: [format, experience, records]
-```
-
-Each experience record must use the following structure:
-
-### EXP-XXX - Record title
-
-```yaml
-section: experience.EXP-XXX
-id: EXP-XXX
-title: Record title
-date:
-context:
-problem:
-impact:
-root_cause:
-corrective_action:
-preventive_action:
-status: open
-owner: "{{ owner }}"
-created_at:
-updated_at:
-```
-
-Record narrative goes here.
-
-[@ref: Related decision](decisions.md#decisions.DEC-XXX)
-Related sprint URI: `sprints/SPR-YYYY-MM-NNN.md#SPR-YYYY-MM-NNN`
-Related backlog item URI: `backlog/B-YYYY-MM-NNN.md#B-YYYY-MM-NNN`
-
 [@ref: Records](manual.md#manual.records)
 
-## Records
+## Format
+
+````markdown
+# EXP-2027-01-001 - What happened
 
 ```yaml
-section: experience.records
-title: Experience Records
-status: active
-owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
-records: []
-tags: [experience, records]
+section: EXP-2027-01-001
+record_type: lesson
+title: What happened
+status: open
+owner: Name of the person
+created: "2027-01-31"
+last_updated: "2027-01-31"
 ```
 
-No experience records registered yet.
+## Problem
+
+What happened, and its effect.
+
+## Cause
+
+Why it happened.
+
+## Prevention
+
+What changes so that it does not happen again.
+````
+
+## Status
+
+| Status | Meaning |
+|--------|--------|
+| `open` | Not solved yet |
+| `mitigated` | The effect is smaller, but it may happen again |
+| `resolved` | Solved |
+| `obsolete` | No longer applies |
+
+## How to record
+
+- Memory Server: `artifact.create` with the type `EXP`; the server gives the number.
+- Without a server: create the file with the next number, and link it at the end of this page.
+  `mdb validate` asks for the link.
+- When the cause leads to a decision, link its file.

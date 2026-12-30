@@ -1,16 +1,58 @@
-# Lições Aprendidas - {{ project_name }}
+# Lições - {{ project_name }}
 
 ```yaml
 section: kanban-lessons
+title: Lições
 status: active
-owner: {{ owner }}
+owner: "{{ owner }}"
 created: "{{ created_at }}"
 last_updated: "{{ updated_at }}"
 ```
 
-O que a equipe aprendeu, um registro em cada linha, como
-`* **LES-001 (2026-01-31):** O que aconteceu, e como não repetir.`
+O que deu errado ou surpreendeu a equipe, por quê, e como não repetir.
 
-## Registros
+Cada lição é um arquivo em `lessons/`, como `lessons/LES-2027-01-001.md`.
 
-*(Nenhum registro ainda)*
+## Formato
+
+````markdown
+# LES-2027-01-001 - O que aconteceu
+
+```yaml
+section: LES-2027-01-001
+record_type: lesson
+title: O que aconteceu
+status: open
+owner: Nome da pessoa
+created: "2027-01-31"
+last_updated: "2027-01-31"
+```
+
+## Problema
+
+O que aconteceu, e o efeito.
+
+## Causa
+
+Por que aconteceu.
+
+## Prevenção
+
+O que muda para não acontecer de novo.
+````
+
+## Status
+
+| Status | Significado |
+|--------|--------|
+| `open` | Ainda sem solução |
+| `mitigated` | O efeito diminuiu, mas pode acontecer de novo |
+| `resolved` | Resolvida |
+| `obsolete` | Não vale mais |
+
+## Como registrar
+
+- Memory Server: `artifact.create` com o tipo `LES`; o servidor dá o número.
+- Sem servidor: crie o arquivo com o próximo número e faça um vínculo para ele no fim desta
+  página. O `mdb validate` pede o vínculo.
+- Quando a causa levar a uma decisão, faça o vínculo com o arquivo dela.

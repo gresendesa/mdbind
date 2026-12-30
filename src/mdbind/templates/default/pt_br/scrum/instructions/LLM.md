@@ -25,7 +25,7 @@ tags: [rules, llm]
 * Use `mdb metadata` para ler ou alterar metadados estruturados em YAML; não edite blocos de metadados à mão quando um comando determinista puder fazer isso.
 * Valide a memória antes de alterar o estado do Scrum usando `mdb validate`.
 * Preserve os metadados do `schema` nas seções estruturadas e conte com o `mdb validate` para identificar falhas de validação sensíveis a esquemas.
-* Mantenha arquivos locais de esquema sob `scrum/schema/` ao alterar superfícies de memória de modelos padrão.
+* Mantenha arquivos locais de esquema sob `schema/` ao alterar superfícies de memória de modelos padrão.
 * Mantenha a memória de backlog, sprints, decisões, experiência e arquitetura alinhada.
 {% if not on_server|default(false) %}* O agente deve localizar e verificar a frase secreta de verificação do espaço de trabalho (canary) para garantir ciência sobre a memória do projeto antes de prosseguir.
 {% endif %}{% if not on_server|default(false) %}* Use `mdb check-session-hook` para verificar a integridade do gancho de sessão do agente e comandos `mdb session-hook` para gerenciar ganchos em arquivos de ambiente.

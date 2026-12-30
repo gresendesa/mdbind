@@ -50,7 +50,7 @@ owner: gresendesa
    content. No project knowledge exists only in Git features (trailers,
    submodules, hooks). Each project memory is a dedicated Git repository,
    held by the server and publishable to any Git provider.
-3. The server is the only writer. Clients send semantic commands, never files,
+3. The server is the only writer. (Changed by DEC-027: with B-086, clients also create, edit, and delete files.) Clients send semantic commands, never files,
    and the server writes only when a client requests it.
 4. Databases and indexes are disposable projections, rebuildable from Git.
 5. History is never rewritten. Rollbacks create new commits.

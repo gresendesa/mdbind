@@ -66,7 +66,7 @@ from .commands import CommandError, CommandRequest, CommandResult, ValidationRep
 from .git import NotFoundError, Signature
 from .members import MemberStore
 from .projection_sqlite import ProjectionRegistry
-from .projects import DEFAULT_MEMBER_PROJECTS, ProjectCreator, creator_record
+from .projects import ProjectCreator, creator_record
 from .remote_sync import RemoteSync
 from .schema import COMMANDS, InvalidRequest, command_schema, validate_parameters
 from .service import MemoryCommandService
@@ -136,7 +136,7 @@ class ServerConfig:
     oauth_issuer: str | None = None  # sign-in provider; team mode only
     dashboard: bool = True  # pages for people at /
     dashboard_client_id: str | None = None  # client of the sign-in provider, to enter the dashboard with an account
-    member_projects: int = DEFAULT_MEMBER_PROJECTS  # projects that each OAuth member may create
+    member_projects: int | None = None  # how many each OAuth member may create; None: no limit
 
     @property
     def mode(self) -> str:
@@ -428,9 +428,13 @@ class MemoryServer:
         if name not in ("project.preview", "project.create"):
             return await run_in_threadpool(execute)
         try:
-            return await self.writes.run("(new projects)", execute)
+            result = await self.writes.run("(new projects)", execute)
         except WriteQueueFull as exc:
             return _envelope(name, author=caller.author, error=(exc.error_type, str(exc)))
+        if name == "project.create" and result.ok and self.config.dashboard:
+            base = (self.config.public_url or f"http://{self.config.host}:{self.config.port}").rstrip("/")
+            result = dataclasses.replace(result, data={**result.data, "dashboard": f"{base}/p/{result.project}"})
+        return result
 
     def _may_write(self, caller: Caller, project: str) -> bool:
         """By the role of the project, or because the caller created it. ``project`` is not checked yet."""

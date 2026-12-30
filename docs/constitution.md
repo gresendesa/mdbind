@@ -66,8 +66,9 @@ Another record can cite an article: `[@ref: Art. 3](CONSTITUTION.md#constitution
 ## A new project on the server
 
 1. `GET /v1/templates` lists the templates. `GET /v1/templates/kanban?language=pt_br` says what the
-   constitution must define, what each choice means, and the other settings.
-2. `POST /v1/project-previews` receives the answers and returns the complete constitution and a `code`.
+   constitution must define, what each choice means, the other settings, and how an agent should conduct
+   the conversation (`conversation`).
+2. `POST /v1/project-previews` receives the answers and returns the complete constitution, as a `text` for a person to read, and a `code`.
    It writes nothing. When something is missing or wrong, `data` says what, and how much is left.
 3. After the person approves the text, `POST /v1/projects` with the same body and the `code` creates the
    project in one commit. The author is who made the request.

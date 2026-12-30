@@ -25,7 +25,7 @@ tags: [rules, llm]
 * Use `mdb metadata` for reading or changing structured YAML metadata; do not edit metadata blocks by hand when a deterministic command can do it.
 * Validate memory before changing Scrum state using `mdb validate`.
 * Preserve `schema` metadata on structured sections and rely on `mdb validate` for schema-aware validation failures.
-* Keep local schema files under `scrum/schema/` when changing default template memory surfaces.
+* Keep local schema files under `schema/` when changing default template memory surfaces.
 * Keep backlog, sprint, decisions, experience, and architecture memory aligned.
 {% if not on_server|default(false) %}* The agent must locate and verify the workspace canary secret phrase to guarantee awareness of the project memory before proceeding.
 {% endif %}{% if not on_server|default(false) %}* Use `mdb check-session-hook` to verify agent session hook health, and `mdb session-hook` commands to manage hooks in environment files.

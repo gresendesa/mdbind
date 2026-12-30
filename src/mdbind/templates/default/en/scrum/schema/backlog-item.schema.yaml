@@ -4,13 +4,9 @@ required:
   - id
   - title
   - status
-  - type
-  - po_priority
-  - risk
-  - linked_sprint
   - owner
-  - created_at
-  - updated_at
+  - created
+  - last_updated
 properties:
   id:
     type: string
@@ -20,14 +16,14 @@ properties:
     type: string
   status:
     enum: [todo, refined, planned, doing, blocked, review, done, obsolete]
-  type:
-    type: string
+  record_type:
+    const: backlog-item
   po_priority:
     type:
       - integer
       - "null"
   risk:
-    enum: [low, medium, high]
+    enum: [low, medium, high, 1, 2, 3]
   linked_sprint:
     type:
       - string

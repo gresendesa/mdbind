@@ -1,4 +1,4 @@
-# Types of record of this memory: one file for each backlog item and for each sprint.
+# Types of record of this memory: one file for each item, sprint, decision, and lesson.
 layout_version: 1
 artifact_types:
   B:
@@ -11,3 +11,13 @@ artifact_types:
     id_format: "SPR-{year}-{month}-{n:03d}"
     record_type: sprint
     initial_status: planned
+  DEC:
+    directory: decisions
+    id_format: "DEC-{year}-{month}-{n:03d}"
+    record_type: decision
+    initial_status: proposed
+  EXP:
+    directory: experience
+    id_format: "EXP-{year}-{month}-{n:03d}"
+    record_type: lesson
+    initial_status: open

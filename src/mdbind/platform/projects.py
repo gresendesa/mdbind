@@ -8,7 +8,7 @@ a signature of the files, made with a key that exists only in this process.
 
 The server cannot know whether a person read the text; the agent is told to show it and wait.
 
-A member needs the role :data:`~mdbind.platform.auth.CREATE_ROLE`, and has a limit of projects.
+A member needs the role :data:`~mdbind.platform.auth.CREATE_ROLE`, and the administrator may set a limit of projects.
 Whoever creates a project may write to it; the store keeps who it was.
 
 Templates are those of MdBind and the signed packages (``*.zip``) that the administrator puts in
@@ -44,9 +44,33 @@ TEMPLATES_DIR = "templates"  # under the data folder, for the packages of the ad
 CONTENT_TRAILER = "Mdb-Content"
 _BUILT_IN = Path(__file__).resolve().parents[1] / "templates"
 _NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,62}")
-_FIXED = ("project_name", "owner")  # variables with a parameter of their own
+# Variables that come from other parameters, or from the server; never a question for the person.
+_FIXED = ("project_name", "owner", "lang", "language", "memory_root", "template_profile", "created_at", "updated_at", "on_server")
 MAX_VALUE = 200
-DEFAULT_MEMBER_PROJECTS = 20
+# It goes with the description of the template, so that the agent has it when it needs it, in any client.
+CONVERSATION = """\
+Talk with the person in their language and in plain words. Only they decide the rules; you help.
+1. First use what you already know from the conversation and the code of the project; do not ask it again,
+   but confirm it. Suggest a project ID, a name, and the template that fits, and say why.
+2. Ask at most 2 questions in each message, and wait. In each message say how many definitions are left, out of
+   'definitions': every item of 'choices', and every required item of 'placeholders'. The stability and
+   'changes' count as one: ask who approves a change and how when you ask how hard it must be to change.
+3. For each choice, explain the options with their meaning, not only the legal name; suggest one and say why.
+   Make your own questions for each placeholder, for this project; do not read the description aloud.
+4. The rules regulate the agents and the people of the team. Ask about both.
+5. Write each rule as a short article, faithful to the answer. Never add a rule, number, or name that the person did
+   not give or accept. Offer the optional placeholders once, together; without an answer they disappear.
+6. 'historical' needs a project to start from: read its constitution, and ask which rules stay.
+   'immutable' needs a warning, that not even an error can be corrected, and a second, separate yes.
+7. When nothing is left, classify the constitution by yourself with 'analysis'. Tell the person each class in
+   one sentence, say that it is a forecast, and ask whether the project may keep it. It is yours: the person
+   allows or refuses it, but does not change it. Without permission, send no 'analysis'.
+8. Call project_preview. Show data.text complete and unchanged, and ask whether to create the project.
+   A change in anything needs a new preview, shown again.
+9. Call project_create only after an explicit yes to that text. Silence, or a yes given before the text was shown,
+   is not a yes. Never answer for the person: if nobody can answer now, stop before creating.
+10. Then tell the person that the project exists, the address in data.dashboard if there is one, and what the first
+   piece of work may be. Neither the questions nor the conversation are kept."""
 
 
 class _Refused(Exception):
@@ -60,7 +84,7 @@ class ProjectCreator:
 
     def __init__(
         self, store: MemoryStore, *, clock: Callable[[], float], errors_for_tree: Callable[[Mapping[str, bytes]], Iterable[str]],
-        member_projects: int = DEFAULT_MEMBER_PROJECTS,
+        member_projects: int | None = None,
     ) -> None:
         self.store = store
         self.member_projects = member_projects
@@ -131,7 +155,7 @@ class ProjectCreator:
             contract = self._contract(package)
             return {
                 "template": params["template"], "version": package.version, "language": lang,
-                "definitions": law.total(contract), **law.describe(contract, lang),
+                "conversation": CONVERSATION, "definitions": law.total(contract), **law.describe(contract, lang),
                 "settings": [
                     {"name": v.name, "about": v.prompt, "default": v.default, "required": v.required and v.default is None}
                     for v in package.variables if v.name not in _FIXED
@@ -149,7 +173,7 @@ class ProjectCreator:
     def _left(self, caller: Caller) -> int | None:
         """How many projects the member may still create; ``None`` without a limit."""
 
-        if caller.roles is None:  # local mode, or a bearer token
+        if self.member_projects is None or caller.roles is None:  # no limit set; local mode, or a bearer token
             return None
         made = sum((self.store.creator(p) or {}).get("id") == caller.token_id for p in self.store.list_projects())
         return max(0, self.member_projects - made)
@@ -237,9 +261,9 @@ class ProjectCreator:
         self._limit(caller)
         files, target, origin = self._build(params)
         self._check(files)
+        shown = [target, (Path(target).parent / law.ANALYSIS_FILE).as_posix()]
         return {
-            **origin, "constitution": files[target].decode(),
-            "analysis": files[p].decode() if (p := (Path(target).parent / law.ANALYSIS_FILE).as_posix()) in files else None,
+            **origin, "text": law.reading_text((files[p].decode() for p in shown if p in files), params.get("language", "en")),
             "files": sorted(files), "code": self._code(self._digest(project, origin, files), author),
         }, None, ()
 

@@ -22,7 +22,7 @@ tags: [rules, llm]
 * Leia primeiro o `CONSTITUTION.md`. Ele tem as regras do projeto e prevalece sobre estas instruções.
 * Mantenha um arquivo para cada cartão em `cards/` e mude o `status` dele assim que o trabalho andar. O `BOARD.md` explica o formato; não tem lista.
 * Respeite os limites de trabalho em andamento de `wip_limits`, no `BOARD.md`, quando houver.
-* Documente decisões arquiteturais em `decisions.md`.
-* Registre retrospectivamente quaisquer bugs, problemas ou lições aprendidas no `lessons.md`.
+* Registre cada decisão em seu próprio arquivo, em `decisions/`. O `decisions.md` explica o formato.
+* Registre cada lição em seu próprio arquivo, em `lessons/`. O `lessons.md` explica o formato.
 {% if not on_server|default(false) %}* O agente deve localizar e verificar a frase secreta de verificação do espaço de trabalho (canary) para garantir ciência sobre a memória do projeto antes de prosseguir.
 {% endif %}* Valide o estado do espaço de trabalho com `mdb validate` após qualquer alteração relevante na memória.

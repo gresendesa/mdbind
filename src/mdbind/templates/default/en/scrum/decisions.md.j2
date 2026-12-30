@@ -1,103 +1,61 @@
-# Decisions - Memory and Governance
+# Decisions - {{ project_name }}
 
 ```yaml
 section: decisions
-title: Decision Memory
+title: Decisions
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
-type: governance_memory
-scope: memory_architecture_and_process_governance
-tags: [decisions, governance, memory]
+created: "{{ created_at }}"
+last_updated: "{{ updated_at }}"
 ```
 
-This file records the decision history about the memory architecture and governance process of this workspace.
+The decisions of the project, with the reason for each one.
 
-[@include: Decision record format](decisions.md#decisions.record-format)
+Each decision is one file in `decisions/`, such as `decisions/DEC-2027-01-001.md`.
+
 [@ref: Files of this memory](manual.md#manual.files)
 [@ref: Records](manual.md#manual.records)
-[@ref: For AI agents](manual.md#manual.agents)
 
-## Objective
+## Format
 
-```yaml
-section: decisions.objective
-title: Decisions Objective
-status: active
-owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
-tags: [objective, decisions]
-```
-
-Maintain an auditable history of governance and memory architecture decisions so future agents can understand the context, choice, and impact of each decision.
-
-## Record Format
+````markdown
+# DEC-2027-01-001 - What was decided
 
 ```yaml
-section: decisions.record-format
-title: Decision Record Format
-status: active
-owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
-record_id_format: DEC-XXX
-fields:
-  - id
-  - date
-  - status
-  - context
-  - decision
-  - impact
-  - affected_files
-  - future_review
-allowed_statuses:
-  - proposed
-  - approved
-  - superseded
-  - obsolete
-tags: [format, decisions, records]
+section: DEC-2027-01-001
+record_type: decision
+title: What was decided
+status: approved
+owner: Name of the person
+created: "2027-01-31"
+last_updated: "2027-01-31"
 ```
 
-Each decision record must use the following structure:
+## Context
 
-### DEC-XXX - Decision title
+What made a decision necessary.
 
-```yaml
-section: decisions.DEC-XXX
-id: DEC-XXX
-title: Decision title
-date:
-status: proposed
-context:
-decision:
-impact:
-affected_files: []
-future_review:
-owner: "{{ owner }}"
-created_at:
-updated_at:
-```
+## Decision
 
-Decision narrative goes here.
+What was chosen, and why.
 
-[@ref: Related experience](experience.md#experience.EXP-XXX)
-[@ref: Records](manual.md#manual.records)
+## Impact
 
-[@ref: Records](manual.md#manual.records)
+What changes because of it.
+````
 
-## History
+## Status
 
-```yaml
-section: decisions.history
-title: Decision History
-status: active
-owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
-decisions: []
-tags: [decisions, history]
-```
+| Status | Meaning |
+|--------|--------|
+| `proposed` | Waits for who approves it |
+| `approved` | In force |
+| `replaced` | Another one took its place; link it |
+| `obsolete` | No longer applies |
 
-No decisions registered yet.
+## How to record
+
+- Memory Server: `artifact.create` with the type `DEC`; the server gives the number.
+- Without a server: create the file with the next number, and link it at the end of this page.
+  `mdb validate` asks for the link.
+- A decision is not rewritten later: record another one, and change the old one to `replaced`.

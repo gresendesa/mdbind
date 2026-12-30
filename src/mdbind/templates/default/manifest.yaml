@@ -1,6 +1,6 @@
 name: smd-default
 version: "0.3.0"
-description: Default Scrum.md template package for AI-operated Scrum memory.
+description: "Scrum. Priorities, sprints with a goal and an end, decisions, and lessons. For work planned in periods."
 author: Scrum.md maintainers
 template_engine: jinja2
 smd_version: "0.1.0"

@@ -3,7 +3,7 @@
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 ## Purpose
 
@@ -108,6 +108,9 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-088 | Constitution in the form of a legal text | 4 | 2 (medium) | todo | [B-088](backlog/B-088.md) |
 | B-089 | IDs with year and month | 1 | 1 (low) | doing | [B-089](backlog/B-089.md) |
 | B-090 | Analysis of the constitution from the practice | 3 | 2 (medium) | todo | [B-090](backlog/B-090.md) |
+| B-091 | Bring many existing memories to a central server | 1 (proposed) | 3 (high) | todo | [B-091](backlog/B-091.md) |
+| B-092 | Many projects: folders, search, and pages | 1 (proposed) | 2 (medium) | todo | [B-092](backlog/B-092.md) |
+| B-093 | Tell the server where to push a project, and when | 1 (proposed) | 3 (high) | todo | [B-093](backlog/B-093.md) |
 
 ### Obsolete
 

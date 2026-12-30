@@ -36,6 +36,22 @@ Record the history of decisions about memory architecture and process governance
 
 ---
 
+- ID: DEC-027
+- Date: 2026-12-30
+- Status: approved
+- Context: On a local memory, an agent changes anything in the folder: it creates folders, and creates, edits,
+  and deletes files. On the server it only creates records and changes their metadata and sections. The trial of
+  S43-T07 showed the effect: a decision, a document, or a change of the constitution could not be written.
+- Decision: What an agent can do in the folder of a local memory, it can also do on the server, through MCP and
+  through `mdb`: create folders, and create, edit, and delete files.
+- Impact: Replaces the rule of the specification that clients send semantic commands and never files. The server is
+  still the only writer: each change is one commit with its author, and is not lost when two agents write at the same
+  time. B-086 implements it. How it relates to the stability of the constitution (DEC-025) is open there.
+- Files affected: `scrum/backlog/B-086.md`, `scrum/memory-server.md`.
+- Future review: None.
+
+---
+
 - ID: DEC-026
 - Date: 2026-12-30
 - Status: approved
@@ -48,8 +64,8 @@ Record the history of decisions about memory architecture and process governance
      ends when the member or the record of the creator is removed.
   3. The record stays in the folder of the project on the server, and not in the memory: it disappears
      with the project, and does not go to copies.
-  4. Each member may create 20 projects, a number that the administrator can change. Confirmed
-     by the PO.
+  4. There is no limit of projects, unless the administrator sets one for each member. The PO had
+     confirmed a limit of 20 and removed it on the same day, to bring every project to one server.
 - Impact: Changes item 5 of DEC-019 only for the creator.
 - Files affected: `scrum/backlog/B-084.md`, `scrum/architecture.md`, `docs/oauth-setup.md`.
 - Future review: Permission to manage projects without the provider, if it is needed.

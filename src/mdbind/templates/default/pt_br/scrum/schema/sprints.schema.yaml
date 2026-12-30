@@ -5,8 +5,8 @@ required:
   - title
   - status
   - owner
-  - created_at
-  - updated_at
+  - created
+  - last_updated
   - type
   - scope
   - detail_directory

@@ -6,17 +6,17 @@ schema: schema/backlog.schema.yaml
 title: Backlog Consolidator
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 type: consolidator
 scope: backlog
-detail_directory: scrum/backlog/
+detail_directory: backlog/
 tags: [backlog, scrum, memory, consolidator]
 ```
 
 This file is the synthetic consolidator for backlog items.
 
-Full details for each backlog item are stored in dedicated files under `scrum/backlog/`.
+Full details for each backlog item are stored in dedicated files under `backlog/`.
 
 [@include: Backlog convention](backlog.md#backlog.convention)
 [@ref: Files of this memory](manual.md#manual.files)
@@ -30,8 +30,8 @@ section: backlog.objective
 title: Backlog Objective
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 tags: [objective, backlog]
 ```
 
@@ -46,15 +46,15 @@ section: backlog.convention
 title: Backlog Convention
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 item_id_format: B-YYYY-MM-NNN
-detail_file_pattern: scrum/backlog/B-YYYY-MM-NNN.md
+detail_file_pattern: backlog/B-YYYY-MM-NNN.md
 tags: [convention, backlog, ids]
 ```
 
 * Backlog item ID: `B-YYYY-MM-NNN`.
-* Detailed file: `scrum/backlog/B-YYYY-MM-NNN.md`.
+* Detailed file: `backlog/B-YYYY-MM-NNN.md`.
 
 [@ref: Files of this memory](manual.md#manual.files)
 
@@ -65,46 +65,33 @@ section: backlog.synthetic-summary
 title: Synthetic Item Summary
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
-groups:
-  - done
-  - pending
+created: {{ created_at }}
+last_updated: {{ updated_at }}
+{% if not on_server|default(false) %}groups:
+  - todo
   - planned
   - doing
-tags: [summary, backlog]
+  - blocked
+  - done
+{% endif %}tags: [summary, backlog]
 ```
 
-This section groups backlog items by operational status.
+{% if on_server|default(false) %}The items are the files in `backlog/`. This page does not list them: see them in the dashboard, or with the
+tool `artifact_list` of the Memory Server.
+{% else %}This section groups backlog items by operational status.
 
-### Done
-
-```yaml
-section: backlog.synthetic-summary.done
-title: Done Backlog Items
-status: active
-owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
-item_status: done
-items: []
-tags: [backlog, done]
-```
-
-No items registered.
-
-### Pending
+### To Do
 
 ```yaml
-section: backlog.synthetic-summary.pending
-title: Pending Backlog Items
+section: backlog.synthetic-summary.todo
+title: Backlog Items To Do
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
-item_status: pending
+created: {{ created_at }}
+last_updated: {{ updated_at }}
+item_status: todo
 items: []
-tags: [backlog, pending]
+tags: [backlog, todo]
 ```
 
 No items registered.
@@ -116,8 +103,8 @@ section: backlog.synthetic-summary.planned
 title: Planned Backlog Items
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 item_status: planned
 items: []
 tags: [backlog, planned]
@@ -132,11 +119,43 @@ section: backlog.synthetic-summary.doing
 title: Backlog Items In Progress
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 item_status: doing
 items: []
 tags: [backlog, doing]
+```
+
+No items registered.
+
+### Blocked
+
+```yaml
+section: backlog.synthetic-summary.blocked
+title: Blocked Backlog Items
+status: active
+owner: "{{ owner }}"
+created: {{ created_at }}
+last_updated: {{ updated_at }}
+item_status: blocked
+items: []
+tags: [backlog, blocked]
+```
+
+No items registered.
+
+### Done
+
+```yaml
+section: backlog.synthetic-summary.done
+title: Done Backlog Items
+status: active
+owner: "{{ owner }}"
+created: {{ created_at }}
+last_updated: {{ updated_at }}
+item_status: done
+items: []
+tags: [backlog, done]
 ```
 
 No items registered.
@@ -148,8 +167,8 @@ section: backlog.template.synthetic-item
 title: Synthetic Template for New Backlog Items
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 template_fields:
   - id
   - title
@@ -159,7 +178,10 @@ template_fields:
   - detail_file
 allowed_statuses:
   - todo
+  - refined
+  - planned
   - doing
+  - review
   - blocked
   - done
   - obsolete
@@ -178,13 +200,14 @@ title: Item title
 status: todo
 po_priority:
 risk:
-detail_file: scrum/backlog/B-YYYY-MM-NNN.md
+detail_file: backlog/B-YYYY-MM-NNN.md
 owner: "{{ owner }}"
-created_at:
-updated_at:
+created:
+last_updated:
 ```
 
 Detailed backlog item URI: `backlog/B-YYYY-MM-NNN.md#B-YYYY-MM-NNN`
 ```
 
 [@ref: Records](manual.md#manual.records)
+{% endif %}

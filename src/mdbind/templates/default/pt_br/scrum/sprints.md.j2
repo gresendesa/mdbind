@@ -1,115 +1,118 @@
-# Sprints Consolidator
+# Resumo das Sprints
 
 ```yaml
 section: sprints
 schema: schema/sprints.schema.yaml
-title: Sprints Consolidator
+title: Resumo das Sprints
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 type: consolidator
 scope: sprints
-detail_directory: scrum/sprints/
+detail_directory: sprints/
 tags: [sprints, scrum, memory, consolidator]
 ```
 
-This file is the synthetic consolidator for project sprints.
+Este arquivo é o resumo das sprints do projeto.
 
-Full details for each sprint are stored in dedicated files under `scrum/sprints/`.
+Os detalhes de cada sprint ficam em um arquivo próprio, em `sprints/`.
 
-[@include: Sprint convention](sprints.md#sprints.convention)
-[@ref: Rules of the project](CONSTITUTION.md#constitution)
-[@ref: Files of this memory](manual.md#manual.files)
-[@ref: Backlog consolidator](backlog.md#backlog)
+[@include: Convenção das sprints](sprints.md#sprints.convention)
+[@ref: Regras do projeto](CONSTITUTION.md#constitution)
+[@ref: Arquivos desta memória](manual.md#manual.files)
+[@ref: Resumo do backlog](backlog.md#backlog)
 
-## Objective
+## Objetivo
 
 ```yaml
 section: sprints.objective
-title: Sprints Objective
+title: Objetivo das Sprints
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 tags: [objective, sprints]
 ```
 
-Maintain a concise index of project sprints, keeping only status, focus, PO priority summary, risk, and pointer to the detailed sprint file.
+Manter uma lista curta das sprints, só com o status, o foco, as prioridades, o risco e o caminho do arquivo de cada uma.
 
-## Convention
+## Convenção
 
 ```yaml
 section: sprints.convention
-title: Sprint Convention
+title: Convenção das Sprints
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 sprint_id_format: SPR-YYYY-MM-NNN
-detail_file_pattern: scrum/sprints/SPR-YYYY-MM-NNN.md
+detail_file_pattern: sprints/SPR-YYYY-MM-NNN.md
 tags: [convention, sprints, ids]
 ```
 
-* Sprint ID: `SPR-YYYY-MM-NNN`.
-* Detailed file: `scrum/sprints/SPR-YYYY-MM-NNN.md`.
+* ID de uma sprint: `SPR-YYYY-MM-NNN`.
+* Arquivo com os detalhes: `sprints/SPR-YYYY-MM-NNN.md`.
 
 [@ref: IDs](manual.md#manual.ids)
-[@ref: Files of this memory](manual.md#manual.files)
+[@ref: Arquivos desta memória](manual.md#manual.files)
 
-## Registered Sprints
+## Sprints Registradas
 
 ```yaml
 section: sprints.registered
-title: Registered Sprints
+title: Sprints Registradas
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
-sprints: []
-tags: [sprints, registry]
+created: {{ created_at }}
+last_updated: {{ updated_at }}
+{% if not on_server|default(false) %}sprints: []
+{% endif %}tags: [sprints, registry]
 ```
 
-No concrete sprints registered yet.
+{% if on_server|default(false) %}As sprints são os arquivos em `sprints/`. Esta página não as lista: veja-as no painel ou com a ferramenta
+`artifact_list` do Memory Server.
+{% else %}Nenhuma sprint registrada ainda.
 
-### SPR-YYYY-MM-NNN Template
+### Modelo de SPR-YYYY-MM-NNN
 
 ```yaml
 section: sprints.template.SPR-YYYY-MM-NNN
-title: Sprint Template
+title: Modelo de Sprint
 status: template
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 sprint_id: SPR-YYYY-MM-NNN
 sprint_status:
 focus:
 po_priority_summary:
 sprint_risk:
-detail_file: scrum/sprints/SPR-YYYY-MM-NNN.md
+detail_file: sprints/SPR-YYYY-MM-NNN.md
 tags: [sprints, template]
 ```
 
-Use this template when registering a new sprint:
+Use este modelo para registrar uma sprint neste resumo:
 
 ```markdown
-### SPR-YYYY-MM-NNN - Sprint title
+### SPR-YYYY-MM-NNN - Título da sprint
 
 ```yaml
 section: sprints.SPR-YYYY-MM-NNN
 sprint_id: SPR-YYYY-MM-NNN
-title: Sprint title
+title: Título da sprint
 status: planned
 focus:
 po_priority_summary:
 sprint_risk:
-detail_file: scrum/sprints/SPR-YYYY-MM-NNN.md
+detail_file: sprints/SPR-YYYY-MM-NNN.md
 owner: "{{ owner }}"
-created_at:
-updated_at:
+created:
+last_updated:
 ```
 
-Detailed sprint URI: `sprints/SPR-YYYY-MM-NNN.md#SPR-YYYY-MM-NNN`
+Endereço da sprint: `sprints/SPR-YYYY-MM-NNN.md#SPR-YYYY-MM-NNN`
 ```
 
-[@ref: Scales](manual.md#manual.scales)
+[@ref: Escalas](manual.md#manual.scales)
+{% endif %}

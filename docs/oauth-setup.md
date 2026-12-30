@@ -69,7 +69,7 @@ mdb serve --data ~/.mdb-server --team \
   does not include it.
 - Whoever creates a project may write to it at once, without a role, and also after losing the role
   to create. Other members need `mdbind:write:<project>`.
-- Each member may create 20 projects; `--member-projects` changes it. Only projects that exist and still
+- There is no limit of projects; `--member-projects 20` sets one for each member. Only projects that exist and still
   have their creator count. Bearer tokens have no limit, as they already write to every project.
 - `mdb serve creator list --data DIR` shows who created each project. The record stays on the server, and not
   in the memory, so an exported or cloned project has no creator.

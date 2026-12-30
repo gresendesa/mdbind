@@ -20,8 +20,8 @@ status: active
 
 - [@ref: backlog.md](backlog.md#backlog): o resumo do backlog; cada item tem seu arquivo em `backlog/`.
 - [@ref: sprints.md](sprints.md#sprints): o resumo das sprints; cada sprint tem seu arquivo em `sprints/`.
-- [@ref: decisions.md](decisions.md#decisions): as decisões.
-- [@ref: experience.md](experience.md#experience): retrospectivas e incidentes.
+- [@ref: decisions.md](decisions.md#decisions): o formato das decisões; cada uma tem seu arquivo em `decisions/`.
+- [@ref: experience.md](experience.md#experience): o formato das lições; cada uma tem seu arquivo em `experience/`.
 - [@ref: architecture.md](architecture.md#architecture): o desenho do sistema.
 - [@ref: instructions/LLM.md](instructions/LLM.md#template.smd-default.instructions): instruções para agentes de IA.
 - [@ref: mdb.md](mdb.md#template.smd-default.mdb): os comandos do `mdb`.
@@ -38,6 +38,8 @@ status: active
 |----------|---------|---------|
 | Item do backlog | `B-YYYY-MM-NNN` | `B-2027-01-001` |
 | Sprint | `SPR-YYYY-MM-NNN` | `SPR-2027-01-001` |
+| Decisão | `DEC-YYYY-MM-NNN` | `DEC-2027-01-001` |
+| Lição | `EXP-YYYY-MM-NNN` | `EXP-2027-01-001` |
 | Tarefa de uma sprint | `TXX`, citada com a sprint | `T03` |
 
 A numeração recomeça a cada mês. Um ID nunca é reutilizado. O Memory Server fornece o próximo.
@@ -62,8 +64,11 @@ title: Registros
 status: active
 ```
 
-- Status: `todo`, `doing`, `blocked`, `done`, `obsolete`.
-- Todo registro tem `status`, `owner` e as datas.
+- Status de um item: `todo`, `refined`, `planned`, `doing`, `review`, `blocked`, `done`, `obsolete`.
+- Status de uma sprint: `planned`, `doing`, `review`, `blocked`, `done`, `cancelled`, `obsolete`.
+- Status de uma decisão: `proposed`, `approved`, `replaced`, `obsolete`.
+- Status de uma lição: `open`, `mitigated`, `resolved`, `obsolete`.
+- Todo registro tem `status`, `owner` e as datas: `created` e `last_updated`.
 - Um registro antigo não é apagado: passa a `obsolete`, com a data e o motivo.
 
 ## Para agentes de IA
@@ -78,5 +83,7 @@ status: active
 - Toda seção tem um bloco de metadados YAML depois do título. As seções se ligam com `@ref` e
   `@include`. Execute `mdb validate` depois de uma mudança.
 - Para citar uma regra, aponte para o artigo: `[@ref: Art. 1º](CONSTITUTION.md#constitution.art-1)`.
+- O caminho de um vínculo começa na pasta do arquivo em que ele está. Em um arquivo de uma subpasta, a mesma
+  regra é `../CONSTITUTION.md#constitution.art-1`.
 - Em cada artigo, `change` diz como ele muda: `free` (como qualquer texto), `process` (como a constituição
   define) ou `never` (nunca).

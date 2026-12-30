@@ -6,17 +6,17 @@ schema: schema/sprints.schema.yaml
 title: Sprints Consolidator
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 type: consolidator
 scope: sprints
-detail_directory: scrum/sprints/
+detail_directory: sprints/
 tags: [sprints, scrum, memory, consolidator]
 ```
 
 This file is the synthetic consolidator for project sprints.
 
-Full details for each sprint are stored in dedicated files under `scrum/sprints/`.
+Full details for each sprint are stored in dedicated files under `sprints/`.
 
 [@include: Sprint convention](sprints.md#sprints.convention)
 [@ref: Rules of the project](CONSTITUTION.md#constitution)
@@ -30,8 +30,8 @@ section: sprints.objective
 title: Sprints Objective
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 tags: [objective, sprints]
 ```
 
@@ -44,15 +44,15 @@ section: sprints.convention
 title: Sprint Convention
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 sprint_id_format: SPR-YYYY-MM-NNN
-detail_file_pattern: scrum/sprints/SPR-YYYY-MM-NNN.md
+detail_file_pattern: sprints/SPR-YYYY-MM-NNN.md
 tags: [convention, sprints, ids]
 ```
 
 * Sprint ID: `SPR-YYYY-MM-NNN`.
-* Detailed file: `scrum/sprints/SPR-YYYY-MM-NNN.md`.
+* Detailed file: `sprints/SPR-YYYY-MM-NNN.md`.
 
 [@ref: IDs](manual.md#manual.ids)
 [@ref: Files of this memory](manual.md#manual.files)
@@ -64,13 +64,15 @@ section: sprints.registered
 title: Registered Sprints
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
-sprints: []
-tags: [sprints, registry]
+created: {{ created_at }}
+last_updated: {{ updated_at }}
+{% if not on_server|default(false) %}sprints: []
+{% endif %}tags: [sprints, registry]
 ```
 
-No concrete sprints registered yet.
+{% if on_server|default(false) %}The sprints are the files in `sprints/`. This page does not list them: see them in the dashboard, or with the
+tool `artifact_list` of the Memory Server.
+{% else %}No concrete sprints registered yet.
 
 ### SPR-YYYY-MM-NNN Template
 
@@ -79,14 +81,14 @@ section: sprints.template.SPR-YYYY-MM-NNN
 title: Sprint Template
 status: template
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 sprint_id: SPR-YYYY-MM-NNN
 sprint_status:
 focus:
 po_priority_summary:
 sprint_risk:
-detail_file: scrum/sprints/SPR-YYYY-MM-NNN.md
+detail_file: sprints/SPR-YYYY-MM-NNN.md
 tags: [sprints, template]
 ```
 
@@ -103,13 +105,14 @@ status: planned
 focus:
 po_priority_summary:
 sprint_risk:
-detail_file: scrum/sprints/SPR-YYYY-MM-NNN.md
+detail_file: sprints/SPR-YYYY-MM-NNN.md
 owner: "{{ owner }}"
-created_at:
-updated_at:
+created:
+last_updated:
 ```
 
 Detailed sprint URI: `sprints/SPR-YYYY-MM-NNN.md#SPR-YYYY-MM-NNN`
 ```
 
 [@ref: Scales](manual.md#manual.scales)
+{% endif %}

@@ -1,6 +1,6 @@
 name: smd-minimal
 version: "0.2.0"
-description: Minimal template package for lightweight development memory.
+description: "Minimal. One list of tasks and a log of changes. For a small project, or one person."
 author: MdBind maintainers
 template_engine: jinja2
 smd_version: "0.1.0"

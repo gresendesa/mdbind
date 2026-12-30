@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any, Iterable, Mapping
 
 import yaml
 
@@ -106,14 +106,18 @@ _CHANGES_DESCRIPTION = {
     "en": "Who approves a change in these rules, and what the change needs.",
     "pt_br": "Quem aprova uma mudança nestas regras e o que a mudança exige.",
 }
+_CHANGE_WORDS = {
+    "en": {"free": "Changes freely.", "process": "Changes only through the process of this constitution.", "never": "Never changes."},
+    "pt_br": {"free": "Muda livremente.", "process": "Só muda pelo processo desta constituição.", "never": "Nunca muda."},
+}
 _WORDS = {
     "en": {"heading": "Constitution", "grant": "{who}, constituent of this project, grants this constitution.",
            "manual": "How this memory works:", "title": "Title", "article": "Article {n}", "sole": "Sole paragraph.",
-           "analysis": "Analysis made by the AI",
+           "analysis": "Analysis made by the AI", "based_on": "Based on:",
            "and": "and", "undefined": "To be defined:", "that": "the constituent"},
     "pt_br": {"heading": "Constituição", "grant": "{who}, constituinte deste projeto, outorga esta constituição.",
               "manual": "Como esta memória funciona:", "title": "Título", "article": "Art. {n}", "sole": "Parágrafo único.",
-              "analysis": "Análise feita pela IA",
+              "analysis": "Análise feita pela IA", "based_on": "Baseada em:",
               "and": "e", "undefined": "A definir:", "that": "a pessoa constituinte"},
 }
 
@@ -398,7 +402,7 @@ def render(contract: Contract, values: Mapping[str, Any], *, project_name: str, 
     who = (values.get("constituent") or "").strip()
     head: dict[str, Any] = {
         "section": "constitution", "title": f"{words['heading']} - {project_name.strip()}", "project_name": project_name.strip(),
-        "status": "draft" if left or not who else "active", "owner": who or None, "created_at": today, "updated_at": today,
+        "status": "draft" if left or not who else "active", "owner": who or None, "created": today, "last_updated": today,
         "form": "written", "origin": choices.get("origin"), "based_on": values.get("based_on"),
         "purpose": choices.get("purpose"), "extension": choices.get("extension"), "stability": choices.get("stability"),
         "granted_by": who or None,
@@ -435,6 +439,32 @@ def render(contract: Contract, values: Mapping[str, Any], *, project_name: str, 
     return "\n\n".join(out) + "\n"
 
 
+def reading_text(files: Iterable[str], lang: str) -> str:
+    """The same text for a person to read: the metadata becomes words, or disappears.
+
+    It is made from the files themselves, so it cannot say anything that they do not have.
+    """
+
+    parts = []
+    for text in files:
+        blocks = [yaml.safe_load(block) for block in re.findall(r"```yaml\n(.*?)```", text, flags=re.S)]
+        differ = len({b["change"] for b in blocks if "change" in b}) > 1  # when equal, the stability already says it
+        text = re.sub(r"```yaml\n(.*?)```", lambda m: _in_words(yaml.safe_load(m[1]), lang, differ), text, flags=re.S)
+        text = re.sub(r"\[@ref: ([^\]]*)\]\([^)]*\)", r"\1", text)
+        parts.append(re.sub(r"\n{3,}", "\n\n", text).strip())
+    return "\n\n---\n\n".join(parts) + "\n"
+
+
+def _in_words(fields: Mapping[str, Any], lang: str, differ: bool) -> str:
+    if fields["section"] == "constitution":
+        lines = [f"- {part['ask'][lang]} **{part['options'][fields[name]][lang][0]}**: {part['options'][fields[name]][lang][1]}"
+                 for name, part in CHOICES.items() if fields.get(name)]
+        if fields.get("based_on"):
+            lines.append(f"- {_WORDS[lang]['based_on']} {fields['based_on']}")
+        return "\n".join(lines)
+    return f"*{_CHANGE_WORDS[lang][fields['change']]}*" if differ and "change" in fields else ""
+
+
 def check_analysis(analysis: Any) -> list[str]:
     """Every problem of the classification made by the AI."""
 
@@ -461,7 +491,7 @@ def render_analysis(analysis: Mapping[str, Any], *, lang: str, today: str) -> st
     if problems := check_analysis(analysis):
         raise ConstitutionError(problems)
     title = _WORDS[lang]["analysis"]
-    head = {"section": "constitution-analysis", "title": title, "status": "active", "created_at": today, "written_by": "ai",
+    head = {"section": "constitution-analysis", "title": title, "status": "active", "created": today, "written_by": "ai",
             "forecast": True, **{name: analysis[name]["class"] for name in ANALYSIS}}
     note = {
         "en": "Only the AI writes this text. It is a forecast: the project is new, and there is no practice yet.",

@@ -150,6 +150,33 @@ def test_agent_flow_read_create_update_transition(local):
     assert {"Mdb-Command": "artifact.create", "Mdb-Artifact": "B-001", "Code-Ref": "mdbind@abcdef1"} in trailers
 
 
+def test_sections_follow_section_order(local):
+    """A client may sort the keys of an object, but not the items of a list."""
+
+    async def fn(client):
+        async def call(tool, **arguments):
+            return env(await client.call_tool(tool, {"project": "demo", **arguments}))
+
+        def headings(result):
+            return [line[3:] for line in result["data"]["content"].splitlines() if line.startswith("## ")]
+
+        sections = {"Approval": "a", "Change": "c", "Goal": "g"}
+        made = await call("artifact_create", type="B", title="t", sections=sections, section_order=["Goal", "Change"])
+        assert made["ok"], made
+        read = await call("artifact_get", id="B-001")
+        assert headings(read) == ["Goal", "Change", "Approval"]
+        changed = await call(
+            "artifact_update", id="B-001", base_commit=read["data"]["commit"],
+            sections={"Aim": "x", "Goal": "new", "Risks": "r"}, section_order=["Risks", "Aim"],
+        )
+        assert changed["ok"], changed
+        assert headings(await call("artifact_get", id="B-001")) == ["Goal", "Change", "Approval", "Risks", "Aim"]
+        wrong = await call("artifact_create", type="B", title="t", sections={"Goal": "g"}, section_order=["Gaol"])
+        assert wrong["error"]["type"] == "invalid_request" and "Gaol" in wrong["error"]["detail"]
+
+    mcp_session(local)(fn)
+
+
 def test_conflict_is_a_typed_tool_error(local):
     async def fn(client):
         await client.call_tool("artifact_create", {"project": "demo", "type": "B", "title": "T",

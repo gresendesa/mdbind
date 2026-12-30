@@ -1,16 +1,58 @@
-# Lessons Learned - {{ project_name }}
+# Lessons - {{ project_name }}
 
 ```yaml
 section: kanban-lessons
+title: Lessons
 status: active
-owner: {{ owner }}
+owner: "{{ owner }}"
 created: "{{ created_at }}"
 last_updated: "{{ updated_at }}"
 ```
 
-Record observations, retro comments, and process improvements, one in each line, such as
-`* **LES-001 (2026-01-31):** What happened, and how not to repeat it.`
+What went wrong or surprised the team, why, and how not to repeat it.
 
-## Records
+Each lesson is one file in `lessons/`, such as `lessons/LES-2027-01-001.md`.
 
-*(No records yet)*
+## Format
+
+````markdown
+# LES-2027-01-001 - What happened
+
+```yaml
+section: LES-2027-01-001
+record_type: lesson
+title: What happened
+status: open
+owner: Name of the person
+created: "2027-01-31"
+last_updated: "2027-01-31"
+```
+
+## Problem
+
+What happened, and its effect.
+
+## Cause
+
+Why it happened.
+
+## Prevention
+
+What changes so that it does not happen again.
+````
+
+## Status
+
+| Status | Meaning |
+|--------|--------|
+| `open` | Not solved yet |
+| `mitigated` | The effect is smaller, but it may happen again |
+| `resolved` | Solved |
+| `obsolete` | No longer applies |
+
+## How to record
+
+- Memory Server: `artifact.create` with the type `LES`; the server gives the number.
+- Without a server: create the file with the next number, and link it at the end of this page.
+  `mdb validate` asks for the link.
+- When the cause leads to a decision, link its file.

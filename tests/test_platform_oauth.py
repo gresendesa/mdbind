@@ -613,7 +613,14 @@ def test_the_administrator_sees_and_removes_the_creator(site):
         assert run(cli_app, ["serve", "creator", "remove", wrong, "--data", data]).exit_code == 1
 
 
-def test_each_member_has_a_limit_of_projects(site):
+def test_there_is_no_limit_of_projects_by_default(site):
+    token = site.provider.token(roles=[CREATE])
+    for n in range(25):
+        site.server.store.create_project(f"old-{n}", Signature("Ana", "ana@example.com"), creator={"id": site.ana.id, "name": "Ana", "created": "2026-01-01"})
+    assert site.call(token, "template_list")["data"]["may_create"] is True and new_project(site, token, "p1")["ok"]
+
+
+def test_the_administrator_may_limit_the_projects_of_each_member(site):
     site.server.creator.member_projects = 2
     site.members.add("Bruno Author", "bruno@example.com")
     token = site.provider.token(roles=[CREATE])

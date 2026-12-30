@@ -2326,8 +2326,8 @@ def serve(
         None, "--dashboard-client-id",
         help="Client of the OAuth provider that lets members enter the dashboard with their account (needs --oauth-issuer).",
     ),
-    member_projects: int = typer.Option(
-        20, "--member-projects", min=0, help="How many projects each member who signs in with OAuth may create."
+    member_projects: Optional[int] = typer.Option(
+        None, "--member-projects", min=0, help="Limit of projects that each member who signs in with OAuth may create (default: no limit)."
     ),
 ):
     """Start the Memory Server: HTTP/JSON API under /v1."""

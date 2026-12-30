@@ -1,16 +1,58 @@
-# Decision Log - {{ project_name }}
+# Decisions - {{ project_name }}
 
 ```yaml
 section: kanban-decisions
+title: Decisions
 status: active
-owner: {{ owner }}
+owner: "{{ owner }}"
 created: "{{ created_at }}"
 last_updated: "{{ updated_at }}"
 ```
 
-Decisions of the project, one in each line, such as
-`* **DEC-001 (2026-01-31):** What was decided, and why.`
+The decisions of the project, with the reason for each one.
 
-## Log
+Each decision is one file in `decisions/`, such as `decisions/DEC-2027-01-001.md`.
 
-*(No decisions yet)*
+## Format
+
+````markdown
+# DEC-2027-01-001 - What was decided
+
+```yaml
+section: DEC-2027-01-001
+record_type: decision
+title: What was decided
+status: approved
+owner: Name of the person
+created: "2027-01-31"
+last_updated: "2027-01-31"
+```
+
+## Context
+
+What made a decision necessary.
+
+## Decision
+
+What was chosen, and why.
+
+## Impact
+
+What changes because of it.
+````
+
+## Status
+
+| Status | Meaning |
+|--------|--------|
+| `proposed` | Waits for who approves it |
+| `approved` | In force |
+| `replaced` | Another one took its place; link it |
+| `obsolete` | No longer applies |
+
+## How to record
+
+- Memory Server: `artifact.create` with the type `DEC`; the server gives the number.
+- Without a server: create the file with the next number, and link it at the end of this page.
+  `mdb validate` asks for the link.
+- A decision is not rewritten later: record another one, and change the old one to `replaced`.

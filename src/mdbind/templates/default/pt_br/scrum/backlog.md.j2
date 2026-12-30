@@ -1,155 +1,174 @@
-# Backlog Consolidator
+# Resumo do Backlog
 
 ```yaml
 section: backlog
 schema: schema/backlog.schema.yaml
-title: Backlog Consolidator
+title: Resumo do Backlog
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 type: consolidator
 scope: backlog
-detail_directory: scrum/backlog/
+detail_directory: backlog/
 tags: [backlog, scrum, memory, consolidator]
 ```
 
-This file is the synthetic consolidator for backlog items.
+Este arquivo é o resumo dos itens do backlog.
 
-Full details for each backlog item are stored in dedicated files under `scrum/backlog/`.
+Os detalhes de cada item ficam em um arquivo próprio, em `backlog/`.
 
-[@include: Backlog convention](backlog.md#backlog.convention)
-[@ref: Files of this memory](manual.md#manual.files)
+[@include: Convenção do backlog](backlog.md#backlog.convention)
+[@ref: Arquivos desta memória](manual.md#manual.files)
 [@ref: IDs](manual.md#manual.ids)
-[@ref: Scales](manual.md#manual.scales)
+[@ref: Escalas](manual.md#manual.scales)
 
-## Objective
+## Objetivo
 
 ```yaml
 section: backlog.objective
-title: Backlog Objective
+title: Objetivo do Backlog
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 tags: [objective, backlog]
 ```
 
-Maintain a concise index of backlog items, keeping only the fields required for planning, tracking, and navigation.
+Manter uma lista curta dos itens, só com os campos necessários para planejar, acompanhar e navegar.
 
-Detailed scope, acceptance criteria, dependencies, owner, and history must remain in the corresponding item file.
+O escopo detalhado, os critérios de aceitação, as dependências, o responsável e o histórico ficam no arquivo de cada item.
 
-## Convention
+## Convenção
 
 ```yaml
 section: backlog.convention
-title: Backlog Convention
+title: Convenção do Backlog
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 item_id_format: B-YYYY-MM-NNN
-detail_file_pattern: scrum/backlog/B-YYYY-MM-NNN.md
+detail_file_pattern: backlog/B-YYYY-MM-NNN.md
 tags: [convention, backlog, ids]
 ```
 
-* Backlog item ID: `B-YYYY-MM-NNN`.
-* Detailed file: `scrum/backlog/B-YYYY-MM-NNN.md`.
+* ID de um item do backlog: `B-YYYY-MM-NNN`.
+* Arquivo com os detalhes: `backlog/B-YYYY-MM-NNN.md`.
 
-[@ref: Files of this memory](manual.md#manual.files)
+[@ref: Arquivos desta memória](manual.md#manual.files)
 
-## Synthetic Item Summary
+## Itens por Status
 
 ```yaml
 section: backlog.synthetic-summary
-title: Synthetic Item Summary
+title: Itens por Status
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
-groups:
-  - done
-  - pending
+created: {{ created_at }}
+last_updated: {{ updated_at }}
+{% if not on_server|default(false) %}groups:
+  - todo
   - planned
   - doing
-tags: [summary, backlog]
+  - blocked
+  - done
+{% endif %}tags: [summary, backlog]
 ```
 
-This section groups backlog items by operational status.
+{% if on_server|default(false) %}Os itens são os arquivos em `backlog/`. Esta página não os lista: veja-os no painel ou com a ferramenta
+`artifact_list` do Memory Server.
+{% else %}Esta seção agrupa os itens do backlog por status.
 
-### Done
+### A Fazer
 
 ```yaml
-section: backlog.synthetic-summary.done
-title: Done Backlog Items
+section: backlog.synthetic-summary.todo
+title: Itens A Fazer
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
-item_status: done
+created: {{ created_at }}
+last_updated: {{ updated_at }}
+item_status: todo
 items: []
-tags: [backlog, done]
+tags: [backlog, todo]
 ```
 
-No items registered.
+Nenhum item registrado.
 
-### Pending
-
-```yaml
-section: backlog.synthetic-summary.pending
-title: Pending Backlog Items
-status: active
-owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
-item_status: pending
-items: []
-tags: [backlog, pending]
-```
-
-No items registered.
-
-### Planned
+### Planejados
 
 ```yaml
 section: backlog.synthetic-summary.planned
-title: Planned Backlog Items
+title: Itens Planejados
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 item_status: planned
 items: []
 tags: [backlog, planned]
 ```
 
-No items registered.
+Nenhum item registrado.
 
-### Doing
+### Em Andamento
 
 ```yaml
 section: backlog.synthetic-summary.doing
-title: Backlog Items In Progress
+title: Itens em Andamento
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 item_status: doing
 items: []
 tags: [backlog, doing]
 ```
 
-No items registered.
+Nenhum item registrado.
 
-## Synthetic Template for New Items
+### Bloqueados
+
+```yaml
+section: backlog.synthetic-summary.blocked
+title: Itens Bloqueados
+status: active
+owner: "{{ owner }}"
+created: {{ created_at }}
+last_updated: {{ updated_at }}
+item_status: blocked
+items: []
+tags: [backlog, blocked]
+```
+
+Nenhum item registrado.
+
+### Prontos
+
+```yaml
+section: backlog.synthetic-summary.done
+title: Itens Prontos
+status: active
+owner: "{{ owner }}"
+created: {{ created_at }}
+last_updated: {{ updated_at }}
+item_status: done
+items: []
+tags: [backlog, done]
+```
+
+Nenhum item registrado.
+
+## Modelo para Novos Itens
 
 ```yaml
 section: backlog.template.synthetic-item
-title: Synthetic Template for New Backlog Items
+title: Modelo para Novos Itens do Backlog
 status: active
 owner: "{{ owner }}"
-created_at: {{ created_at }}
-updated_at: {{ updated_at }}
+created: {{ created_at }}
+last_updated: {{ updated_at }}
 template_fields:
   - id
   - title
@@ -159,32 +178,36 @@ template_fields:
   - detail_file
 allowed_statuses:
   - todo
+  - refined
+  - planned
   - doing
+  - review
   - blocked
   - done
   - obsolete
 tags: [template, backlog]
 ```
 
-Use this template when adding a new backlog item to the consolidator:
+Use este modelo para acrescentar um item a este resumo:
 
 ```markdown
-### B-YYYY-MM-NNN - Item title
+### B-YYYY-MM-NNN - Título do item
 
 ```yaml
 section: backlog.item.B-YYYY-MM-NNN
 id: B-YYYY-MM-NNN
-title: Item title
+title: Título do item
 status: todo
 po_priority:
 risk:
-detail_file: scrum/backlog/B-YYYY-MM-NNN.md
+detail_file: backlog/B-YYYY-MM-NNN.md
 owner: "{{ owner }}"
-created_at:
-updated_at:
+created:
+last_updated:
 ```
 
-Detailed backlog item URI: `backlog/B-YYYY-MM-NNN.md#B-YYYY-MM-NNN`
+Endereço do item: `backlog/B-YYYY-MM-NNN.md#B-YYYY-MM-NNN`
 ```
 
-[@ref: Records](manual.md#manual.records)
+[@ref: Registros](manual.md#manual.records)
+{% endif %}

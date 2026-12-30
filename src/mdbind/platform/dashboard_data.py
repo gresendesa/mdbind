@@ -583,7 +583,12 @@ class BlockReader:
         if "artifacts" in spec:
             prefix = spec["artifacts"] + "-"
             found = [r for r in self.snapshot.artifacts.values() if r.id.startswith(prefix)]
-            return [self.named(r, spec) for r in found]
+            found = [self.named(r, spec) for r in found]
+            if "also" not in spec:
+                return found
+            found = [replace(r, fields={"date": r.fields.get("created"), **r.fields}) for r in found]
+            known = {r.id for r in found}
+            return found + [r for r in self._load(spec["also"]) if r.id not in known]
         if "rows_of" in spec:
             return [row for parent in self.records(spec["rows_of"]) for row in self._rows(parent, parent.body, spec)]
         if "records" in spec:

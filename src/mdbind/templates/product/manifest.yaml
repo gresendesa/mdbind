@@ -1,6 +1,6 @@
 name: smd-product
 version: "0.2.0"
-description: Product-driven template package for Shape Up style development memory.
+description: "Product. Proposals, cycles of work, specifications, and decisions, in the style of Shape Up. For teams that decide what to build."
 author: MdBind maintainers
 template_engine: jinja2
 smd_version: "0.1.0"

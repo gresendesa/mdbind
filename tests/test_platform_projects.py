@@ -1,6 +1,7 @@
 """Creation of projects on the server, from a template and an approved constitution (B-084)."""
 
 import copy
+import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
@@ -9,8 +10,9 @@ import yaml
 from starlette.testclient import TestClient
 
 from mdbind.cli import locate_templates_dir
+from mdbind.constitution import reading_text
 from mdbind.platform.auth import Caller
-from mdbind.platform.git import Signature
+from mdbind.platform.git import CommitMutation, Signature
 from mdbind.platform.projects import ProjectCreator
 from mdbind.platform.server import MemoryServer, ServerConfig
 from mdbind.platform.store import MAIN_REF, MemoryStore, ProjectExistsError
@@ -89,7 +91,8 @@ def test_what_is_created_is_what_was_shown(site, template, language):
     made = site.create(body, shown["data"]["code"])
     assert made["ok"] and made["new_commit"] == made["data"]["commit"], made
     files = site.files()
-    assert files["CONSTITUTION.md"] == shown["data"]["constitution"] and files["constitution-analysis.md"] == shown["data"]["analysis"]
+    assert shown["data"]["text"] == reading_text([files["CONSTITUTION.md"], files["constitution-analysis.md"]], language)
+    assert "```" not in shown["data"]["text"] and "](" not in shown["data"]["text"]
     assert sorted(files) == shown["data"]["files"] == made["affected_files"]
     everything = "\n".join(files.values())
     assert "canary" not in everything and "{{" not in everything and "{%" not in everything
@@ -98,6 +101,82 @@ def test_what_is_created_is_what_was_shown(site, template, language):
     assert entry.author == Signature("Ana", "ana@example.com") and entry.trailers["Mdb-Template"].startswith(f"{template}@")
     assert list((site.data / "tmp").iterdir()) == []
     assert site.client.get("/p/horta/constitution").status_code == 200 and site.client.get("/p/horta").status_code == 200
+
+
+@pytest.mark.parametrize("language, listed, english", [("en", "does not list them", True), ("pt_br", "não os lista", False)])
+def test_the_scrum_memory_tells_the_truth(site, language, listed, english):
+    """What the trial of the PO found: paths, statuses, language, and a summary that nobody can keep."""
+
+    assert site.create(but(language=language))["ok"]
+    files = site.files()
+    pages = {name: files[name] for name in ("backlog.md", "sprints.md", "decisions.md", "experience.md", "architecture.md")}
+    assert listed in pages["backlog.md"] and "items: []" not in pages["backlog.md"] and "sprints: []" not in pages["sprints.md"]
+    assert all(("# Backlog Consolidator" in text or "# Sprints Consolidator" in text or "\n# Decisions" in "\n" + text or "# Lessons" in text
+                or "# Architecture Memory" in text) is english for text in pages.values())
+    everything = "\n".join(text for name, text in files.items() if not name.startswith(".mdb/"))
+    for wrong in ("scrum/backlog", "scrum/sprints", "scrum/schema", "created_at", "updated_at", "- pending", ": pending"):
+        assert wrong not in everything, wrong
+    for name, word in (("backlog-item", "item"), ("sprint", "sprint")):
+        allowed = yaml.safe_load(files[f"schema/{name}.schema.yaml"])["properties"]["status"]["enum"]
+        (line,) = [x for x in files["manual.md"].splitlines() if x.startswith("- Status") and word in x.split(":")[0]]
+        assert sorted(re.findall("`(.+?)`", line)) == sorted(allowed)
+
+
+def test_the_records_of_the_server_follow_the_schemas_of_the_scrum_memory(site):
+    jsonschema = pytest.importorskip("jsonschema")
+    assert site.create()["ok"]
+    for kind, name in (("B", "backlog-item"), ("SPR", "sprint")):
+        body = {"type": kind, "title": "T"}
+        made = site.client.post("/v1/projects/horta/commands/artifact.create", json=body, headers=ANA).json()
+        assert made["ok"], made
+        files = site.files()
+        record = yaml.safe_load(files[made["data"]["path"]].split("```yaml\n")[1].split("```")[0])
+        jsonschema.validate({"id": record["section"], **record}, yaml.safe_load(files[f"schema/{name}.schema.yaml"]))
+
+
+@pytest.mark.parametrize("template, lesson, page", [("default", "EXP", "experience.md"), ("kanban", "LES", "lessons.md")])
+def test_decisions_and_lessons_are_recorded_and_shown(site, template, lesson, page):
+    """Each has its file, made with the same tools as an item; those written in one file are still shown."""
+
+    assert site.create(but(template=template))["ok"]
+    for kind, title in (("DEC", "Usar regas curtas"), (lesson, "A bomba parou")):
+        made = site.client.post("/v1/projects/horta/commands/artifact.create", headers=ANA,
+                                json={"type": kind, "title": title, "sections": {"Motivo": "Porque sim."}}).json()
+        assert made["ok"] and re.fullmatch(kind + r"-\d{4}-\d{2}-001", made["data"]["id"]), made
+    repo = site.store.open_project("horta")
+    head = repo.resolve_commit(MAIN_REF)
+    old = {"decisions.md": "\n* **DEC-007 (2026-01-05):** Plantar em fileiras.\n",
+           page: f"\n* **{lesson}-003 (2026-01-06):** Faltou adubo.\n"}
+    files = {name: site.files()[name].encode() + text.encode() for name, text in old.items()}
+    repo.compare_and_swap_ref(MAIN_REF, head, repo.create_commit(CommitMutation(
+        parent_commit=head, message="old records", files=files, author=Signature("Ana", "ana@example.com"))))
+    for address, new, before in (("decisions", "Usar regas curtas", "Plantar em fileiras"), ("lessons", "A bomba parou", "Faltou adubo")):
+        shown = site.client.get(f"/p/horta/{address}").text
+        assert shown.index(new) < shown.index(before), address  # the newest first
+        assert "2026-01-31" not in shown and "2027-01-001" not in shown  # the example of the format is not a record
+
+
+def test_the_text_to_approve_says_everything_that_was_chosen(site):
+    articles = {**copy.deepcopy(LAW["articles"]), "agents": [{"text": "Pode organizar:", "items": ["tarefas", "notas"], "change": "never"}]}
+    text = site.preview(law(choices={**LAW["choices"], "stability": "super_rigid", "origin": "historical"}, based_on="Folha", articles=articles))["data"]["text"]
+    for part in ("Ana, constituinte", "**super-rígida**: é rígida, e alguns", "**garantia**", "Baseada em: Folha", "I – tarefas; e", "*Nunca muda.*",
+                 "*Só muda pelo processo desta constituição.*", "### Art. 5º", "Regra de changes."):
+        assert part in text, part
+    assert "Muda livremente" not in site.preview()["data"]["text"]  # all are equal: the stability says it
+
+
+@pytest.mark.parametrize("template", BUILT_IN)
+def test_only_real_questions_reach_the_person(site, template):
+    told = site.client.get(f"/v1/templates/{template}").json()["data"]
+    assert {s["name"] for s in told["settings"]} == ({"limit_doing", "limit_blocked"} if template == "kanban" else set())
+    assert "explicit yes" in told["conversation"] and "project_preview" in told["conversation"]
+    required = len(told["choices"]) + sum(p["required"] for p in told["placeholders"]) - 1  # 'changes' goes with the stability
+    assert told["definitions"] == required
+    assert site.preview(but(template=template, settings={"memory_root": "x"}))["error"]["type"] == "invalid_request"
+
+
+def test_the_answer_says_where_to_see_the_project(site):
+    assert site.create()["data"]["dashboard"] == "http://127.0.0.1:8765/p/horta"
 
 
 def test_the_new_memory_accepts_work(site):

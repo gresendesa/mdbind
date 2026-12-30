@@ -106,6 +106,16 @@ def _diff(base: str, current: str, label: str) -> str:
     )
 
 
+def _in_order(params: Mapping[str, Any]) -> dict[str, str]:
+    """The sections of a write in the order of ``section_order``; those that it does not name come after."""
+
+    sections = dict(params.get("sections") or {})
+    order = params.get("section_order") or []
+    if unknown := [key for key in order if key not in sections]:
+        raise InvalidRequest(f"'section_order' names headings that are not in 'sections': {unknown}")
+    return {key: sections[key] for key in (*order, *(k for k in sections if k not in order))}
+
+
 def _lines(data: bytes) -> list[str]:
     lines = data.decode("utf-8", "replace").split("\n")
     last = lines.pop()
@@ -552,7 +562,7 @@ class MemoryCommandService:
 
         dumped = yaml.safe_dump(metadata, sort_keys=False, allow_unicode=True)
         text = f"# {artifact_id} - {params['title']}\n\n```yaml\n{dumped}```\n"
-        for key, body in (params.get("sections") or {}).items():
+        for key, body in _in_order(params).items():
             text = replace_section(text, key, body)
         path = f"{directory}/{artifact_id}.md"
         return _Plan(
@@ -640,7 +650,7 @@ class MemoryCommandService:
         unset = list(params.get("unset") or [])
         if "section" in values or "section" in unset:
             raise InvalidRequest("'section' is the artifact identity and cannot be changed")
-        sections = dict(params.get("sections") or {})
+        sections = _in_order(params)
         if not values and not unset and not sections:
             raise InvalidRequest("update has nothing to change")
         self._check_conflicts(repo, head, params, set(values) | set(unset), set(sections))

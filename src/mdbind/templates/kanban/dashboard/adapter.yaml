@@ -13,6 +13,15 @@ fields:
   owner: {label: {en: Owner, pt: Responsável}}
   reason: {label: {en: Reason, pt: Motivo}}
   created: {label: {en: Created, pt: Criação}}
+  status:
+    label: {en: Status, pt: Status}
+    values:
+      proposed: {en: proposed, pt: em proposta}
+      approved: {en: approved, pt: em vigor}
+      replaced: {en: replaced, pt: trocada por outra}
+      open: {en: open, pt: em aberto}
+      mitigated: {en: mitigated, pt: amenizado}
+      resolved: {en: solved, pt: resolvido}
 
 sources:
   cards: {artifacts: C, sort: [id]}
@@ -21,8 +30,9 @@ sources:
   unknown: {artifacts: C, where: {meaning: null}, sort: [id]}
   open: {artifacts: C, where: {status: [todo, doing, blocked]}, sort: [meaning, id]}
   finished: {artifacts: C, where: {status: done}, sort: [-id]}
-  decisions: {records: decisions.md, id: DEC, title: [Decision], sort: [-date, -id]}
-  lessons: {records: lessons.md, id: LES, title: [Problem], sort: [-date, -id]}
+  # one file each; 'also' keeps the pages of memories that wrote them all in one file
+  decisions: {artifacts: DEC, also: {records: decisions.md, id: DEC, title: [Decision]}, sort: [-date, -id]}
+  lessons: {artifacts: LES, also: {records: lessons.md, id: LES, title: [Problem]}, sort: [-date, -id]}
 
 pages:
   - id: board
@@ -103,6 +113,7 @@ pages:
       - block: timeline
         source: decisions
         date: date
+        show: [status]
         empty: {en: No decision on record yet., pt: Nenhuma decisão registrada ainda.}
 
   - id: lessons
@@ -116,4 +127,5 @@ pages:
       - block: timeline
         source: lessons
         date: date
+        show: [status]
         empty: {en: No lesson on record yet., pt: Nenhuma lição registrada ainda.}

@@ -21,6 +21,23 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-30 - The conversation that creates a project
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-43 (T07) / B-084, DEC-025.
+- Change: The instructions for the conversation go in the answer of `template.describe` (`conversation`), and
+  not only in those of the MCP server, which some clients may not show to the agent. The preview returns `text`, made from
+  the files themselves (`constitution.reading_text`): the metadata becomes words or disappears.
+- Contract impact: `project.preview` returns `text`; `project.create` returns `dashboard`. The internal
+  variables of a template (language, folder, profile) are no longer settings that a caller can give.
+- Contract impact: `artifact.create` and `artifact.update` accept `section_order`, the headings of `sections` in the order to
+  write the new ones, because some clients sort the keys of an object. New Scrum memories use `created` and
+  `last_updated`, as the records of the server do. Memories that exist do not change.
+- Contract impact: new Scrum and Kanban memories have the types `DEC` and `EXP` or `LES`, one file each. In the adapter of the
+  dashboard, a source of artifacts accepts `also`, with older records of the same kind in one file.
+- Flow impact: None for the other commands.
+
 ### 2026-12-30 - Who creates projects, and what the creator may do
 
 - Status: active

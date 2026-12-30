@@ -79,6 +79,9 @@ _SORT = {
 _HEADINGS = {"type": "array", "minItems": 1, "maxItems": 10, "items": _PLAIN}
 
 
+_PREFIX = {"type": "string", "pattern": r"^[A-Z][A-Z0-9]*(?!\n)$", "description": "Prefix of the IDs: DEC"}
+
+
 def _object(required: tuple[str, ...], **properties: Any) -> dict[str, Any]:
     return {"type": "object", "required": list(required), "additionalProperties": False, "properties": properties}
 
@@ -90,9 +93,12 @@ _SELECT = {"where": _WHERE, "sort": _SORT, "limit": {"type": "integer", "minimum
 SOURCES: dict[str, dict[str, Any]] = {
     # artifacts of a type of the layout; their fields are the metadata
     # ``title``: fields that name the record, in order; without them, its title or first heading
+    # ``also``: older records of the same kind, one after the other in one file; an artifact without ``date``
+    # then has the day of its creation, to be put in order with them
     "artifacts": _object(
         ("artifacts",), artifacts={"type": "string", "pattern": r"^[A-Z][A-Z0-9]*(?!\n)$"},
-        title={"type": "array", "minItems": 1, "maxItems": 5, "items": _FIELD}, **_SELECT,
+        title={"type": "array", "minItems": 1, "maxItems": 5, "items": _FIELD},
+        also=_object(("records", "id"), records=_FILE, id=_PREFIX, title=_HEADINGS), **_SELECT,
     ),
     # rows of the tables inside the artifacts of another source, such as the tasks of a sprint
     "rows_of": _object(
@@ -108,7 +114,7 @@ SOURCES: dict[str, dict[str, Any]] = {
     "records": _object(
         ("records", "id"),
         records=_FILE,
-        id={"type": "string", "pattern": r"^[A-Z][A-Z0-9]*(?!\n)$", "description": "Prefix of the IDs: DEC"},
+        id=_PREFIX,
         title=_HEADINGS,
         **_SELECT,
     ),
@@ -321,6 +327,8 @@ def _file_problems(value: Any, where: str) -> Iterator[str]:
     for path in value.get("documents") or ():
         if reason := _unsafe_file(path):
             yield f"{where}.documents: {reason}: {path[:100]!r}"
+    if isinstance(value.get("also"), dict):
+        yield from _file_problems(value["also"], f"{where}.also")
     if isinstance(value.get("limits"), dict) and "file" in value["limits"] and "section" in value["limits"]:
         yield from _file_problems(value["limits"], f"{where}.limits")
 

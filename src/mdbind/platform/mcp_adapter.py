@@ -78,6 +78,9 @@ Workflow:
    SNAPSHOT.json, one level above 'directory'). Say that the copy does not follow later changes, and that
    editing it changes nothing in the memory. Without a shell on that computer,
    read with memory_compose or artifact_get and show the text instead.
+8. To create a project, talk with the person first: template_list, template_describe (its
+   'conversation' says how), project_preview, show the text, and project_create only after
+   the person says yes to it. A project is only for what the person asked to keep: never create one by yourself.
 Results are JSON envelopes: check 'ok', then 'data'; on failure 'error.type'.
 """
 
@@ -85,7 +88,9 @@ Results are JSON envelopes: check 'ok', then 'data'; on failure 'error.type'.
 _GUIDANCE: dict[str, str] = {
     "artifact.create": (
         "Use to add a new backlog item or other artifact; the server allocates the next ID "
-        "(returned in data.id). 'sections' maps level-2 headings to Markdown bodies."
+        "(returned in data.id). 'sections' maps level-2 headings to Markdown bodies; give their order in 'section_order'. "
+        "The owner is the connected member, unless 'metadata' has another 'owner': ask when it may be someone else. "
+        "The path of a link starts at the folder of the artifact: '[@ref: Rule](../CONSTITUTION.md#constitution.art-1)'."
     ),
     "artifact.get": (
         "Use to read one artifact by ID (for example 'B-066') before changing it. "
@@ -144,9 +149,13 @@ _GUIDANCE: dict[str, str] = {
         "call again for a newer version. If the link expired (HTTP 401), call again."
     ),
     "template.list": "Use first when a person asks for a new project; 'may_create' says whether their account may create one.",
-    "template.describe": "Use to learn what to ask the person. Never invent an answer.",
+    "template.describe": (
+        "Use before asking the person anything about a new project, with the language of the person when there is one: "
+        "data.conversation says how to conduct the conversation, and the rest what must be defined. Never invent an answer."
+    ),
     "project.preview": (
-        "Show data.constitution to the person, complete and unchanged, and wait for an explicit yes before project_create."
+        "Show data.text to the person, complete and unchanged, and wait for an explicit yes before project_create."
+        " When something is missing, data.missing says what, and data.left how many definitions."
     ),
     "project.create": (
         "Use only after the person read the constitution of the preview and said yes. On error.type 'preview_required', "

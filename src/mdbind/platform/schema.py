@@ -64,6 +64,15 @@ _SECTIONS = {
     "description": "Level-2 heading -> Markdown body. Replaces the body; creates the section if absent.",
     "additionalProperties": {"type": "string"},
 }
+_SECTION_ORDER = {
+    "type": "array",
+    "items": {"type": "string"},
+    "uniqueItems": True,
+    "description": (
+        "Headings of 'sections' in the order to write the new ones, first to last. Some clients sort the keys of an "
+        "object, so send it with two or more new sections. Those not listed come after."
+    ),
+}
 _COMMON = {
     "project": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"},
     "code_ref": {
@@ -116,6 +125,7 @@ COMMANDS: dict[str, dict[str, Any]] = {
                 "title": {"type": "string", "minLength": 1},
                 "metadata": {"type": "object"},
                 "sections": _SECTIONS,
+                "section_order": _SECTION_ORDER,
             },
         },
     },
@@ -147,6 +157,7 @@ COMMANDS: dict[str, dict[str, Any]] = {
                 "metadata": {"type": "object"},
                 "unset": {"type": "array", "items": {"type": "string"}},
                 "sections": _SECTIONS,
+                "section_order": _SECTION_ORDER,
             },
         },
     },
@@ -532,7 +543,7 @@ SERVER_COMMANDS: dict[str, dict[str, Any]] = {
     },
     "project.preview": {
         "mutating": False,
-        "description": "Build the complete constitution of a new project and return it with a code. Nothing is written.",
+        "description": "Build the complete constitution of a new project and return its text for the person, with a code. Nothing is written.",
         "parameters": {
             "type": "object",
             "required": ["project", "template", "name", "constitution"],

@@ -90,8 +90,9 @@ sources:
     where: {status: [todo, refined, planned, blocked]}
     sort: [po_priority, id]
   no_status: {artifacts: B, where: {meaning: null}, sort: [id]}  # also a status not listed above
-  decisions: {records: decisions.md, id: DEC, title: [Decision], sort: [-date, -id]}
-  lessons: {records: experience.md, id: EXP, title: [Problem], sort: [-date, -id]}
+  # one file each; 'also' keeps the pages of memories that wrote them all in one file
+  decisions: {artifacts: DEC, also: {records: decisions.md, id: DEC, title: [Decision]}, sort: [-date, -id]}
+  lessons: {artifacts: EXP, also: {records: experience.md, id: EXP, title: [Problem]}, sort: [-date, -id]}
 
 pages:
   - id: sprint

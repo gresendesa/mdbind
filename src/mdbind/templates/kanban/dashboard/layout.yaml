@@ -1,4 +1,4 @@
-# Types of record of this memory: one file for each card.
+# Types of record of this memory: one file for each card, decision, and lesson.
 layout_version: 1
 artifact_types:
   C:
@@ -6,3 +6,13 @@ artifact_types:
     id_format: "C-{year}-{month}-{n:03d}"
     record_type: card
     initial_status: backlog
+  DEC:
+    directory: decisions
+    id_format: "DEC-{year}-{month}-{n:03d}"
+    record_type: decision
+    initial_status: proposed
+  LES:
+    directory: lessons
+    id_format: "LES-{year}-{month}-{n:03d}"
+    record_type: lesson
+    initial_status: open

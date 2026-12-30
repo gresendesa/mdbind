@@ -1,6 +1,6 @@
 name: smd-engineering
 version: "0.2.0"
-description: ADR and RFC-centric template package for technical engineering development memory.
+description: "Engineering. Technical decisions (ADR), proposals (RFC), and a roadmap. For software whose architecture matters."
 author: MdBind maintainers
 template_engine: jinja2
 smd_version: "0.1.0"
