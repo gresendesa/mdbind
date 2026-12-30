@@ -24,5 +24,5 @@ tags: [rules, llm]
 * Respeite os limites de trabalho em andamento de `wip_limits`, no `BOARD.md`, quando houver.
 * Documente decisões arquiteturais em `decisions.md`.
 * Registre retrospectivamente quaisquer bugs, problemas ou lições aprendidas no `lessons.md`.
-* O agente deve localizar e verificar a frase secreta de verificação do espaço de trabalho (canary) para garantir ciência sobre a memória do projeto antes de prosseguir.
-* Valide o estado do espaço de trabalho com `mdb validate` após qualquer alteração relevante na memória.
+{% if not on_server|default(false) %}* O agente deve localizar e verificar a frase secreta de verificação do espaço de trabalho (canary) para garantir ciência sobre a memória do projeto antes de prosseguir.
+{% endif %}* Valide o estado do espaço de trabalho com `mdb validate` após qualquer alteração relevante na memória.

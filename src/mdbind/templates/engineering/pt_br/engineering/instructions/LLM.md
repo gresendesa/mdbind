@@ -23,5 +23,5 @@ tags: [rules, llm]
 * As decisões de design são escritas como Arquivos de Decisão Arquitetural (ADRs) sob `adr/`.
 * As propostas são escritas como documentos RFC em `rfcs/`.
 * Mantenha o arquivo de índice `ADR.md` sincronizado com todas as decisões ativas.
-* O agente deve localizar e verificar a frase secreta de verificação do espaço de trabalho (canary) para garantir ciência sobre a memória do projeto antes de prosseguir.
-* Valide o estado do espaço de trabalho com `mdb validate` após qualquer alteração relevante na memória.
+{% if not on_server|default(false) %}* O agente deve localizar e verificar a frase secreta de verificação do espaço de trabalho (canary) para garantir ciência sobre a memória do projeto antes de prosseguir.
+{% endif %}* Valide o estado do espaço de trabalho com `mdb validate` após qualquer alteração relevante na memória.

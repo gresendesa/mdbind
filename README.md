@@ -316,6 +316,8 @@ All routes live under `/v1` and return JSON:
 | `GET /v1/health` | Liveness, version, mode, MCP availability (always public) |
 | `GET /v1/schema` | Command schema (version 1.7) |
 | `GET /v1/projects`, `POST /v1/projects` | List / create projects (`{"project": "demo"}`) |
+| `GET /v1/templates`, `GET /v1/templates/{template}` | What a project can start from, and what its constitution must define |
+| `POST /v1/project-previews` | Constitution of a new project, with a code; writes nothing ([docs/constitution.md](docs/constitution.md#a-new-project-on-the-server)) |
 | `POST /v1/projects/{project}/commands/{command}` | Run a command; the body holds its parameters |
 | `GET /v1/projects/{project}/snapshots/{commit}` | Download prepared by `memory.snapshot` (needs its ticket) |
 

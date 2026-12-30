@@ -101,7 +101,7 @@ class TreeValidator:
     """Validates candidate trees against their parent commit, caching parent results."""
 
     def __init__(self, errors_for_tree: Callable[[Files], frozenset[str]] = _errors_for_tree) -> None:
-        self._errors_for_tree = errors_for_tree
+        self.errors_for_tree = errors_for_tree
         self._cache: dict[tuple[str, str], frozenset[str]] = {}
 
     def baseline(self, repo: GitRepository, commit_sha: str) -> frozenset[str]:
@@ -109,7 +109,7 @@ class TreeValidator:
         if key not in self._cache:
             if len(self._cache) > 256:
                 self._cache.clear()
-            self._cache[key] = self._errors_for_tree(read_tree(repo, commit_sha))
+            self._cache[key] = self.errors_for_tree(read_tree(repo, commit_sha))
         return self._cache[key]
 
     def check(
@@ -118,7 +118,7 @@ class TreeValidator:
         """Return (new errors, all candidate errors)."""
 
         before = self.baseline(repo, parent_commit)
-        after = self._errors_for_tree(candidate)
+        after = self.errors_for_tree(candidate)
         return tuple(sorted(after - before)), after
 
     def new_errors(

@@ -27,9 +27,9 @@ tags: [rules, llm]
 * Preserve `schema` metadata on structured sections and rely on `mdb validate` for schema-aware validation failures.
 * Keep local schema files under `scrum/schema/` when changing default template memory surfaces.
 * Keep backlog, sprint, decisions, experience, and architecture memory aligned.
-* The agent must locate and verify the workspace canary secret phrase to guarantee awareness of the project memory before proceeding.
-* Use `mdb check-session-hook` to verify agent session hook health, and `mdb session-hook` commands to manage hooks in environment files.
-
+{% if not on_server|default(false) %}* The agent must locate and verify the workspace canary secret phrase to guarantee awareness of the project memory before proceeding.
+{% endif %}{% if not on_server|default(false) %}* Use `mdb check-session-hook` to verify agent session hook health, and `mdb session-hook` commands to manage hooks in environment files.
+{% endif %}
 ## Scrum Flow
 
 ```yaml

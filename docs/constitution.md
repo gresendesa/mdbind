@@ -63,6 +63,37 @@ and template marks are refused.
 
 Another record can cite an article: `[@ref: Art. 3](CONSTITUTION.md#constitution.art-3)`.
 
+## A new project on the server
+
+1. `GET /v1/templates` lists the templates. `GET /v1/templates/kanban?language=pt_br` says what the
+   constitution must define, what each choice means, and the other settings.
+2. `POST /v1/project-previews` receives the answers and returns the complete constitution and a `code`.
+   It writes nothing. When something is missing or wrong, `data` says what, and how much is left.
+3. After the person approves the text, `POST /v1/projects` with the same body and the `code` creates the
+   project in one commit. The author is who made the request.
+
+```json
+{
+  "project": "village-garden", "template": "kanban", "language": "en", "name": "Village garden",
+  "constitution": {"constituent": "Ana", "choices": {}, "articles": {}},
+  "settings": {"limit_doing": 3}
+}
+```
+
+The `constitution` has the form of [the values](#the-values). Another answer, another person, another day
+(UTC), or a restart of the server makes the code useless: the error is `preview_required`, and a new
+preview gives a new code. The same request repeated after a lost answer returns the same project, with
+`replayed: true`, while nothing else was written to it. The server cannot know whether the person read the text.
+
+`analysis` is optional: the classification made by the AI (`practice`, `ideology`, `content`, each with a
+`class` and a `reason`), only with `permitted: true`, after the person allows it. It is kept in
+`constitution-analysis.md` as a forecast, because a new project has no practice yet.
+
+The administrator can add templates: packages made by `mdb pack`, in the folder `templates` of the data
+folder of the server. The name of the file is the name of the template (lowercase letters, digits, `-`,
+`_`), and it cannot replace one of MdBind. The checksum in a package shows damage, not who made it: add only
+packages that you trust.
+
 ## The templates of MdBind
 
 They all need four subjects (the project, the powers of people, the powers of agents, and what is

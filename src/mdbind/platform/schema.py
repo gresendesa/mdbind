@@ -41,8 +41,10 @@ Version history:
   Projects whose layout declares such a type also list and search these
   artifacts, which 1.6 left out. Every 1.6 request is accepted unchanged.
 - 1.8 (SPR-2026-43, additive): the ``id_format`` of a layout may contain
-  ``{year}-{month}``, for IDs such as ``B-2027-01-001``. Every 1.7 request is
-  accepted unchanged.
+  ``{year}-{month}``, for IDs such as ``B-2027-01-001``. New commands of the
+  server (:data:`SERVER_COMMANDS`) list and describe the templates, and preview
+  and create a project; new error type ``preview_required``. Every 1.7 request
+  is accepted unchanged.
 """
 
 from __future__ import annotations
@@ -458,6 +460,98 @@ COMMANDS: dict[str, dict[str, Any]] = {
     },
 }
 
+_TEMPLATE = {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$", "description": "Name of a template, from template.list."}
+_LANGUAGE = {"enum": ["en", "pt_br"], "default": "en", "description": "Language of the new memory."}
+_ARTICLES = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "required": ["text"],
+        "additionalProperties": False,
+        "properties": {
+            "text": {"type": "string", "description": "One rule, as one line of plain text."},
+            "items": {"type": "array", "items": {"type": "string"}, "description": "Numbered items (I, II) after the text."},
+            "paragraphs": {"type": "array", "items": {"type": "string"}, "description": "Paragraphs of the article."},
+            "change": {"enum": ["free", "process", "never"], "description": "How this article changes; default: as the stability says."},
+        },
+    },
+}
+_CLASS = {
+    "type": "object",
+    "required": ["class", "reason"],
+    "additionalProperties": False,
+    "properties": {"class": {"type": "string"}, "reason": {"type": "string"}},
+}
+_NEW_PROJECT = {
+    "project": {**_COMMON["project"], "description": "ID of the new project, such as 'my-project'."},
+    "template": _TEMPLATE,
+    "language": _LANGUAGE,
+    "name": {"type": "string", "minLength": 1, "maxLength": 200, "description": "Name of the project for people."},
+    "constitution": {
+        "type": "object",
+        "description": "What the person defined, as template.describe asks.",
+        "required": ["constituent"],
+        "additionalProperties": False,
+        "properties": {
+            "constituent": {"type": "string", "description": "Name of the person who grants the constitution."},
+            "choices": {"type": "object", "description": "origin, purpose, extension, stability -> one option each.",
+                        "additionalProperties": {"type": "string"}},
+            "based_on": {"type": "string", "description": "Project that the rules come from; only with the origin 'historical'."},
+            "articles": {"type": "object", "description": "Placeholder ID -> its articles. 'changes' has the rules of change.",
+                         "additionalProperties": _ARTICLES},
+            "immutable_confirmed": {"type": "boolean", "description": "The person confirmed twice that nothing can ever be corrected."},
+        },
+    },
+    "analysis": {
+        "type": "object",
+        "description": "Classification made by the AI, kept only when the person permits it.",
+        "required": ["practice", "ideology", "content", "permitted"],
+        "additionalProperties": False,
+        "properties": {"practice": _CLASS, "ideology": _CLASS, "content": _CLASS, "permitted": {"type": "boolean"}},
+    },
+    "settings": {"type": "object", "description": "Other settings of the template, from template.describe.",
+                 "additionalProperties": {"type": ["string", "integer"]}},
+}
+
+# 1.8: commands of the server, and not of one project. See mdbind.platform.projects.
+SERVER_COMMANDS: dict[str, dict[str, Any]] = {
+    "template.list": {
+        "mutating": False,
+        "description": "List the templates that a new project can start from.",
+        "parameters": {"type": "object", "additionalProperties": False, "properties": {}},
+    },
+    "template.describe": {
+        "mutating": False,
+        "description": "What the constitution of a new project must define with this template, and what each choice means.",
+        "parameters": {
+            "type": "object",
+            "required": ["template"],
+            "additionalProperties": False,
+            "properties": {"template": _TEMPLATE, "language": _LANGUAGE},
+        },
+    },
+    "project.preview": {
+        "mutating": False,
+        "description": "Build the complete constitution of a new project and return it with a code. Nothing is written.",
+        "parameters": {
+            "type": "object",
+            "required": ["project", "template", "name", "constitution"],
+            "additionalProperties": False,
+            "properties": _NEW_PROJECT,
+        },
+    },
+    "project.create": {
+        "mutating": True,
+        "description": "Create the project with exactly the text of the preview: the same parameters, and its code.",
+        "parameters": {
+            "type": "object",
+            "required": ["project", "template", "name", "constitution", "code"],
+            "additionalProperties": False,
+            "properties": {**_NEW_PROJECT, "code": {"type": "string", "minLength": 1, "maxLength": 100, "description": "data.code of the preview."}},
+        },
+    },
+}
+
 RESULT_ERROR_TYPES = (
     "invalid_request",
     "unknown_command",
@@ -477,6 +571,8 @@ RESULT_ERROR_TYPES = (
     "request_id_reused",
     # 1.5: size of a read
     "result_too_large",
+    # 1.8: creation of a project without the preview of the same text
+    "preview_required",
 )
 
 
@@ -490,15 +586,16 @@ def command_schema() -> dict[str, Any]:
     return {
         "version": COMMAND_SCHEMA_VERSION,
         "commands": copy.deepcopy(COMMANDS),
+        "server_commands": copy.deepcopy(SERVER_COMMANDS),
         "error_types": list(RESULT_ERROR_TYPES),
     }
 
 
-def validate_parameters(command: str, parameters: Mapping[str, Any]) -> None:
-    if command not in COMMANDS:
+def validate_parameters(command: str, parameters: Mapping[str, Any], commands: Mapping[str, Any] = COMMANDS) -> None:
+    if command not in commands:
         raise InvalidRequest(f"unknown command: {command}")
     try:
-        jsonschema.validate(dict(parameters), COMMANDS[command]["parameters"])
+        jsonschema.validate(dict(parameters), commands[command]["parameters"])
     except jsonschema.ValidationError as exc:
         location = "/".join(str(p) for p in exc.absolute_path) or "(root)"
         raise InvalidRequest(f"{location}: {exc.message}") from exc

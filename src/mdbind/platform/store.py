@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import re
+import shutil
+import tempfile
 from pathlib import Path
 from typing import Mapping, Sequence
 
@@ -82,25 +85,44 @@ class MemoryStore:
         *,
         layout: Mapping | None = None,
         files: Mapping[str, bytes] | None = None,
+        trailers: Mapping[str, str] | None = None,
+        timestamp: int | None = None,
     ) -> DulwichGitRepository:
+        """Create the project with its first commit. It appears only when it is complete."""
+
         path = self._project_path(project_id)
         if path.exists():
             raise ProjectExistsError(f"project already exists: {project_id}")
-        repo = DulwichGitRepository.init_bare(path, lock_timeout=self._lock_timeout)
         initial = dict(files or {})
         initial[LAYOUT_PATH] = yaml.safe_dump(
             dict(layout or DEFAULT_LAYOUT), sort_keys=False, allow_unicode=True
         ).encode()
-        commit = repo.create_commit(
-            CommitMutation(
-                parent_commit=None,
-                message=f"memory: create project {project_id}",
-                files=initial,
-                author=author,
+        temporary = self.data_dir / "tmp"
+        temporary.mkdir(parents=True, exist_ok=True)
+        work = Path(tempfile.mkdtemp(prefix=f"create-{project_id}-", dir=temporary))
+        try:
+            repo = DulwichGitRepository.init_bare(work / path.name, lock_timeout=self._lock_timeout)
+            commit = repo.create_commit(
+                CommitMutation(
+                    parent_commit=None,
+                    message=f"memory: create project {project_id}",
+                    files=initial,
+                    author=author,
+                    trailers=dict(trailers or {}),
+                    timestamp=timestamp,
+                )
             )
-        )
-        repo.compare_and_swap_ref(MAIN_REF, None, commit)
-        return repo
+            repo.compare_and_swap_ref(MAIN_REF, None, commit)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.rename(work / path.name, path)  # fails if another creation finished first
+            except OSError as exc:
+                if path.exists():
+                    raise ProjectExistsError(f"project already exists: {project_id}") from exc
+                raise
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        return self.open_project(project_id)
 
     def open_project(self, project_id: str) -> DulwichGitRepository:
         path = self._project_path(project_id)

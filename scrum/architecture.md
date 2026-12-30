@@ -21,6 +21,24 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-30 - Projects created on the server from a template
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-43 (T05) / B-084.
+- Change: `platform/projects.py` (new) lists and describes templates, builds the preview, and creates.
+  Nothing is stored between the two steps: the code is an HMAC of the files, the project, and the
+  email of the author, with a key of the process. `MemoryStore.create_project` now builds the
+  repository in `<data>/tmp` and renames it when complete, so two creations cannot mix and
+  nobody sees half a project. Templates run in the sandbox of Jinja, also in `mdb init`.
+- Contract impact: Command schema 1.8 (not released yet), additive: `server_commands` in `/v1/schema`
+  (`template.list`, `template.describe`, `project.preview`, `project.create`) and the error
+  `preview_required` (409). New routes `/v1/templates` and `/v1/project-previews`; `POST /v1/projects`
+  accepts `template`, and without it works as before. Trailers `Mdb-Template` and `Mdb-Content` in
+  the first commit. New optional folder `<data>/templates`.
+- Flow impact: previews and creations run one at a time. The whole memory is validated before the
+  first commit. MCP does not have these commands until T07.
+
 ### 2026-12-30 - Contract of the constitution
 
 - `src/mdbind/constitution.py` reads the `constitution.yaml` of a template (what must be defined),

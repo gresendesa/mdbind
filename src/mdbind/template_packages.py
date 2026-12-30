@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, Iterator
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 
-from jinja2 import Environment, FileSystemLoader, StrictUndefined, TemplateError
+from jinja2 import FileSystemLoader, StrictUndefined, TemplateError
+from jinja2.sandbox import SandboxedEnvironment
 import yaml
 
 from mdbind import constitution as law
@@ -425,18 +427,45 @@ def _load_dashboard(root: Path, package: TemplatePackage) -> TemplateDashboard |
 def read_template_dashboard(source: Path) -> TemplateDashboard:
     """Adapter and layout of a template: a signed package, or the folder of a template of MdBind."""
 
-    source = source.resolve()
-    if source.is_dir():
-        dashboard = _load_dashboard(source, _read_manifest(source))
-    else:
-        with TemporaryDirectory() as tmp:
-            extracted = Path(tmp)
-            package = _extract_package(source, extracted)
-            _verify_checksum_signature(extracted)
-            dashboard = _load_dashboard(extracted, package)
+    with open_template(source) as (root, package):
+        dashboard = _load_dashboard(root, package)
     if dashboard is None:
         raise TemplatePackageError("This template has no dashboard adapter.")
     return dashboard
+
+
+@contextmanager
+def open_template(source: Path) -> Iterator[tuple[Path, TemplatePackage]]:
+    """The files and the manifest of a signed package, or of the folder of a template of MdBind."""
+
+    source = source.resolve()
+    if source.is_dir():
+        yield source, _read_manifest(source)
+        return
+    with TemporaryDirectory() as tmp:
+        extracted = Path(tmp)
+        package = _extract_package(source, extracted)
+        _verify_checksum_signature(extracted)
+        yield extracted, package
+
+
+def render_memory(root: Path, package: TemplatePackage, context: dict[str, Any], *, lang: str) -> dict[str, bytes]:
+    """The files of a new memory, by their path inside it, without the constitution."""
+
+    folder = Path(package.memory_root or "scrum")
+    files: dict[str, bytes] = {}
+    for file in _render_package_files(root, package, context, lang=lang):
+        try:
+            name = file.path.relative_to(folder)
+        except ValueError:
+            raise TemplatePackageError(f"The file '{file.path.as_posix()}' is outside the folder of the memory.") from None
+        content = file.content if not file.content or file.content.endswith("\n") else file.content + "\n"
+        files[name.as_posix()] = content.encode("utf-8")
+    dashboard = _load_dashboard(root, package)
+    if dashboard is not None:
+        files[".mdb/memory.yaml"] = dashboard.layout
+        files[".mdb/dashboard/adapter.yaml"] = dashboard.adapter
+    return files
 
 
 def pack_template_package(
@@ -816,7 +845,7 @@ def _render_package_files(
         "Historical records must be marked obsolete instead of deleted.",
     ])
 
-    environment = Environment(
+    environment = SandboxedEnvironment(
         loader=FileSystemLoader(root),
         undefined=StrictUndefined,
         autoescape=False,

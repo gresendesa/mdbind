@@ -7,7 +7,10 @@ Routes (JSON under ``/v1``):
 
 - ``GET  /v1/health``: liveness, server version, mode (no authentication);
 - ``GET  /v1/schema``: the command schema document;
-- ``GET  /v1/projects`` / ``POST /v1/projects``: list / create projects;
+- ``GET  /v1/projects`` / ``POST /v1/projects``: list / create projects. With
+  ``template`` in the body, the creation follows a preview (B-084);
+- ``GET  /v1/templates`` / ``GET /v1/templates/{template}?language=``: what a project can start from;
+- ``POST /v1/project-previews``: the constitution of a new project, before it is created;
 - ``POST /v1/projects/{project}/commands/{command}``: one generic dispatcher
   for every entry of :data:`mdbind.platform.schema.COMMANDS`. The body holds the
   command parameters; the response body is always the command envelope.
@@ -62,6 +65,7 @@ from .commands import CommandError, CommandRequest, CommandResult, ValidationRep
 from .git import NotFoundError, Signature
 from .members import MemberStore
 from .projection_sqlite import ProjectionRegistry
+from .projects import ProjectCreator
 from .remote_sync import RemoteSync
 from .schema import COMMANDS, InvalidRequest, command_schema, validate_parameters
 from .service import MemoryCommandService
@@ -101,6 +105,7 @@ STATUS_BY_ERROR: dict[str | None, int] = {
     "queue_full": 503,
     "ref_locked": 503,
     "retry_exhausted": 503,
+    "preview_required": 409,
 }
 
 class ServerConfigError(ValueError):
@@ -261,6 +266,7 @@ class MemoryServer:
         self.service = service
         self.store = service.store
         self.writes = WriteQueue(config.write_queue_limit)
+        self.creator = ProjectCreator(self.store, clock=service.clock, errors_for_tree=service.validator.errors_for_tree)
         self.tickets = TicketSigner()
         self._snapshot_limiter: anyio.CapacityLimiter | None = None
         self._snapshots_running = 0
@@ -271,6 +277,9 @@ class MemoryServer:
             Route("/v1/schema", self.schema, methods=["GET"]),
             Route("/v1/projects", self.list_projects, methods=["GET"]),
             Route("/v1/projects", self.create_project, methods=["POST"]),
+            Route("/v1/project-previews", self.preview_project, methods=["POST"]),
+            Route("/v1/templates", self.templates, methods=["GET"]),
+            Route("/v1/templates/{template}", self.templates, methods=["GET"]),
             Route("/v1/projects/{project}/commands/{command}", self.command, methods=["POST"]),
             Route("/v1/projects/{project}/snapshots/{commit}", self.snapshot, methods=["GET"]),
         ]
@@ -409,6 +418,17 @@ class MemoryServer:
         except WriteQueueFull as exc:
             return _envelope(request.name, project=project, author=request.author, error=(exc.error_type, str(exc)))
 
+    async def run_server_command(self, name: str, parameters: Mapping[str, Any], caller: Caller) -> CommandResult:
+        """Execute a command of the server for any transport. Previews and creations wait for each other."""
+
+        execute = functools.partial(self.creator.execute, name, parameters, caller.author)
+        if name not in ("project.preview", "project.create"):
+            return await run_in_threadpool(execute)
+        try:
+            return await self.writes.run("(new projects)", execute)
+        except WriteQueueFull as exc:
+            return _envelope(name, author=caller.author, error=(exc.error_type, str(exc)))
+
     async def _run_snapshot(self, work):
         """Run ``work`` in one of the few threads reserved for snapshots."""
 
@@ -498,6 +518,8 @@ class MemoryServer:
         try:
             author = self._author(request)
             body = await self._body(request)
+            if "template" in body:
+                return _respond(await self.run_server_command("project.create", body, Caller(author)))
             unknown = sorted(set(body) - {"project", "layout"})
             if unknown:
                 raise _Reject("invalid_request", f"unknown fields: {unknown}")
@@ -522,6 +544,22 @@ class MemoryServer:
             "project.create", project=project, author=author, new_commit=commit,
             affected=(".mdb/memory.yaml",), data={"project": project, "commit": commit},
         ))
+
+    async def preview_project(self, request: Request) -> Response:
+        try:
+            caller = self.authenticate(request.headers)
+            body = await self._body(request)
+        except _Reject as exc:
+            return _respond(_envelope("project.preview", error=(exc.error_type, exc.detail)))
+        return _respond(await self.run_server_command("project.preview", body, caller))
+
+    async def templates(self, request: Request) -> Response:
+        name = "template.describe" if "template" in request.path_params else "template.list"
+        try:
+            caller = self.authenticate(request.headers)
+        except _Reject as exc:
+            return _respond(_envelope(name, error=(exc.error_type, exc.detail)))
+        return _respond(await self.run_server_command(name, {**request.query_params, **request.path_params}, caller))
 
     async def command(self, request: Request) -> Response:
         name = request.path_params["command"]

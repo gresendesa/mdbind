@@ -24,5 +24,5 @@ tags: [rules, llm]
 * Respect the limits of work in progress in `wip_limits`, in `BOARD.md`, when there are any.
 * Document architectural decisions in `decisions.md`.
 * Log retrospectively any bugs, issues, or lessons in `lessons.md`.
-* The agent must locate and verify the workspace canary secret phrase to guarantee awareness of the project memory before proceeding.
-* Validate workspace state with `mdb validate` after any major memory changes.
+{% if not on_server|default(false) %}* The agent must locate and verify the workspace canary secret phrase to guarantee awareness of the project memory before proceeding.
+{% endif %}* Validate workspace state with `mdb validate` after any major memory changes.

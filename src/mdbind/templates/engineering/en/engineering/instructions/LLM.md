@@ -23,5 +23,5 @@ tags: [rules, llm]
 * Design decisions are written as Architecture Decision Records (ADRs) under `adr/`.
 * Proposals are written as RFC documents under `rfcs/`.
 * Keep the `ADR.md` index file synchronized with all active decisions.
-* The agent must locate and verify the workspace canary secret phrase to guarantee awareness of the project memory before proceeding.
-* Validate workspace state with `mdb validate` after any major memory changes.
+{% if not on_server|default(false) %}* The agent must locate and verify the workspace canary secret phrase to guarantee awareness of the project memory before proceeding.
+{% endif %}* Validate workspace state with `mdb validate` after any major memory changes.

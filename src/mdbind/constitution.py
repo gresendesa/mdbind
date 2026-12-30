@@ -67,6 +67,36 @@ CHOICES: dict[str, dict[str, Any]] = {
         },
     },
 }
+# What the AI classifies by itself, with the permission of the person (DEC-025).
+ANALYSIS: dict[str, dict[str, Any]] = {
+    "practice": {
+        "ask": {"en": "Does the practice follow the text?", "pt_br": "A prática segue o texto?"},
+        "options": {
+            "normative": {"en": ("normative", "the practice follows the text"), "pt_br": ("normativa", "a prática segue o texto")},
+            "nominal": {"en": ("nominal", "the text is ahead of the practice"), "pt_br": ("nominal", "o texto está à frente da prática")},
+            "semantic": {"en": ("semantic", "the text only confirms the power of who already has it"),
+                         "pt_br": ("semântica", "o texto só confirma o poder de quem já o tem")},
+        },
+    },
+    "ideology": {
+        "ask": {"en": "Does it follow one idea or several?", "pt_br": "Segue uma só ideia ou várias?"},
+        "options": {
+            "orthodox": {"en": ("orthodox", "it follows one idea"), "pt_br": ("ortodoxa", "segue uma só ideia")},
+            "eclectic": {"en": ("eclectic", "it combines different ideas"), "pt_br": ("eclética", "combina ideias diferentes")},
+        },
+    },
+    "content": {
+        "ask": {"en": "Are all the rules about the essential?", "pt_br": "Todas as regras tratam do essencial?"},
+        "options": {
+            "material": {"en": ("material", "the rules are about purpose, power, and limits"),
+                         "pt_br": ("material", "as regras tratam de finalidade, poder e limites")},
+            "formal": {"en": ("formal", "it also has rules that could be in another document"),
+                       "pt_br": ("formal", "tem também regras que poderiam estar em outro documento")},
+        },
+    },
+}
+ANALYSIS_FILE = "constitution-analysis.md"
+
 # How an article changes: like any text, through the process of the constitution, or never.
 _CHANGE = {"flexible": "free", "semi_rigid": "process", "rigid": "process", "super_rigid": "process", "immutable": "never"}
 
@@ -79,9 +109,11 @@ _CHANGES_DESCRIPTION = {
 _WORDS = {
     "en": {"heading": "Constitution", "grant": "{who}, constituent of this project, grants this constitution.",
            "manual": "How this memory works:", "title": "Title", "article": "Article {n}", "sole": "Sole paragraph.",
+           "analysis": "Analysis made by the AI",
            "and": "and", "undefined": "To be defined:", "that": "the constituent"},
     "pt_br": {"heading": "Constituição", "grant": "{who}, constituinte deste projeto, outorga esta constituição.",
               "manual": "Como esta memória funciona:", "title": "Título", "article": "Art. {n}", "sole": "Parágrafo único.",
+              "analysis": "Análise feita pela IA",
               "and": "e", "undefined": "A definir:", "that": "a pessoa constituinte"},
 }
 
@@ -191,6 +223,11 @@ def describe(contract: Contract, lang: str) -> dict[str, Any]:
         "placeholders": [
             {"id": p.id, "title": p.title[lang], "description": p.description[lang], "required": p.required}
             for p in contract.placeholders
+        ],
+        "analysis": [
+            {"id": name, "about": part["ask"][lang],
+             "options": [{"id": key, "name": text[lang][0], "meaning": text[lang][1]} for key, text in part["options"].items()]}
+            for name, part in ANALYSIS.items()
         ],
     }
 
@@ -343,8 +380,12 @@ def _block(fields: Mapping[str, Any]) -> str:
     return f"```yaml\n{yaml.safe_dump(dict(fields), sort_keys=False, allow_unicode=True, width=1000)}```"
 
 
-def render(contract: Contract, values: Mapping[str, Any], *, project_name: str, lang: str, today: str, draft: bool = False) -> str:
-    """The complete constitution. With ``draft``, what is missing is marked as to be defined."""
+def render(contract: Contract, values: Mapping[str, Any], *, project_name: str, lang: str, today: str,
+           draft: bool = False, analysis: bool = False) -> str:
+    """The complete constitution. With ``draft``, what is missing is marked as to be defined.
+
+    ``analysis`` adds the link to the file of :func:`render_analysis`.
+    """
 
     problems = check_values(contract, values, draft=draft)
     if problem := text_problem(project_name):
@@ -365,6 +406,8 @@ def render(contract: Contract, values: Mapping[str, Any], *, project_name: str, 
     out = [f"# {head['title']}", _block({k: v for k, v in head.items() if v is not None})]
     out.append(f"*{words['grant'].format(who=who)}*" if who else f"*{words['undefined']} {words['that']}.*")
     out.append(f"{words['manual']} [@ref: {contract.manual.split('#')[0]}]({contract.manual}).")
+    if analysis:
+        out.append(f"{words['analysis']}: [@ref: {ANALYSIS_FILE}]({ANALYSIS_FILE}#constitution-analysis).")
     open_choices = [CHOICES[name]["ask"][lang] for name in CHOICES if not choices.get(name)]
     if open_choices:
         out.append(f"*{words['undefined']} {' '.join(open_choices)}*")
@@ -389,6 +432,45 @@ def render(contract: Contract, values: Mapping[str, Any], *, project_name: str, 
                 fields["change"] = article.get("change") or _CHANGE[choices["stability"]]
             out.append(_block(fields))
             out += _article(article, words, lang)
+    return "\n\n".join(out) + "\n"
+
+
+def check_analysis(analysis: Any) -> list[str]:
+    """Every problem of the classification made by the AI."""
+
+    if not isinstance(analysis, dict) or set(analysis) != {*ANALYSIS, "permitted"}:
+        return [f"analysis must have: {', '.join(ANALYSIS)}, permitted"]
+    problems = []
+    if analysis["permitted"] is not True:
+        problems.append("analysis.permitted must be true: the person must allow the project to keep it")
+    for name, part in ANALYSIS.items():
+        given = analysis[name]
+        if not isinstance(given, dict) or set(given) != {"class", "reason"}:
+            problems.append(f"analysis.{name} must have a class and a reason")
+            continue
+        if not isinstance(given["class"], str) or given["class"] not in part["options"]:
+            problems.append(f"analysis.{name}.class must be one of: {', '.join(part['options'])}")
+        if problem := text_problem(given["reason"]):
+            problems.append(f"analysis.{name}.reason {problem}")
+    return problems
+
+
+def render_analysis(analysis: Mapping[str, Any], *, lang: str, today: str) -> str:
+    """The file with the first analysis: a forecast, because a new project has no practice yet."""
+
+    if problems := check_analysis(analysis):
+        raise ConstitutionError(problems)
+    title = _WORDS[lang]["analysis"]
+    head = {"section": "constitution-analysis", "title": title, "status": "active", "created_at": today, "written_by": "ai",
+            "forecast": True, **{name: analysis[name]["class"] for name in ANALYSIS}}
+    note = {
+        "en": "Only the AI writes this text. It is a forecast: the project is new, and there is no practice yet.",
+        "pt_br": "Só a IA escreve este texto. É uma previsão: o projeto é novo e ainda não há prática.",
+    }[lang]
+    out = [f"# {title}", _block(head), note]
+    for name, part in ANALYSIS.items():
+        out.append(f"## {part['ask'][lang]}")
+        out.append(f"**{part['options'][analysis[name]['class']][lang][0].capitalize()}.** {analysis[name]['reason'].strip()}")
     return "\n\n".join(out) + "\n"
 
 
