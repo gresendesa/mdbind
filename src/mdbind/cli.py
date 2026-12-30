@@ -2289,6 +2289,8 @@ token_app = typer.Typer(help="Manage team-mode API tokens (stored hashed in DATA
 serve_app.add_typer(token_app, name="token")
 member_app = typer.Typer(help="Manage who may sign in with OAuth (DATA/members.yaml).")
 serve_app.add_typer(member_app, name="member")
+creator_app = typer.Typer(help="Who created each project on the server, and may write to it because of that.")
+serve_app.add_typer(creator_app, name="creator")
 remote_app = typer.Typer(
     help="Publish project memories to remote Git repositories. (To connect mdb to a server: mdb remote.)"
 )
@@ -2324,6 +2326,9 @@ def serve(
         None, "--dashboard-client-id",
         help="Client of the OAuth provider that lets members enter the dashboard with their account (needs --oauth-issuer).",
     ),
+    member_projects: int = typer.Option(
+        20, "--member-projects", min=0, help="How many projects each member who signs in with OAuth may create."
+    ),
 ):
     """Start the Memory Server: HTTP/JSON API under /v1."""
 
@@ -2356,7 +2361,7 @@ def serve(
     config = ServerConfig(
         data_dir=data.resolve(), host=host, port=port, team=team,
         max_body=max_body or DEFAULT_MAX_BODY, public_url=public_url, oauth_issuer=oauth_issuer,
-        dashboard=dashboard, dashboard_client_id=dashboard_client_id, **kwargs,
+        dashboard=dashboard, dashboard_client_id=dashboard_client_id, member_projects=member_projects, **kwargs,
     )
     config.data_dir.mkdir(parents=True, exist_ok=True)
     try:
@@ -2463,7 +2468,7 @@ def member_add(
         typer.echo(_json_dumps(record.to_dict(), indent=2))
         return
     typer.echo(f"Member {record.id}: {record.name} <{record.email}>")
-    typer.echo("Reads every project; to write, give the role mdbind:write:PROJECT at the provider.", err=True)
+    typer.echo("Reads every project; to write, give the role mdbind:write:PROJECT at the provider, and to create projects, mdbind:create-project.", err=True)
 
 
 @member_app.command("list")
@@ -2501,6 +2506,46 @@ def member_remove(
         typer.echo(f"Error: {exc.args[0]}", err=True)
         raise typer.Exit(code=1)
     typer.echo(f"Removed {record.id} ({record.name} <{record.email}>)")
+
+
+@creator_app.command("list")
+def creator_list(
+    data: Path = _DATA_OPTION,
+    json_output: bool = typer.Option(False, "--json", help="Output JSON."),
+):
+    """List the projects and who created each one, when the server knows it."""
+
+    from mdbind.platform.store import MemoryStore
+
+    store = MemoryStore(data)
+    found = [{"project": p, "creator": store.creator(p)} for p in store.list_projects()]
+    if json_output:
+        typer.echo(_json_dumps({"projects": found}, indent=2))
+        return
+    if not found:
+        typer.echo("No projects.")
+    for item in found:
+        who = item["creator"]
+        typer.echo(f"{item['project']}  " + (f"{who['id']}  {who.get('name', '')}  {who.get('created', '')}" if who else "-"))
+
+
+@creator_app.command("remove")
+def creator_remove(
+    project: str = typer.Argument(..., help="Project ID."),
+    data: Path = _DATA_OPTION,
+):
+    """Stop giving the creator the permission to write. The project and its history do not change."""
+
+    from mdbind.platform.store import MemoryStore
+
+    store = MemoryStore(data)
+    if project not in store.list_projects():
+        typer.echo(f"Error: unknown project: {project}", err=True)
+        raise typer.Exit(code=1)
+    if not store.forget_creator(project):
+        typer.echo(f"The server keeps no creator of {project}.")
+        return
+    typer.echo(f"Removed the creator of {project}. A role mdbind:write:{project} at the provider still lets a member write.")
 
 
 _REMOTE_PROJECT = typer.Option(..., "--project", help="Project ID.")

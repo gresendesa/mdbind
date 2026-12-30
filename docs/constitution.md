@@ -89,6 +89,9 @@ preview gives a new code. The same request repeated after a lost answer returns 
 `class` and a `reason`), only with `permitted: true`, after the person allows it. It is kept in
 `constitution-analysis.md` as a forecast, because a new project has no practice yet.
 
+With OAuth, the member needs the role `mdbind:create-project` ([docs/oauth-setup.md](oauth-setup.md#members-who-create-projects)),
+and creates through the MCP tools `template_list`, `template_describe`, `project_preview`, and `project_create`.
+
 The administrator can add templates: packages made by `mdb pack`, in the folder `templates` of the data
 folder of the server. The name of the file is the name of the template (lowercase letters, digits, `-`,
 `_`), and it cannot replace one of MdBind. The checksum in a package shows damage, not who made it: add only

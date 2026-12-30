@@ -4,7 +4,7 @@ Mounted at ``/mcp`` on the same Starlette application as the HTTP/JSON API,
 using the official MCP Python SDK (``mdbind[server]`` extra): low-level server,
 streamable HTTP, stateless mode, JSON responses.
 
-Tools are **generated from** :data:`mdbind.platform.schema.COMMANDS`: one tool
+Tools are **generated from** :data:`mdbind.platform.schema.COMMANDS` and ``SERVER_COMMANDS``: one tool
 per command, named with underscores (``artifact.create`` -> ``artifact_create``)
 and using the command parameter schema as ``inputSchema``. The adapter adds
 ``project_list`` and agent-oriented guidance to the descriptions; it defines no
@@ -39,7 +39,7 @@ from starlette.responses import Response
 
 from .auth import Rejected, bearer_value
 from .commands import CommandError, CommandResult, ValidationReport
-from .schema import COMMANDS, COMMAND_SCHEMA_VERSION
+from .schema import COMMANDS, COMMAND_SCHEMA_VERSION, SERVER_COMMANDS
 
 if TYPE_CHECKING:  # pragma: no cover
     from .server import MemoryServer
@@ -143,6 +143,15 @@ _GUIDANCE: dict[str, str] = {
         "write there, use another directory outside the repository. The copy never changes by itself: "
         "call again for a newer version. If the link expired (HTTP 401), call again."
     ),
+    "template.list": "Use first when a person asks for a new project; 'may_create' says whether their account may create one.",
+    "template.describe": "Use to learn what to ask the person. Never invent an answer.",
+    "project.preview": (
+        "Show data.constitution to the person, complete and unchanged, and wait for an explicit yes before project_create."
+    ),
+    "project.create": (
+        "Use only after the person read the constitution of the preview and said yes. On error.type 'preview_required', "
+        "preview again, show the text again, and wait for a new yes."
+    ),
 }
 
 
@@ -171,7 +180,7 @@ def build_tools() -> list[types.Tool]:
                 open_world_hint=False,
             ),
         )
-        for command, spec in COMMANDS.items()
+        for command, spec in {**COMMANDS, **SERVER_COMMANDS}.items()
     ]
     tools.append(
         types.Tool(
@@ -184,7 +193,7 @@ def build_tools() -> list[types.Tool]:
     return tools
 
 
-COMMAND_BY_TOOL = {tool_name(c): c for c in COMMANDS}
+COMMAND_BY_TOOL = {tool_name(c): c for c in (*COMMANDS, *SERVER_COMMANDS)}
 
 
 def _failure(command: str, project: str | None, error_type: str, detail: str) -> CommandResult:
@@ -310,6 +319,8 @@ class McpAdapter:
             return self._tool_result(ok)
         if name not in COMMAND_BY_TOOL:
             return self._tool_result(_failure(name, project, "unknown_command", f"unknown tool: {name}"))
+        if command in SERVER_COMMANDS:
+            return self._tool_result(await self.memory.run_server_command(command, arguments, caller))
         return self._tool_result(await self.memory.run_command(command, arguments, caller, ctx.request))
 
 

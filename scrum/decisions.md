@@ -7,7 +7,7 @@ record_type: decision-log
 status: active
 owner: gresendesa
 created: "2026-04-08"
-last_updated: "2026-12-29"
+last_updated: "2026-12-30"
 ```
 
 [@ref: architecture log](architecture.md#project-architecture)
@@ -15,7 +15,7 @@ last_updated: "2026-12-29"
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-12-29
+Last updated: 2026-12-30
 
 ## Purpose
 
@@ -33,6 +33,26 @@ Record the history of decisions about memory architecture and process governance
 - Future review:
 
 ## History
+
+---
+
+- ID: DEC-026
+- Date: 2026-12-30
+- Status: approved
+- Context: B-084. DEC-019 (item 5) says that a member writes only to the projects for which the provider
+  gives the role. The PO approved an exception in the planning of SPR-2026-43.
+- Decision:
+  1. Creating a project needs the role `mdbind:create-project` at the provider. A role to write does not
+     include it. Bearer tokens and local mode create as before.
+  2. Whoever creates a project may write to it, without a role. The permission follows the member, and
+     ends when the member or the record of the creator is removed.
+  3. The record stays in the folder of the project on the server, and not in the memory: it disappears
+     with the project, and does not go to copies.
+  4. Each member may create 20 projects, a number that the administrator can change. Confirmed
+     by the PO.
+- Impact: Changes item 5 of DEC-019 only for the creator.
+- Files affected: `scrum/backlog/B-084.md`, `scrum/architecture.md`, `docs/oauth-setup.md`.
+- Future review: Permission to manage projects without the provider, if it is needed.
 
 ---
 

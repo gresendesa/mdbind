@@ -19,7 +19,7 @@ from mcp.client.streamable_http import streamable_http_client  # noqa: E402
 
 from mdbind.platform.git import Signature  # noqa: E402
 from mdbind.platform.mcp_adapter import INSTRUCTIONS, build_tools, tool_name  # noqa: E402
-from mdbind.platform.schema import COMMANDS  # noqa: E402
+from mdbind.platform.schema import COMMANDS, SERVER_COMMANDS  # noqa: E402
 from mdbind.platform.server import MemoryServer, ServerConfig  # noqa: E402
 from mdbind.platform.store import MAIN_REF  # noqa: E402
 from mdbind.platform.tokens import TokenStore  # noqa: E402
@@ -92,8 +92,8 @@ def local(tmp_path):
 
 def test_tools_are_generated_from_commands():
     tools = {t.name: t for t in build_tools()}
-    assert set(tools) == {tool_name(c) for c in COMMANDS} | {"project_list"}
-    for command, spec in COMMANDS.items():
+    assert set(tools) == {tool_name(c) for c in (*COMMANDS, *SERVER_COMMANDS)} | {"project_list"}
+    for command, spec in {**COMMANDS, **SERVER_COMMANDS}.items():
         tool = tools[tool_name(command)]
         assert "." not in tool.name
         assert tool.input_schema == spec["parameters"]

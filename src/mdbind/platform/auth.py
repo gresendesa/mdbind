@@ -29,6 +29,7 @@ _AUTHOR = re.compile(r"^\s*([^<>]+?)\s*<([^<>]*)>\s*$")
 
 HTTP_STATUS = {"unauthorized": 401, "forbidden": 403, "invalid_request": 400}
 WRITE_ROLE = "mdbind:write:"  # followed by the exact project ID
+CREATE_ROLE = "mdbind:create-project"
 
 
 class Rejected(Exception):
@@ -57,6 +58,9 @@ class Caller:
 
     def may_write(self, project: str) -> bool:
         return self.roles is None or WRITE_ROLE + project in self.roles
+
+    def may_create(self) -> bool:
+        return self.roles is None or CREATE_ROLE in self.roles
 
 
 def bearer_value(headers: Mapping[str, str]) -> str | None:

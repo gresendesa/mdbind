@@ -6,7 +6,7 @@ to `/mcp` by signing in with their own account, without a token to copy.
 - An external provider does the sign-in. The Memory Server only checks the tokens.
 - Only the people in the member list enter.
 - **A member reads every project of the server.** To write to a project, the member
-  needs its role. Keep projects that some members must not read on another server.
+  needs its role, or must have created it. Keep projects that some members must not read on another server.
 - The bearer tokens of `mdb serve token` keep working, also at `/mcp`, and write to
   every project. `mdb` and `/v1` accept only them.
 
@@ -40,7 +40,8 @@ verified emails:
    the access token and not to the ID token.
 3. **Roles.** In the client, create one role for each project:
    `mdbind:write:<project>`, with the exact project ID. There are no wildcards.
-   Give them to users or groups.
+   Give them to users or groups. The role `mdbind:create-project`, optional, lets a member
+   create projects.
 4. **Roles in the token.** In the same dedicated scope, add a mapper of type *User
    Client Role*: this client, token claim name `roles`, multivalued, type String,
    added to the access token only.
@@ -61,6 +62,17 @@ mdb serve --data ~/.mdb-server --team \
   character. If it is wrong, the log says so at the start.
 - The first sign-in ties the member to that account. Another account with the same
   email is refused. If the person changes accounts, remove and add the member again.
+
+### Members who create projects
+
+- With the role `mdbind:create-project`, a member creates projects from a template. A role to write
+  does not include it.
+- Whoever creates a project may write to it at once, without a role, and also after losing the role
+  to create. Other members need `mdbind:write:<project>`.
+- Each member may create 20 projects; `--member-projects` changes it. Only projects that exist and still
+  have their creator count. Bearer tokens have no limit, as they already write to every project.
+- `mdb serve creator list --data DIR` shows who created each project. The record stays on the server, and not
+  in the memory, so an exported or cloned project has no creator.
 
 ## 4. Connect Claude
 
@@ -99,6 +111,8 @@ Signing out ends it in the dashboard, not at the provider.
 | Remove a person | `mdb serve member remove mem-... --data DIR` | in the next request, with open downloads |
 | End open sessions of the dashboard | remove the member, or revoke the token | in the next request |
 | Stop writes to a project | remove the role at the provider | when the token is renewed (Keycloak: up to 5 minutes) |
+| Stop writes of who created the project | `mdb serve creator remove PROJECT --data DIR`, and the role if there is one | in the next request |
+| Stop the creation of projects | remove the role `mdbind:create-project` at the provider | when the token is renewed |
 
 Disabling the account only at the provider lets its last token work until it expires, and an
 open session of the dashboard for up to 8 hours. Remove the member too.

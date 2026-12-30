@@ -9,6 +9,7 @@ import yaml
 from starlette.testclient import TestClient
 
 from mdbind.cli import locate_templates_dir
+from mdbind.platform.auth import Caller
 from mdbind.platform.git import Signature
 from mdbind.platform.projects import ProjectCreator
 from mdbind.platform.server import MemoryServer, ServerConfig
@@ -237,7 +238,7 @@ def test_the_routes_ask_for_a_token_in_team_mode(tmp_path):
 def test_the_text_of_one_day_is_not_created_in_the_next(tmp_path):
     now = [1_800_000_000.0]
     creator = ProjectCreator(MemoryStore(tmp_path), clock=lambda: now[0], errors_for_tree=lambda files: ())
-    who = Signature("Ana", "ana@example.com")
+    who = Caller(Signature("Ana", "ana@example.com"))
     code = creator.execute("project.preview", NEW, who).data["code"]
     now[0] += 86_400
     assert creator.execute("project.create", {**NEW, "code": code}, who).error.type == "preview_required"

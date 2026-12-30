@@ -21,6 +21,19 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-30 - Who creates projects, and what the creator may do
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-43 (T06) / B-084, DEC-026.
+- Change: `Caller.may_create` reads the role `mdbind:create-project`. `MemoryStore` keeps the creator in
+  `<project>.git/mdbind-creator.json`, written before the project appears. `MemoryServer._may_write`
+  accepts the role of the project or its creator, by the ID of the member. `ProjectCreator` checks the role
+  and the limit in the preview and again in the creation.
+- Contract impact: The four server commands are also MCP tools (the conversation is T07). `may_create` in
+  `template.list`. New option `--member-projects` and commands `mdb serve creator list` and `remove`.
+- Flow impact: a write reads one small file more, only when the role of the project is missing.
+
 ### 2026-12-30 - Projects created on the server from a template
 
 - Status: active
@@ -37,7 +50,7 @@ Record relevant changes to components, contracts, and flows.
   accepts `template`, and without it works as before. Trailers `Mdb-Template` and `Mdb-Content` in
   the first commit. New optional folder `<data>/templates`.
 - Flow impact: previews and creations run one at a time. The whole memory is validated before the
-  first commit. MCP does not have these commands until T07.
+  first commit.
 
 ### 2026-12-30 - Contract of the constitution
 

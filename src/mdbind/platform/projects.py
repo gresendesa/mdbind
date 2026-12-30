@@ -8,6 +8,9 @@ a signature of the files, made with a key that exists only in this process.
 
 The server cannot know whether a person read the text; the agent is told to show it and wait.
 
+A member needs the role :data:`~mdbind.platform.auth.CREATE_ROLE`, and has a limit of projects.
+Whoever creates a project may write to it; the store keeps who it was.
+
 Templates are those of MdBind and the signed packages (``*.zip``) that the administrator puts in
 ``<data>/templates``. A caller names a template and never gives an address.
 """
@@ -29,6 +32,7 @@ from mdbind import constitution as law
 from mdbind.template_packages import TemplatePackage, TemplatePackageError, open_template, render_memory
 from mdbind.templates import TemplateRenderError
 
+from .auth import CREATE_ROLE, Caller
 from .commands import CommandError, CommandResult, ValidationReport
 from .git import Signature
 from .schema import SERVER_COMMANDS, InvalidRequest, validate_parameters
@@ -42,6 +46,7 @@ _BUILT_IN = Path(__file__).resolve().parents[1] / "templates"
 _NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,62}")
 _FIXED = ("project_name", "owner")  # variables with a parameter of their own
 MAX_VALUE = 200
+DEFAULT_MEMBER_PROJECTS = 20
 
 
 class _Refused(Exception):
@@ -54,25 +59,27 @@ class ProjectCreator:
     """Runs the commands that act on the server, and not on one project."""
 
     def __init__(
-        self, store: MemoryStore, *, clock: Callable[[], float], errors_for_tree: Callable[[Mapping[str, bytes]], Iterable[str]]
+        self, store: MemoryStore, *, clock: Callable[[], float], errors_for_tree: Callable[[Mapping[str, bytes]], Iterable[str]],
+        member_projects: int = DEFAULT_MEMBER_PROJECTS,
     ) -> None:
         self.store = store
+        self.member_projects = member_projects
         self._clock = clock
         self._errors_for_tree = errors_for_tree
         self._key = secrets.token_bytes(32)
 
-    def execute(self, name: str, parameters: Mapping[str, Any], author: Signature) -> CommandResult:
+    def execute(self, name: str, parameters: Mapping[str, Any], caller: Caller) -> CommandResult:
         params = dict(parameters)
         project = params.get("project") if isinstance(params.get("project"), str) else None
         work = {"template.list": self._list, "template.describe": self._describe,
                 "project.preview": self._preview, "project.create": self._create}
-        writes = name == "project.create"
+        writes, author = name == "project.create", caller.author
         try:
             try:
                 validate_parameters(name, params, SERVER_COMMANDS)
             except InvalidRequest as exc:
                 raise _Refused("invalid_request" if name in SERVER_COMMANDS else "unknown_command", str(exc)) from exc
-            data, commit, files = work[name](params, author)
+            data, commit, files = work[name](params, caller)
         except _Refused as exc:
             return self._result(name, project, author if writes else None, data=exc.data, error=CommandError(exc.error_type, exc.detail),
                                 validation=ValidationReport(not exc.errors, exc.errors))
@@ -105,7 +112,7 @@ class ProjectCreator:
             raise _Refused("not_found", f"unknown template: {name}; template.list has the names")
         return source
 
-    def _list(self, params, author):
+    def _list(self, params, caller):
         templates = []
         for name, source in self._sources().items():
             try:
@@ -116,9 +123,9 @@ class ProjectCreator:
                 templates.append({"template": name, "version": package.version, "description": str(about or "")})
             except (TemplatePackageError, OSError, ValueError, yaml.YAMLError) as exc:
                 _log.warning("template %s cannot be used: %s", name, exc)
-        return {"templates": templates}, None, ()
+        return {"templates": templates, "may_create": caller.may_create() and self._left(caller) != 0}, None, ()
 
-    def _describe(self, params, author):
+    def _describe(self, params, caller):
         lang = params.get("language", "en")
         with open_template(self._source(params["template"])) as (_root, package):
             contract = self._contract(package)
@@ -136,6 +143,26 @@ class ProjectCreator:
         if package.constitution is None:
             raise _Refused("invalid_request", "this template does not say what the constitution must define")
         return package.constitution
+
+    # -- permission -----------------------------------------------------------------------------
+
+    def _left(self, caller: Caller) -> int | None:
+        """How many projects the member may still create; ``None`` without a limit."""
+
+        if caller.roles is None:  # local mode, or a bearer token
+            return None
+        made = sum((self.store.creator(p) or {}).get("id") == caller.token_id for p in self.store.list_projects())
+        return max(0, self.member_projects - made)
+
+    @staticmethod
+    def _allow(caller: Caller) -> None:
+        if not caller.may_create():
+            raise _Refused("forbidden", f"your account may not create projects: the role '{CREATE_ROLE}' is missing")
+
+    def _limit(self, caller: Caller) -> None:
+        if self._left(caller) == 0:
+            raise _Refused("forbidden", f"your account already created {self.member_projects} projects, the limit of this server; "
+                                        "ask its administrator")
 
     # -- preview and creation -------------------------------------------------------------------
 
@@ -202,10 +229,12 @@ class ProjectCreator:
     def _code(self, digest: str, author: Signature) -> str:
         return hmac.new(self._key, f"{digest}\n{author.email}".encode(), hashlib.sha256).hexdigest()[:40]
 
-    def _preview(self, params, author):
-        project = params["project"]
+    def _preview(self, params, caller):
+        self._allow(caller)
+        project, author = params["project"], caller.author
         if project in self.store.list_projects():
             raise _Refused("project_exists", f"project already exists: {project}")
+        self._limit(caller)
         files, target, origin = self._build(params)
         self._check(files)
         return {
@@ -218,13 +247,15 @@ class ProjectCreator:
         if errors := sorted(self._errors_for_tree(files)):
             raise _Refused("validation_failed", f"the new memory would have {len(errors)} validation error(s)", errors=errors[:50])
 
-    def _create(self, params, author):
-        project = params["project"]
+    def _create(self, params, caller):
+        self._allow(caller)
+        project, author = params["project"], caller.author
         exists = project in self.store.list_projects()
         if exists and (done := self._already(project, params, author)):
             return done
         if exists:
             raise _Refused("project_exists", f"project already exists: {project}")
+        self._limit(caller)
         files, _target, origin = self._build(params)
         digest = self._digest(project, origin, files)
         if not hmac.compare_digest(self._code(digest, author).encode(), params["code"].encode()):
@@ -235,12 +266,14 @@ class ProjectCreator:
         try:
             repo = self.store.create_project(
                 project, author, layout=layout, files=files, timestamp=int(self._clock()),
+                creator=creator_record(caller, self._clock()),
                 trailers={"Mdb-Command": "project.create", "Mdb-Template": f"{origin['template']}@{origin['version']}", CONTENT_TRAILER: digest})
         except ProjectExistsError as exc:
             if done := self._already(project, params, author):
                 return done
             raise _Refused("project_exists", str(exc)) from exc
         commit = repo.resolve_commit(MAIN_REF)
+        _log.info("project %s created by %s from the template %s", project, caller.token_id or "local", origin["template"])
         return {"project": project, "commit": commit, **origin}, commit, sorted(files)
 
     def _already(self, project: str, params, author: Signature):
@@ -257,6 +290,15 @@ class ProjectCreator:
         if first.trailers[CONTENT_TRAILER] != self._digest(project, origin, files):
             return None
         return {"project": project, "commit": first.commit_sha, **origin, "replayed": True}, first.commit_sha, sorted(files)
+
+
+def creator_record(caller: Caller, now: float) -> dict[str, str] | None:
+    """What the server keeps about the creator. In local mode nobody is known."""
+
+    if caller.token_id is None:
+        return None
+    created = datetime.fromtimestamp(int(now), tz=timezone.utc).isoformat()
+    return {"id": caller.token_id, "name": caller.author.name, "created": created}
 
 
 def _value_problem(value: Any) -> str | None:

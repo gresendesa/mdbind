@@ -33,7 +33,8 @@ Modes:
   The token owner is the commit author; ``X-Mdb-Author`` is ignored.
 - ``team`` with ``--oauth-issuer`` (B-083): ``/mcp`` also accepts OAuth tokens of
   the members in ``members.yaml``. They read every project, and write to those
-  for which their token has the role ``mdbind:write:<project>``.
+  for which their token has the role ``mdbind:write:<project>`` and to those that
+  they created, which needs the role ``mdbind:create-project`` (B-084).
 """
 
 from __future__ import annotations
@@ -65,7 +66,7 @@ from .commands import CommandError, CommandRequest, CommandResult, ValidationRep
 from .git import NotFoundError, Signature
 from .members import MemberStore
 from .projection_sqlite import ProjectionRegistry
-from .projects import ProjectCreator
+from .projects import DEFAULT_MEMBER_PROJECTS, ProjectCreator, creator_record
 from .remote_sync import RemoteSync
 from .schema import COMMANDS, InvalidRequest, command_schema, validate_parameters
 from .service import MemoryCommandService
@@ -135,6 +136,7 @@ class ServerConfig:
     oauth_issuer: str | None = None  # sign-in provider; team mode only
     dashboard: bool = True  # pages for people at /
     dashboard_client_id: str | None = None  # client of the sign-in provider, to enter the dashboard with an account
+    member_projects: int = DEFAULT_MEMBER_PROJECTS  # projects that each OAuth member may create
 
     @property
     def mode(self) -> str:
@@ -266,7 +268,8 @@ class MemoryServer:
         self.service = service
         self.store = service.store
         self.writes = WriteQueue(config.write_queue_limit)
-        self.creator = ProjectCreator(self.store, clock=service.clock, errors_for_tree=service.validator.errors_for_tree)
+        self.creator = ProjectCreator(self.store, clock=service.clock, errors_for_tree=service.validator.errors_for_tree,
+                                      member_projects=config.member_projects)
         self.tickets = TicketSigner()
         self._snapshot_limiter: anyio.CapacityLimiter | None = None
         self._snapshots_running = 0
@@ -403,7 +406,7 @@ class MemoryServer:
         if not COMMANDS[request.name]["mutating"]:
             return await run_in_threadpool(execute)
         project = request.parameters.get("project")
-        if isinstance(project, str) and not caller.may_write(project):
+        if isinstance(project, str) and not self._may_write(caller, project):
             return _envelope(request.name, project=project, author=request.author, error=(
                 "forbidden",
                 f"your account reads this project but may not write to it: the role '{WRITE_ROLE}{project}' is missing",
@@ -421,13 +424,19 @@ class MemoryServer:
     async def run_server_command(self, name: str, parameters: Mapping[str, Any], caller: Caller) -> CommandResult:
         """Execute a command of the server for any transport. Previews and creations wait for each other."""
 
-        execute = functools.partial(self.creator.execute, name, parameters, caller.author)
+        execute = functools.partial(self.creator.execute, name, parameters, caller)
         if name not in ("project.preview", "project.create"):
             return await run_in_threadpool(execute)
         try:
             return await self.writes.run("(new projects)", execute)
         except WriteQueueFull as exc:
             return _envelope(name, author=caller.author, error=(exc.error_type, str(exc)))
+
+    def _may_write(self, caller: Caller, project: str) -> bool:
+        """By the role of the project, or because the caller created it. ``project`` is not checked yet."""
+
+        return caller.may_write(project) or (
+            caller.token_id is not None and (self.store.creator(project) or {}).get("id") == caller.token_id)
 
     async def _run_snapshot(self, work):
         """Run ``work`` in one of the few threads reserved for snapshots."""
@@ -516,10 +525,11 @@ class MemoryServer:
     async def create_project(self, request: Request) -> Response:
         project = None
         try:
-            author = self._author(request)
+            caller = self.authenticate(request.headers)
+            author = caller.author
             body = await self._body(request)
             if "template" in body:
-                return _respond(await self.run_server_command("project.create", body, Caller(author)))
+                return _respond(await self.run_server_command("project.create", body, caller))
             unknown = sorted(set(body) - {"project", "layout"})
             if unknown:
                 raise _Reject("invalid_request", f"unknown fields: {unknown}")
@@ -534,7 +544,9 @@ class MemoryServer:
             if layout is not None and not (isinstance(layout, dict) and isinstance(layout.get("artifact_types"), dict)):
                 raise _Reject("invalid_request", "'layout' must be an object with an 'artifact_types' object")
             try:
-                repo = await run_in_threadpool(self.store.create_project, project, author, layout=layout)
+                repo = await run_in_threadpool(functools.partial(
+                    self.store.create_project, project, author, layout=layout,
+                    creator=creator_record(caller, self.service.clock())))
             except ProjectExistsError as exc:
                 raise _Reject("project_exists", str(exc)) from exc
         except _Reject as exc:

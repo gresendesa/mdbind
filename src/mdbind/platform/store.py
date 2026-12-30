@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -18,6 +19,7 @@ from .identity import check_id_format
 MAIN_REF = "refs/heads/main"
 LAYOUT_PATH = ".mdb/memory.yaml"
 ID_COUNTERS_PATH = ".mdb/ids.yaml"
+CREATOR_FILE = "mdbind-creator.json"  # in the folder of the repository, never in its commits
 
 _PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 
@@ -87,8 +89,13 @@ class MemoryStore:
         files: Mapping[str, bytes] | None = None,
         trailers: Mapping[str, str] | None = None,
         timestamp: int | None = None,
+        creator: Mapping[str, str] | None = None,
     ) -> DulwichGitRepository:
-        """Create the project with its first commit. It appears only when it is complete."""
+        """Create the project with its first commit. It appears only when it is complete.
+
+        ``creator`` (``id``, ``name``, ``created``) is kept beside the commits, so it
+        appears and disappears with the project: a new project with an old name inherits nothing.
+        """
 
         path = self._project_path(project_id)
         if path.exists():
@@ -113,6 +120,8 @@ class MemoryStore:
                 )
             )
             repo.compare_and_swap_ref(MAIN_REF, None, commit)
+            if creator is not None:
+                (work / path.name / CREATOR_FILE).write_text(json.dumps(dict(creator), ensure_ascii=False), encoding="utf-8")
             path.parent.mkdir(parents=True, exist_ok=True)
             try:
                 os.rename(work / path.name, path)  # fails if another creation finished first
@@ -129,6 +138,24 @@ class MemoryStore:
         if not path.exists():
             raise NotFoundError(f"unknown project: {project_id}")
         return DulwichGitRepository(path, lock_timeout=self._lock_timeout)
+
+    def creator(self, project_id: str) -> dict[str, str] | None:
+        """Who created the project on this server; ``None`` when it is not known or was forgotten."""
+
+        try:
+            found = json.loads((self._project_path(project_id) / CREATOR_FILE).read_text(encoding="utf-8"))
+        except (OSError, ValueError):  # also an ID that is not valid
+            return None
+        return found if isinstance(found, dict) and isinstance(found.get("id"), str) else None
+
+    def forget_creator(self, project_id: str) -> bool:
+        """End the permission that came from the creation. The first commit keeps its author."""
+
+        try:
+            (self._project_path(project_id) / CREATOR_FILE).unlink()
+        except FileNotFoundError:
+            return False
+        return True
 
     def list_projects(self) -> Sequence[str]:
         root = self.data_dir / "projects"

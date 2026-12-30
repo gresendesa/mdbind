@@ -13,7 +13,7 @@
 # --help exists everywhere and is not listed.
 
 title: mdb
-subtitle: 40 commands, two worlds
+subtitle: 42 commands, two worlds
 concepts:
   - "Section: a heading with a YAML block. Its address is file.md#id."
   - "Links between sections: @ref (mentions) and @include (embeds)."
@@ -76,7 +76,7 @@ areas:
           - {command: remote show, does: "Which server, and does it answer?", effect: reads, needs: [], options: [--json]}
       - name: Run it
         commands:
-          - {command: serve, does: "Starts the server: HTTP, MCP, and dashboard", effect: runs, needs: [], options: [--data, --host, --port, --team, --identity, --max-body, --public-url, --oauth-issuer, --dashboard, --dashboard-client-id]}
+          - {command: serve, does: "Starts the server: HTTP, MCP, and dashboard", effect: runs, needs: [], options: [--data, --host, --port, --team, --identity, --max-body, --public-url, --oauth-issuer, --dashboard, --dashboard-client-id, --member-projects]}
       - name: Move a memory
         commands:
           - {command: import, does: "Folder of a Git repository to the server", effect: writes-server, needs: [--data, --project, --source, --path], options: [--layout, --template, --constitution, --ref, --repo-name, --identity, --json]}
@@ -89,6 +89,8 @@ areas:
           - {command: serve member add, does: "Lets a person sign in with OAuth", effect: writes-server, needs: [--data, --name, --email], options: [--json]}
           - {command: serve member list, does: "Who may sign in, and who already did", effect: reads, needs: [--data], options: [--json]}
           - {command: serve member remove, does: "Refuses the person at once", effect: writes-server, needs: [MEMBER_ID, --data], options: []}
+          - {command: serve creator list, does: "Who created each project", effect: reads, needs: [--data], options: [--json]}
+          - {command: serve creator remove, does: "The creator no longer writes because of that", effect: writes-server, needs: [PROJECT, --data], options: []}
       - name: Copy to GitHub or similar
         commands:
           - {command: serve remote set, does: "Publishes the memory to a Git repository", effect: writes-server, needs: [--data, --project, --url], options: [--branch, --ssh-key, --known-hosts, --token-file, --token-env, --username, --check]}

@@ -514,3 +514,126 @@ def test_without_oauth_nothing_changes(tmp_path):
         assert response.status_code == 401 and response.headers["www-authenticate"] == "Bearer"
         assert client.get("/.well-known/oauth-protected-resource").status_code == 404
         assert client.get("/.well-known/oauth-protected-resource/mcp").status_code == 404
+
+
+# -- creation of projects (B-084) --------------------------------------------------------------------
+
+CREATE = "mdbind:create-project"
+NEW = {
+    "project": "garden", "template": "kanban", "name": "Garden",
+    "constitution": {
+        "constituent": "Ana",
+        "choices": {"origin": "dogmatic", "purpose": "guarantee", "extension": "synthetic", "stability": "flexible"},
+        "articles": {n: [{"text": f"Rule of {n}."}] for n in ("project", "people", "agents", "done", "changes")},
+    },
+}
+
+
+def new_project(site, token, project="garden"):
+    body = {**NEW, "project": project}
+    shown = site.call(token, "project_preview", **body)
+    return site.call(token, "project_create", **body, code=shown["data"]["code"]) if shown["ok"] else shown
+
+
+def write(site, token, project):
+    return site.call(token, "artifact_create", project=project, type="C", title="Card")
+
+
+@pytest.mark.parametrize("roles", [
+    [], ..., CREATE, ["mdbind:write:garden", "mdbind:write:demo"], ["mdbind:create-project:garden"], ["mdbind:create"],
+    ["MDBIND:create-project"], ["mdbind:create-project "], ["*"], [[CREATE]],
+])
+def test_creation_needs_its_role(site, roles):
+    token = site.provider.token(roles=roles)
+    listed = site.call(token, "template_list")
+    assert listed["ok"] and listed["data"]["may_create"] is False
+    code = site.call(site.provider.token(roles=[CREATE]), "project_preview", **NEW)["data"]["code"]
+    for refused in (site.call(token, "project_preview", **NEW), site.call(token, "project_create", **NEW, code=code)):
+        assert refused["error"]["type"] == "forbidden" and CREATE in refused["error"]["detail"]
+    assert site.server.store.list_projects() == ["demo", "other"]
+
+
+def test_the_creator_writes_to_the_new_project_and_to_no_other(site):
+    site.members.add("Bruno Author", "bruno@example.com")
+    token, bruno = site.provider.token(roles=[CREATE]), site.provider.token("bruno", roles=[CREATE])
+    assert site.call(token, "template_list")["data"]["may_create"] is True
+    made = new_project(site, token)
+    assert made["ok"] and made["author"]["email"] == "ana@example.com", made
+    plain = site.provider.token(roles=[])  # the permission does not depend on the role to create
+    assert write(site, plain, "garden")["ok"]
+    for project in ("demo", "other", "nothing", "../garden", "garden.git/../garden", "", "a\x00b"):
+        assert write(site, plain, project)["error"]["type"] == "forbidden", project
+    assert write(site, bruno, "garden")["error"]["type"] == "forbidden"
+    assert write(site, site.provider.token("bruno", roles=["mdbind:write:garden"]), "garden")["ok"]
+    assert site.call(bruno, "artifact_list", project="garden")["ok"]
+    assert new_project(site, bruno)["error"]["type"] == "project_exists"
+
+
+def test_the_creator_is_not_in_the_memory(site):
+    new_project(site, site.provider.token(roles=[CREATE]))
+    found = site.server.store.creator("garden")
+    assert found["id"] == site.ana.id and found["name"] == "Ana Author" and found["created"]
+    repo = site.server.store.open_project("garden")
+    assert not any(site.ana.id.encode() in data for data in repo.read_files(repo.resolve_commit(MAIN_REF)).values())
+    assert site.server.store.creator("demo") is None
+
+
+def test_a_removed_member_writes_to_none(site):
+    token = site.provider.token(roles=[CREATE])
+    new_project(site, token)
+    site.members.remove(site.ana.id)
+    assert site.rpc(token).status_code == 403
+    site.members.add("Ana Author", "ana@example.com")  # a new member, with the same account
+    assert write(site, token, "garden")["error"]["type"] == "forbidden"
+
+
+def test_a_new_project_with_an_old_name_inherits_nothing(site):
+    import shutil
+
+    token = site.provider.token(roles=[CREATE])
+    new_project(site, token)
+    shutil.rmtree(site.config.data_dir / "projects" / "garden.git")
+    site.server.store.create_project("garden", Signature("S", "s@example.com"), layout=LAYOUT)
+    assert write(site, token, "garden")["error"]["type"] == "forbidden"
+
+
+def test_the_administrator_sees_and_removes_the_creator(site):
+    token, data = site.provider.token(roles=[CREATE]), str(site.config.data_dir)
+    new_project(site, token)
+    run = CliRunner().invoke
+    listed = run(cli_app, ["serve", "creator", "list", "--data", data])
+    assert f"garden  {site.ana.id}  Ana Author" in listed.output and "demo  -" in listed.output
+    assert json.loads(run(cli_app, ["serve", "creator", "list", "--data", data, "--json"]).output)["projects"][0] == {
+        "project": "demo", "creator": None}
+    head = site.head("garden")
+    assert run(cli_app, ["serve", "creator", "remove", "garden", "--data", data]).exit_code == 0
+    assert write(site, token, "garden")["error"]["type"] == "forbidden" and site.head("garden") == head
+    assert "no creator" in run(cli_app, ["serve", "creator", "remove", "garden", "--data", data]).output
+    for wrong in ("nothing", "../x"):
+        assert run(cli_app, ["serve", "creator", "remove", wrong, "--data", data]).exit_code == 1
+
+
+def test_each_member_has_a_limit_of_projects(site):
+    site.server.creator.member_projects = 2
+    site.members.add("Bruno Author", "bruno@example.com")
+    token = site.provider.token(roles=[CREATE])
+    assert new_project(site, token, "p1")["ok"]
+    codes = {p: site.call(token, "project_preview", **{**NEW, "project": p})["data"]["code"] for p in ("p2", "p3")}
+    second = {**NEW, "project": "p2", "code": codes["p2"]}
+    assert site.call(token, "project_create", **second)["ok"]
+    assert site.call(token, "project_create", **second)["data"]["replayed"]  # the last one, repeated, still answers
+    refused = site.call(token, "project_create", **{**NEW, "project": "p3", "code": codes["p3"]})
+    assert refused["error"]["type"] == "forbidden" and "2 projects" in refused["error"]["detail"]
+    assert "limit" in new_project(site, token, "p4")["error"]["detail"]
+    assert site.call(token, "template_list")["data"]["may_create"] is False
+    assert new_project(site, site.provider.token("bruno", roles=[CREATE]), "p3")["ok"]
+    bearer = TokenStore(site.config.data_dir).create("Ana Author", "ana@example.com")[1]
+    assert all(new_project(site, bearer, f"t{n}")["ok"] for n in range(3))  # bearer tokens create as before
+
+
+def test_v1_refuses_the_tokens_of_the_provider_for_creation(site):
+    headers = {"Authorization": f"Bearer {site.provider.token(roles=[CREATE])}"}
+    for answer in (site.client.post("/v1/project-previews", headers=headers, json=NEW),
+                   site.client.post("/v1/projects", headers=headers, json={**NEW, "code": "x"}),
+                   site.client.get("/v1/templates", headers=headers)):
+        assert answer.status_code == 401

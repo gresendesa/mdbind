@@ -215,6 +215,7 @@ a command, edit the YAML and run `python docs/cli-map/render.py`.
 | `mdb serve` | Run the Memory Server: HTTP/JSON API and MCP endpoint (preview, needs `mdbind[server]`) |
 | `mdb serve token create/list/revoke` | Manage team-mode API tokens |
 | `mdb serve member add/list/remove` | Manage who may sign in with OAuth |
+| `mdb serve creator list/remove` | See who created each project, and end the permission that it gave |
 | `mdb index rebuild/status` | Rebuild or inspect a server project's disposable SQLite projection |
 | `mdb import` / `mdb export` | Move an in-repo memory (with its Git history) into the server, and back to files |
 
@@ -373,6 +374,7 @@ Put a TLS-terminating reverse proxy in front of a team server.
 MCP clients by signing in with their own account, through a provider such as
 Keycloak. Only the people in the member list enter; they read every project, and
 write to those for which the provider gives them the role `mdbind:write:<project>`.
+With the role `mdbind:create-project` they create projects, and write to those that they created.
 
 ```bash
 mdb serve member add --data ~/.mdb-server --name Ana --email ana@example.com
