@@ -1,8 +1,7 @@
 # The six default laws of the Scrum template, as approved by the PO on 2026-12-31 (S45-T01, B-099).
 # Source for S45-T02, which moves this text to the template and removes this file. The format of the file is not decided.
 # The law "sessions" is the same in every template (S45-T03).
-# It does not say what a stage is: a law of the method cites it and says so (here, the last article of "closing"). The number
-# of a law changes with the template, so S45-T02 must make this citation a link that finds the law by its "id".
+# Each law is understood alone, and none cites another (DEC-028).
 # "text", "items", and "paragraphs" have the same meaning as in the articles of a constitution (docs/constitution.md).
 constitution_title:
   title: {pt: "Das leis complementares", en: "Of the complementary laws"}
@@ -38,8 +37,8 @@ laws:
         en: {text: "The work is divided into sessions for these reasons:", items: ["economy: in a long conversation each answer costs more, because the agent reads again what came before", "precision: the summary of a conversation loses details, and the agent makes mistakes because of what is missing", "focus: a new session starts only with what matters to its work", "continuity: another agent, or another person, can go on from the same point"]}
       - pt: {text: "Uma sessão está saturada quando a conversa foi resumida ou acumulou informação demais."}
         en: {text: "A session is saturated when the conversation was summarized or has too much information."}
-      - pt: {text: "Quando a sessão está saturada, o agente sugere que o próximo trabalho comece em uma sessão nova.", paragraphs: ["A troca acontece, de preferência, entre duas etapas do trabalho. Outra lei diz qual é a etapa neste projeto; sem ela, é a tarefa.", "A pessoa decide se troca."]}
-        en: {text: "When the session is saturated, the agent suggests that the next piece of work start in a new session.", paragraphs: ["The change happens, preferably, between two stages of the work. Another law says what a stage is in this project; without it, it is the task.", "The person decides whether to change."]}
+      - pt: {text: "Quando a sessão está saturada, o agente sugere que o próximo trabalho comece em uma sessão nova.", paragraphs: ["A troca acontece, de preferência, quando um trabalho termina e antes de o próximo começar.", "A pessoa decide se troca."]}
+        en: {text: "When the session is saturated, the agent suggests that the next piece of work start in a new session.", paragraphs: ["The change happens, preferably, when a piece of work ends and before the next one starts.", "The person decides whether to change."]}
       - pt: {text: "Antes de sugerir a troca, o agente confere se tudo o que importa está na memória, e não só na conversa."}
         en: {text: "Before suggesting the change, the agent checks that everything that matters is in the memory, and not only in the conversation."}
       - pt: {text: "O agente entrega o prompt que a pessoa usará na sessão nova.", paragraphs: ["O prompt é curto e diz só por onde começar. Quem leva a informação é a memória."]}
@@ -88,5 +87,3 @@ laws:
         en: {text: "The acceptance is explicit.", paragraphs: ["Silence is not acceptance, and the agent never accepts in the place of the PO."]}
       - pt: {text: "A sprint que depende de algo de fora para continuar fica bloqueada (blocked), com o motivo, e o agente não segue com a parte que depende disso."}
         en: {text: "A sprint that depends on something outside to go on becomes blocked, with the reason, and the agent does not go on with the part that depends on it."}
-      - pt: {text: "A sprint é a etapa de que trata o art. 3º da Lei nº 2: com a sessão saturada, a próxima sprint começa, de preferência, em uma sessão nova."}
-        en: {text: "The sprint is the stage that article 3 of Law 2 is about: when the session is saturated, the next sprint starts, preferably, in a new session."}

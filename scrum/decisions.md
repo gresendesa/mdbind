@@ -62,6 +62,9 @@ Record the history of decisions about memory architecture and process governance
   8. IDs, names of fields, and codes of status are not translated. A later change of language is valid from then on; what
      exists is translated only if the person asks.
   9. Projects that exist change only when their person approves: the agent proposes the laws and removes no rule.
+  10. Each law is understood alone and does not cite another, so that changing or removing one does not break the others. Only
+     the constitution points to the laws. Records, such as items and decisions, may cite any article. This guides the laws of the
+     templates and the agent that helps to write new ones; no command refuses a citation.
 - Impact: Completes DEC-022: a template brings no rules of the project, but brings those of its method. The contract of the
   constitution, the templates, the creation of projects, and the dashboard change.
 - Files affected: `scrum/backlog/B-099.md`.
