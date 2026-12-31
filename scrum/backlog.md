@@ -88,7 +88,7 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-068 | Code and memory version synchronization | 2 | 3 (high) | todo | [B-068](backlog/B-068.md) |
 | B-069 | Import and export of existing memories | 2 | 2 (medium) | done | [B-069](backlog/B-069.md) |
 | B-070 | Progress dashboard for people, read-only | 1 | 3 (high) | done | [B-070](backlog/B-070.md) |
-| B-071 | Generated consolidators | 3 | 1 (low) | todo | [B-071](backlog/B-071.md) |
+| B-071 | Short summaries, generated from the records | 2 | 2 (medium) | todo | [B-071](backlog/B-071.md) |
 | B-072 | End-to-end multi-writer acceptance scenario | 1 | 2 (medium) | todo | [B-072](backlog/B-072.md) |
 | B-073 | Incremental validation for server writes | 1 | 2 (medium) | done | [B-073](backlog/B-073.md) |
 | B-074 | Clean up legacy validation errors in project memory | 3 | 1 (low) | todo | [B-074](backlog/B-074.md) |
