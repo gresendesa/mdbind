@@ -121,6 +121,7 @@ def one(**change):
     (one(articles=[{"en": {"text": "x"}}]), "languages"), (one(articles=[both({"text": "x"}, {"text": "- x"})]), "Markdown mark"),
     (one(articles=[both({"text": "x", "items": ["a"]}, {"text": "x", "items": ["a", "b"]})]), "same number"),
     (one(articles=[both({"text": "x", "change": "free"}, {"text": "x"})]), "cannot have change"),
+    (one(language="pt_br"), "true or false"), ({"laws": [{**w, "language": True} for w in LAWS["laws"]]}, "another law already"),
     (one(receives=["powers"]), "belongs to the constitution"), (one(receives="powers"), "list of ids"),
 ])
 def test_laws_that_are_not_valid_say_why(change, reason):
@@ -205,6 +206,38 @@ def test_a_terminal_changes_adds_and_removes_articles(lawful, tmp_path, monkeypa
     assert "Regue cedo." in made["water"] and "meio-dia" not in made["water"] and "Colha o maduro." in made["harvest"]
 
 
+# -- the official language -------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("lang", law.LANGUAGES)
+def test_the_language_is_in_one_place_for_programs(lang):
+    marked = law.load_laws(dump({**LAWS, "laws": [LAWS["laws"][0], {**LAWS["laws"][1], "language": True}]}), law.load_contract(dump(CONTRACT)))
+    made = law.render_laws(marked, VALUES, lang=lang, today="2026-12-31")
+    line = f"\nlanguage: {lang}\n"
+    assert line in made["land/laws/harvest.md"] and "language:" not in made["land/laws/water.md"]
+    assert "language:" not in law.render(marked, VALUES, project_name="Horta", lang=lang, today="2026-12-31")
+    assert line in write(lang=lang) and "language:" not in "".join(files(lang=lang).values())  # no law has the rule: the constitution
+
+
+@pytest.mark.parametrize("given, found", [
+    (["--lang", "pt_br"], "pt_br"), (["--lang", "PT-BR"], "pt_br"), (["--var", "language=pt_br"], "pt_br"),
+    (["--var", "language=en", "--lang", "pt_br"], "pt_br"), ([], "en"),
+])
+def test_init_records_the_language(given, found, tmp_path):
+    pack_template_package(locate_templates_dir() / "default", tmp_path / "t.zip")
+    made = init(tmp_path / "t.zip", tmp_path / "new", "--var", "project_name=Horta", "--var", "owner=Ana", *given)
+    assert made.exit_code == 0 and ("Use --lang to choose another one" in made.output) is (given == []), made.output
+    read = runner.invoke(app, ["metadata", "get", str(tmp_path / "new/scrum/laws/memory.md") + "#law.memory", "language"])
+    assert read.exit_code == 0 and found in read.output, read.output
+    assert yaml.safe_load((tmp_path / "new/.mdb/config.yaml").read_text())["project"]["language"] == found
+
+
+def test_init_refuses_a_language_that_it_does_not_have(lawful, tmp_path):
+    for given in (["--lang", "fr"], ["--var", "language=fr"]):
+        made = init(lawful, tmp_path / "new", *given)
+        assert made.exit_code == 1 and "Invalid language" in made.output and not (tmp_path / "new/land").exists()
+
+
 # -- the laws of MdBind ----------------------------------------------------------------------------
 
 
@@ -244,6 +277,9 @@ def test_every_template_has_its_laws(name, lang):
         assert old in asked or contract.law_of(old)
     scrum = {w.id: w for w in contract_of("default").laws}
     assert contract.laws[1] == scrum["sessions"]  # the same words in every template
+    assert [w.id for w in contract.laws if w.language] == ["memory"]
+    rule = contract.laws[0].articles[lang][0]["text"]
+    assert rule == {"en": "The official language of this memory is English.", "pt_br": "O idioma oficial desta memória é o português do Brasil."}[lang]
     for one in contract.laws:
         text = words(one, lang)
         assert not re.search(r"\bLei nº|\bLaw \d|\bArt\. \d|\bArticle \d", text), one.id  # each law is understood alone

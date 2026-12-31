@@ -43,6 +43,7 @@ laws:
     title: {en: Of finished work, pt_br: Do trabalho pronto}
     about: {en: When an item is finished., pt_br: Quando um item está pronto.}
     receives: [done]                # optional: answers of an older version that now belong to this law
+    language: false                 # optional: true in the one law that has the rule about the official language
     articles:
       - en: {text: "An item is finished only when:", items: [the tests pass, somebody saw it working]}
         pt_br: {text: "Um item só fica pronto quando:", items: [os testes passam, alguém viu funcionando]}
@@ -55,6 +56,21 @@ understood alone: only the constitution points to the laws, and other records ma
 
 Every article of a law has `change: process`: it changes only with the approval of the person, also when the
 constitution is flexible or immutable. Today this mark is only a record: no command enforces it in a law.
+
+## The official language
+
+A memory has one official language, chosen when the project is created: English (`en`) or Brazilian Portuguese
+(`pt_br`). The files of the template and every later record are written in it. IDs, names of fields, and codes of status
+are not translated.
+
+The rule is an article of a law, and its value is in the metadata of the same law, so that programs can read it:
+
+```bash
+mdb metadata get laws/memory.md#law.memory language
+```
+
+In a template where no law has `language: true`, the field `language` is in the constitution. To change the language
+later, change the article and the field together: it is valid from then on, and nothing is translated.
 
 ## The values
 
@@ -101,6 +117,8 @@ and template marks are refused.
 
 ## `mdb init`
 
+- `--lang` gives the official language. In a terminal, without it, `mdb init` asks, and needs an answer. Without a
+  terminal it is English, and a line says so.
 - `--constitution FILE` reads the values from YAML or JSON.
 - In a terminal, without the file, `mdb init` asks for each definition and shows how many are left.
 - In a terminal, it then shows one line for each law, and you can read, write again, add, or remove articles.
@@ -112,8 +130,8 @@ Another record can cite an article: `[@ref: Art. 3](CONSTITUTION.md#constitution
 ## A new project on the server
 
 1. `GET /v1/templates` lists the templates. `GET /v1/templates/kanban?language=pt_br` says what the
-   constitution must define, what each choice means, the other settings, and how an agent should conduct
-   the conversation (`conversation`).
+   constitution must define, what each choice means, the other settings, the official languages (`languages`), and how
+   an agent should conduct the conversation (`conversation`). Here `language` is only that of the answer.
 2. `POST /v1/project-previews` receives the answers and returns the complete constitution, as a `text` for a person to read, and a `code`.
    It writes nothing. When something is missing or wrong, `data` says what, and how much is left.
 3. After the person approves the text, `POST /v1/projects` with the same body and the `code` creates the
@@ -127,7 +145,8 @@ Another record can cite an article: `[@ref: Art. 3](CONSTITUTION.md#constitution
 }
 ```
 
-The `constitution` has the form of [the values](#the-values). Another answer, another person, another day
+`language` is the [official language](#the-official-language) of the memory, and it is never assumed: without it, nothing
+is created, and `data.missing` has `language`. The `constitution` has the form of [the values](#the-values). Another answer, another person, another day
 (UTC), or a restart of the server makes the code useless: the error is `preview_required`, and a new
 preview gives a new code. The same request repeated after a lost answer returns the same project, with
 `replayed: true`, while nothing else was written to it. The server cannot know whether the person read the text.

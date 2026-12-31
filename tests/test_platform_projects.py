@@ -73,7 +73,7 @@ def test_the_templates_and_what_they_ask(site):
     listed = site.client.get("/v1/templates").json()
     assert [t["template"] for t in listed["data"]["templates"]] == BUILT_IN and all(t["description"] for t in listed["data"]["templates"])
     told = site.client.get("/v1/templates/kanban?language=pt_br").json()["data"]
-    assert told["definitions"] == 7 and told["placeholders"][0]["description"] == "O que o projeto resolve, e para quem."
+    assert told["definitions"] == 8 and told["placeholders"][0]["description"] == "O que o projeto resolve, e para quem."
     assert [s["name"] for s in told["settings"]] == ["limit_doing", "limit_blocked"]
     assert [c["id"] for c in told["analysis"]] == ["practice", "ideology", "content"]
     assert site.client.get("/v1/templates/nothing").status_code == 404
@@ -170,7 +170,7 @@ def test_only_real_questions_reach_the_person(site, template):
     told = site.client.get(f"/v1/templates/{template}").json()["data"]
     assert {s["name"] for s in told["settings"]} == ({"limit_doing", "limit_blocked"} if template == "kanban" else set())
     assert "explicit yes" in told["conversation"] and "project_preview" in told["conversation"]
-    required = len(told["choices"]) + sum(p["required"] for p in told["placeholders"]) - 1  # 'changes' goes with the stability
+    required = len(told["choices"]) + sum(p["required"] for p in told["placeholders"])  # 'changes' goes with the stability, and the language is one
     assert told["definitions"] == required
     assert site.preview(but(template=template, settings={"memory_root": "x"}))["error"]["type"] == "invalid_request"
 
@@ -183,6 +183,21 @@ def test_every_template_is_created_with_its_laws(site, template):
     assert {"laws/done.md", "laws/memory.md", "laws/sessions.md"} <= set(laws)
     assert laws == sorted(f"{m}" for m in re.findall(r"\]\((laws/\w+\.md)#", files["CONSTITUTION.md"]))
     assert files["laws/done.md"].endswith("\nRegra de done.\n")
+
+
+def test_the_language_is_never_assumed(site):
+    told = site.client.get("/v1/templates/default").json()["data"]
+    assert [x["id"] for x in told["languages"]] == ["en", "pt_br"] and "Never choose it for the person" in told["conversation"]
+    body = but()
+    del body["language"]
+    for refused in (site.preview(body), site.create(body, "x")):
+        assert refused["error"]["type"] == "invalid_request" and "official language" in refused["error"]["detail"], refused
+        assert refused["data"]["missing"] == ["language"] and refused["data"]["left"] == 1
+    assert site.store.list_projects() == []
+    assert site.preview(but(language="fr"))["error"]["type"] == "invalid_request"
+    shown = site.preview()
+    assert shown["data"]["language"] == "pt_br" and site.create()["ok"]
+    assert "\nlanguage: pt_br\n" in site.files()["laws/memory.md"] and "\nlanguage:" not in site.files()["CONSTITUTION.md"]
 
 
 def test_the_answer_says_where_to_see_the_project(site):
@@ -248,7 +263,7 @@ def test_two_creations_at_the_same_time(tmp_path):
 
 def test_what_is_missing_is_told(site):
     refused = site.preview(law(articles={"project": [{"text": "x"}]}, choices={"origin": "dogmatic"}))
-    assert refused["error"]["type"] == "invalid_request" and refused["data"]["definitions"] == 7
+    assert refused["error"]["type"] == "invalid_request" and refused["data"]["definitions"] == 8
     assert refused["data"]["missing"] == ["people", "agents", "purpose", "extension", "stability"] and refused["data"]["left"] == 5
 
 

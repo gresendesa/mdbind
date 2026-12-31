@@ -561,7 +561,8 @@ COMMANDS: dict[str, dict[str, Any]] = {
 }
 
 _TEMPLATE = {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$", "description": "Name of a template, from template.list."}
-_LANGUAGE = {"enum": ["en", "pt_br"], "default": "en", "description": "Language of the new memory."}
+_LANGUAGE = {"enum": ["en", "pt_br"], "description": "Official language of the new memory, chosen by the person: all its records are "
+                                                     "written in it. Without it, the answer says that it is missing."}
 _ARTICLES = {
     "type": "array",
     "items": {
@@ -627,7 +628,7 @@ SERVER_COMMANDS: dict[str, dict[str, Any]] = {
             "type": "object",
             "required": ["template"],
             "additionalProperties": False,
-            "properties": {"template": _TEMPLATE, "language": _LANGUAGE},
+            "properties": {"template": _TEMPLATE, "language": {**_LANGUAGE, "default": "en", "description": "Language of this answer."}},
         },
     },
     "project.preview": {

@@ -7,6 +7,7 @@ article:
   en: {text: "These laws complete the constitution, and people and agents follow them:", paragraphs: ["If a law contradicts the constitution, the constitution prevails.", "A law changes only with the approval of the person who decides.", "The person who decides is the one who chooses the priorities. If the constitution does not name another, it is who granted it."]}
 laws:
   - id: memory
+    language: true
     title: {pt_br: "Da memória do projeto", en: "Of the memory of the project"}
     about: {pt_br: "O que o agente lê, o que registra e quando.", en: "What the agent reads, what it records, and when."}
     articles:

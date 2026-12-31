@@ -298,10 +298,10 @@ def test_cli_init_interactive_selection(tmp_path: Path, monkeypatch: pytest.Monk
     # Run init without -t/--template option and without context variables
     # Inputs:
     # 1. Selection "3" (kanban)
-    # 2. Project name: "Test Interactive"
-    # 3. Owner: "Interactive Owner"
-    # 4. Limits of the board: 3 cards in progress, no limit of blocked ones
-    # 5. Language selection: "en" (or empty)
+    # 2. Official language: empty and "xx" are asked again; "2" is Portuguese
+    # 3. Project name: "Test Interactive"
+    # 4. Owner: "Interactive Owner"
+    # 5. Limits of the board: 3 cards in progress, no limit of blocked ones
     # 6. Rules hook placement: "none"
     # 7. Constitution: every answer empty, to be defined later
     result = runner.invoke(
@@ -310,12 +310,13 @@ def test_cli_init_interactive_selection(tmp_path: Path, monkeypatch: pytest.Monk
             "init",
             "-r", str(target_root),
         ],
-        input="3\nTest Interactive\nInteractive Owner\n3\n\n\nnone\n" + "\n" * 30
+        input="3\n\nxx\n2\nTest Interactive\nInteractive Owner\n3\n\nnone\n" + "\n" * 30
     )
     
     assert result.exit_code == 0
     assert "Available Workspace Templates:" in result.output
     assert "Packing template 'kanban' under the hood..." in result.output
+    assert result.output.count("Todos os registros são escritos nele") == 3 and "Idioma oficial" in result.output
     assert "Successfully initialized workspace template 'smd-kanban'" in result.output
     
     # Verify the files were created correctly

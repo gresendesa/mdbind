@@ -51,9 +51,11 @@ MAX_VALUE = 200
 CONVERSATION = """\
 Talk with the person in their language and in plain words. Only they decide the rules; you help.
 1. First use what you already know from the conversation and the code of the project; do not ask it again,
-   but confirm it. Suggest a project ID, a name, and the template that fits, and say why.
+   but confirm it. Suggest a project ID, a name, and the template that fits, and say why. In one of the first
+   messages ask for the official language, out of 'languages': suggest that of the conversation, and say that every
+   record will be written in it. Never choose it for the person.
 2. Ask at most 2 questions in each message, and wait. In each message say how many definitions are left, out of
-   'definitions': every item of 'choices', and every required item of 'placeholders'. The stability and
+   'definitions': the language, every item of 'choices', and every required item of 'placeholders'. The stability and
    'changes' count as one: ask who approves a change and how when you ask how hard it must be to change.
 3. For each choice, explain the options with their meaning, not only the legal name; suggest one and say why.
    Make your own questions for each placeholder, for this project; do not read the description aloud.
@@ -150,12 +152,13 @@ class ProjectCreator:
         return {"templates": templates, "may_create": caller.may_create() and self._left(caller) != 0}, None, ()
 
     def _describe(self, params, caller):
-        lang = params.get("language", "en")
+        lang = params.get("language", "en")  # only of these words; nobody chose the language of the memory yet
         with open_template(self._source(params["template"])) as (_root, package):
             contract = self._contract(package)
             return {
                 "template": params["template"], "version": package.version, "language": lang,
-                "conversation": CONVERSATION, "definitions": law.total(contract), **law.describe(contract, lang),
+                "conversation": CONVERSATION, "definitions": law.total(contract) + 1,  # the language is one more
+                "languages": [{"id": key, "name": name} for key, name in law.LANGUAGE_NAMES.items()], **law.describe(contract, lang),
                 "settings": [
                     {"name": v.name, "about": v.prompt, "default": v.default, "required": v.required and v.default is None}
                     for v in package.variables if v.name not in _FIXED
@@ -193,12 +196,13 @@ class ProjectCreator:
     def _build(self, params: Mapping[str, Any]) -> tuple[dict[str, bytes], str, dict[str, Any]]:
         """Every file of the memory, the name of the constitution, and what identifies the template."""
 
-        lang = params.get("language", "en")
+        lang = params.get("language")
         today = datetime.fromtimestamp(self._clock(), tz=timezone.utc).date().isoformat()
         values, analysis = params["constitution"], params.get("analysis")
         with open_template(self._source(params["template"])) as (root, package):
             contract = self._contract(package)
-            problems = law.check_values(contract, values)
+            problems = [] if lang else ["still to be defined: language, the official language of the memory; ask the person"]
+            problems += law.check_values(contract, values)
             problems += law.check_analysis(analysis) if analysis is not None else []
             name, owner = params["name"], values.get("constituent")
             for label, value in (("name", name), ("constituent", owner)):
@@ -207,9 +211,9 @@ class ProjectCreator:
             context, more = self._settings(package, params.get("settings") or {})
             problems += more
             if problems:
-                left = law.missing(contract, values)
+                left = ([] if lang else ["language"]) + law.missing(contract, values)
                 raise _Refused("invalid_request", "; ".join(problems[:20]), {
-                    "problems": problems[:100], "missing": left, "left": len(left), "definitions": law.total(contract)})
+                    "problems": problems[:100], "missing": left, "left": len(left), "definitions": law.total(contract) + 1})
             context |= {"project_name": name.strip(), "owner": owner.strip(), "created_at": today, "updated_at": today, "lang": lang,
                         "language": lang, "memory_root": package.memory_root, "template_profile": "standard", "on_server": True}
             files = render_memory(root, package, context, lang=lang)
@@ -265,7 +269,8 @@ class ProjectCreator:
         self._check(files)
         shown = [target, (Path(target).parent / law.ANALYSIS_FILE).as_posix()]
         return {
-            **origin, "text": law.reading_text((files[p].decode() for p in shown if p in files), params.get("language", "en")),
+            **origin, "language": params["language"],
+            "text": law.reading_text((files[p].decode() for p in shown if p in files), params["language"]),
             "files": sorted(files), "code": self._code(self._digest(project, origin, files), author),
         }, None, ()
 

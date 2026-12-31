@@ -1619,7 +1619,7 @@ def init(
     no_cache: bool = typer.Option(False, "--no-cache", help="Disable download caching for web-based templates."),
     hook_placement: Optional[str] = typer.Option(None, "--hook-placement", help="Placement of the rules hook inside entrypoint files (top, bottom, or none)."),
     hook_secret: Optional[str] = typer.Option(None, "--hook-secret", help="Override the generated 5-word secret phrase."),
-    lang: Optional[str] = typer.Option(None, "--lang", help="Language for the templates ('en' or 'pt_br')."),
+    lang: Optional[str] = typer.Option(None, "--lang", help="Official language of the memory ('en' or 'pt_br')."),
     constitution_file: Optional[Path] = typer.Option(None, "--constitution", help="YAML or JSON file with the choices and the articles of the constitution, and the laws that change."),
 ) -> None:
     """
@@ -1733,6 +1733,21 @@ def init(
         context.setdefault("memory_root", actual_memory_root)
         context.setdefault("template_profile", profile)
 
+        # 3c. The official language, before the other questions (B-049, B-099). '--var language' of before still works
+        resolved_lang = str(lang or context.get("language") or context.get("lang") or "").strip().lower().replace("-", "_")
+        if resolved_lang and resolved_lang not in ("en", "pt_br"):
+            typer.echo("Error: Invalid language choice. Supported languages are 'en', 'pt_br'.", err=True)
+            raise typer.Exit(code=1)
+        if not resolved_lang and sys.stdin.isatty():
+            typer.echo("Official language of the memory / Idioma oficial da memória\n  [1] English (en)\n  [2] Português do Brasil (pt_br)")
+            while not resolved_lang:
+                answer = input("All records are written in it / Todos os registros são escritos nele: ").strip().lower().replace("-", "_")
+                resolved_lang = {"1": "en", "en": "en", "2": "pt_br", "pt_br": "pt_br"}.get(answer, "")
+        elif not resolved_lang:
+            resolved_lang = "en"
+            typer.echo("Official language of the memory: en. Use --lang to choose another one.")
+        context["lang"] = context["language"] = resolved_lang
+
         # Prompt user for missing required variables if stdin is a TTY
         for variable in pkg.variables:
             if variable.name not in context:
@@ -1755,30 +1770,6 @@ def init(
                     elif variable.required:
                         typer.echo(f"Error: Variable '{variable.name}' is required but was not provided.", err=True)
                         raise typer.Exit(code=1)
-
-        # 3c. Resolve language choice (B-049)
-        resolved_lang = lang
-        if resolved_lang:
-            resolved_lang = resolved_lang.lower()
-            if resolved_lang not in ("en", "pt_br"):
-                typer.echo("Error: Invalid language choice. Supported languages are 'en', 'pt_br'.", err=True)
-                raise typer.Exit(code=1)
-        else:
-            if sys.stdin.isatty():
-                while True:
-                    lang_choice = input("Select documentation language [en / pt_br] (default: en): ").strip().lower()
-                    if not lang_choice:
-                        resolved_lang = "en"
-                        break
-                    if lang_choice in ("en", "pt_br"):
-                        resolved_lang = lang_choice
-                        break
-                    typer.echo("Invalid option. Please enter 'en' or 'pt_br'.", err=True)
-            else:
-                resolved_lang = "en"
-
-        context["lang"] = resolved_lang
-        context["language"] = resolved_lang
 
         # 4. Resolve interactive rules placement if needed
         resolved_placement = hook_placement

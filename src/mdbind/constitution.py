@@ -26,6 +26,7 @@ MAX_ARTICLES = 150
 MAX_PARTS = 40  # items, or paragraphs, of one article
 MAX_TEXT = 2_000
 LANGUAGES = ("en", "pt_br")
+LANGUAGE_NAMES = {"en": "English", "pt_br": "Português do Brasil"}
 
 # What the person chooses in every constitution, with any template.
 CHOICES: dict[str, dict[str, Any]] = {
@@ -161,6 +162,7 @@ class Law:
     about: Mapping[str, str]  # one line, for who decides whether to change it
     articles: Mapping[str, list[dict[str, Any]]]  # by language
     receives: tuple[str, ...] = ()  # old placeholders of the constitution whose answers now belong to this law
+    language: bool = False  # the law with the rule about the official language; its metadata has the language too
 
 
 @dataclass(frozen=True)
@@ -273,10 +275,14 @@ def load_laws(raw: bytes, contract: Contract) -> Contract:
         if not isinstance(name, str) or not _NAME.fullmatch(name):
             problems.append(f"law {number} needs an id with small letters, digits, and _")
             continue
-        if unknown := sorted(str(k) for k in set(row) - {"id", "title", "about", "articles", "receives"}):
+        if unknown := sorted(str(k) for k in set(row) - {"id", "title", "about", "articles", "receives", "language"}):
             problems.append(f"{name} has unknown fields: {', '.join(unknown)}")
         if any(w.id == name for w in found):
             problems.append(f"the id {name} is repeated")
+        if not isinstance(row.get("language", False), bool):
+            problems.append(f"{name}.language must be true or false")
+        elif row.get("language") and any(w.language for w in found):
+            problems.append(f"{name}.language: another law already has the official language")
         receives = row.get("receives", [])
         if not isinstance(receives, list) or not all(isinstance(r, str) and _NAME.fullmatch(r) for r in receives):
             problems.append(f"{name}.receives must be a list of ids of placeholders")
@@ -291,7 +297,7 @@ def load_laws(raw: bytes, contract: Contract) -> Contract:
         texts = [_both_languages(f"{name}[{n}]", a, problems) for n, a in enumerate(articles, 1)]
         found.append(Law(
             name, _texts(row.get("title"), f"{name}.title", problems), _texts(row.get("about"), f"{name}.about", problems),
-            {lang: [text[lang] for text in texts if text] for lang in LANGUAGES}, tuple(receives)))
+            {lang: [text[lang] for text in texts if text] for lang in LANGUAGES}, tuple(receives), row.get("language") is True))
     if problems:
         raise ConstitutionError(problems)
     return replace(contract, laws=tuple(found), laws_title=title, laws_article=article)
@@ -540,6 +546,7 @@ def render(contract: Contract, values: Mapping[str, Any], *, project_name: str, 
         "form": "written", "origin": choices.get("origin"), "based_on": values.get("based_on"),
         "purpose": choices.get("purpose"), "extension": choices.get("extension"), "stability": choices.get("stability"),
         "granted_by": who or None,
+        "language": None if any(law.language for law in contract.laws) else lang,  # in one place: beside its rule, when there is one
     }
     out = [f"# {head['title']}", _block({k: v for k, v in head.items() if v is not None})]
     out.append(f"*{words['grant'].format(who=who)}*" if who else f"*{words['undefined']} {words['that']}.*")
@@ -579,7 +586,8 @@ def render_laws(contract: Contract, values: Mapping[str, Any], *, lang: str, tod
     for place, law in enumerate(contract.laws, 1):
         title = f"{_WORDS[lang]['law'].format(n=place)} - {law.title[lang]}"
         head = {"section": f"law.{law.id}", "title": title, "about": law.about[lang], "status": "active",
-                "owner": (values.get("constituent") or "").strip() or None, "created": today, "last_updated": today}
+                "owner": (values.get("constituent") or "").strip() or None, "created": today, "last_updated": today,
+                "language": lang if law.language else None}
         out = [f"# {title}", _block({k: v for k, v in head.items() if v is not None}), f"*{law.about[lang]}*"]
         for number, article in enumerate(law_articles(contract, values, law, lang), 1):
             out += _numbered(article, f"law.{law.id}", "##", number, "process", lang)

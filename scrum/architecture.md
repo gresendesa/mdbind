@@ -21,6 +21,17 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-31 - Official language of a memory
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-45 (T04) / B-099, DEC-028.
+- Change: the field `language` in the metadata of the law marked with `language: true`, or of the constitution when there is none.
+- Contract impact: `project.preview` and `project.create` no longer assume English: without `language` the answer is
+  `invalid_request`, with `language` in `data.missing`. `template.describe` has `languages`, and counts the language in
+  `definitions`; its own `language` is only that of the answer.
+- Flow impact: `mdb init` asks for the language before the other questions, and accepts no empty answer in a terminal.
+
 ### 2026-12-31 - Laws in the contract of a template
 
 - Status: active

@@ -520,7 +520,7 @@ def test_without_oauth_nothing_changes(tmp_path):
 
 CREATE = "mdbind:create-project"
 NEW = {
-    "project": "garden", "template": "kanban", "name": "Garden",
+    "project": "garden", "template": "kanban", "language": "en", "name": "Garden",
     "constitution": {
         "constituent": "Ana",
         "choices": {"origin": "dogmatic", "purpose": "guarantee", "extension": "synthetic", "stability": "flexible"},
