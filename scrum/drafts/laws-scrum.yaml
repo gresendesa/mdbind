@@ -1,0 +1,75 @@
+# The five default laws of the Scrum template, as approved by the PO on 2026-12-31 (S45-T01, B-099).
+# Source for S45-T02, which moves this text to the template and removes this file. The format of the file is not decided.
+# "text", "items", and "paragraphs" have the same meaning as in the articles of a constitution (docs/constitution.md).
+constitution_title:
+  title: {pt: "Das leis complementares", en: "Of the complementary laws"}
+  # The items are the list of the laws of the template.
+  pt: {text: "Estas leis completam a constituição, e pessoas e agentes as cumprem:", paragraphs: ["Se uma lei contrariar a constituição, vale a constituição.", "Uma lei só muda com a aprovação do PO.", "PO é a pessoa que decide as prioridades. Se a constituição não indicar outra, é quem a outorgou."]}
+  en: {text: "These laws complete the constitution, and people and agents follow them:", paragraphs: ["If a law contradicts the constitution, the constitution prevails.", "A law changes only with the approval of the PO.", "The PO is the person who decides the priorities. If the constitution does not name another, it is who granted it."]}
+laws:
+  - id: memory
+    title: {pt: "Da memória do projeto", en: "Of the memory of the project"}
+    about: {pt: "O que o agente lê, o que registra e quando.", en: "What the agent reads, what it records, and when."}
+    articles:
+      - pt: {text: "O idioma oficial desta memória é o português do Brasil.", paragraphs: ["Os registros são escritos nele, mesmo quando a conversa ocorre em outro idioma.", "IDs, nomes de campos e códigos de status não são traduzidos."]}
+        en: {text: "The official language of this memory is English.", paragraphs: ["Records are written in it, even when the conversation is in another language.", "IDs, names of fields, and codes of status are not translated."]}
+      - pt: {text: "Antes de começar um trabalho, o agente lê:", items: ["a constituição e as leis", "a sprint ativa", "o item em que vai trabalhar", "as decisões e as lições ligadas a esse item"]}
+        en: {text: "Before starting a piece of work, the agent reads:", items: ["the constitution and the laws", "the active sprint", "the item it will work on", "the decisions and lessons linked to that item"]}
+      - pt: {text: "O agente registra na memória, na mesma sessão em que acontece:", items: ["a mudança de status de um item, de uma tarefa ou da sprint", "o que foi feito e como foi conferido, no arquivo da sprint", "a decisão tomada, com o motivo, em um arquivo de decisão", "o problema ou a surpresa, com a causa e a prevenção, em um arquivo de lição", "a mudança no desenho do sistema, no arquivo de arquitetura"], paragraphs: ["O que não foi feito, ou não foi conferido, é registrado como tal."]}
+        en: {text: "The agent records in the memory, in the same session in which it happens:", items: ["the change of status of an item, a task, or the sprint", "what was done and how it was checked, in the file of the sprint", "a decision that was taken, with its reason, in a decision file", "a problem or a surprise, with its cause and prevention, in a lesson file", "a change in the design of the system, in the architecture file"], paragraphs: ["What was not done, or not checked, is recorded as such."]}
+      - pt: {text: "Quando a sessão está saturada, o agente sugere que a próxima sprint comece em uma sessão nova.", paragraphs: ["A sessão está saturada quando a conversa foi resumida ou acumulou informação demais.", "Antes de sugerir, o agente confere se tudo o que importa está na memória, e não só na conversa.", "O agente entrega o prompt que a pessoa usará na sessão nova. Ele é curto e diz só por onde começar: quem leva a informação é a memória.", "A pessoa decide se troca de sessão."]}
+        en: {text: "When the session is saturated, the agent suggests that the next sprint start in a new session.", paragraphs: ["A session is saturated when the conversation was summarized or has too much information.", "Before suggesting it, the agent checks that everything that matters is in the memory, and not only in the conversation.", "The agent gives the prompt that the person will use in the new session. It is short and says only where to start: the memory carries the information.", "The person decides whether to change sessions."]}
+      - pt: {text: "Cada informação fica em um só lugar; os outros lugares apontam para ele.", paragraphs: ["Os detalhes ficam no arquivo do item ou da sprint, e nunca no resumo."]}
+        en: {text: "Each piece of information stays in one place; the other places point to it.", paragraphs: ["The details stay in the file of the item or of the sprint, and never in the summary."]}
+      - pt: {text: "Todo registro tem status, responsável, data de criação e data da última mudança."}
+        en: {text: "Every record has a status, an owner, the date of its creation, and the date of its last change."}
+      - pt: {text: "O histórico não é apagado.", paragraphs: ["O registro que deixa de valer fica obsoleto (obsolete), com a data e o motivo.", "Uma decisão aprovada não é reescrita: outra toma o lugar dela."]}
+        en: {text: "The history is not deleted.", paragraphs: ["A record that is no longer valid becomes obsolete, with the date and the reason.", "An approved decision is not rewritten: another one takes its place."]}
+      - pt: {text: "Quando dois registros se contradizem, ou a memória não corresponde ao que existe, o agente avisa o PO e não escolhe sozinho."}
+        en: {text: "When two records contradict each other, or the memory does not match what exists, the agent tells the PO and does not choose alone."}
+      - pt: {text: "Senhas, chaves de acesso e dados pessoais desnecessários nunca entram na memória."}
+        en: {text: "Passwords, access keys, and unnecessary personal data never enter the memory."}
+  - id: naming
+    title: {pt: "Dos nomes e números", en: "Of names and numbers"}
+    about: {pt: "Como cada registro é identificado.", en: "How each record is identified."}
+    articles:
+      - pt: {text: "Cada registro tem um ID, nestes formatos:", items: ["item do backlog: B-AAAA-MM-NNN, como B-2027-01-001", "sprint: SPR-AAAA-MM-NNN, como SPR-2027-01-001", "decisão: DEC-AAAA-MM-NNN, como DEC-2027-01-001", "lição: EXP-AAAA-MM-NNN, como EXP-2027-01-001", "tarefa de uma sprint: TNN, como T03, citada com o ID da sprint"], paragraphs: ["AAAA e MM são o ano e o mês da criação. A numeração recomeça a cada mês."]}
+        en: {text: "Every record has an ID, in these formats:", items: ["backlog item: B-YYYY-MM-NNN, such as B-2027-01-001", "sprint: SPR-YYYY-MM-NNN, such as SPR-2027-01-001", "decision: DEC-YYYY-MM-NNN, such as DEC-2027-01-001", "lesson: EXP-YYYY-MM-NNN, such as EXP-2027-01-001", "task of a sprint: TNN, such as T03, cited with the ID of the sprint"], paragraphs: ["YYYY and MM are the year and the month of the creation. The numbers restart each month."]}
+      - pt: {text: "Um ID não muda e nunca é usado de novo, nem quando o registro é abandonado."}
+        en: {text: "An ID does not change and is never used again, not even when the record is abandoned."}
+      - pt: {text: "Nenhum trabalho entra em andamento (doing) sem um item com ID."}
+        en: {text: "No work goes to doing without an item that has an ID."}
+      - pt: {text: "O arquivo de um registro tem o nome do ID dele."}
+        en: {text: "The file of a record has the name of its ID."}
+  - id: planning
+    title: {pt: "Do planejamento da sprint", en: "Of the planning of a sprint"}
+    about: {pt: "O que precisa existir antes de a sprint começar.", en: "What must exist before the sprint starts."}
+    articles:
+      - pt: {text: "Toda sprint começa com um planejamento, conduzido pelo agente com a participação do PO."}
+        en: {text: "Every sprint starts with a planning, conducted by the agent with the participation of the PO."}
+      - pt: {text: "No planejamento:", items: ["o PO dá a prioridade dos itens candidatos", "a sprint recebe um foco, em uma frase, e os itens de maior prioridade que cabem nela", "cada item é dividido em tarefas, com a ordem de execução", "cada tarefa recebe um risco", "o que pode impedir a sprint é registrado, com a resposta prevista"], paragraphs: ["A prioridade é 1 (crítica), 2 (alta), 3 (média) ou 4 (baixa).", "O risco é 1 (baixo), 2 (médio) ou 3 (alto). O da sprint é a média das tarefas: baixo até 1,4, médio até 2,3 e alto acima disso.", "A sprint pode ter uma data prevista de término."]}
+        en: {text: "In the planning:", items: ["the PO gives the priority of the candidate items", "the sprint gets a focus, in one sentence, and the items of highest priority that fit in it", "each item is divided into tasks, with the order of execution", "each task gets a risk", "what may stop the sprint is recorded, with the planned answer"], paragraphs: ["The priority is 1 (critical), 2 (high), 3 (medium), or 4 (low).", "The risk is 1 (low), 2 (medium), or 3 (high). That of the sprint is the average of its tasks: low up to 1.4, medium up to 2.3, and high above it.", "The sprint may have a planned end date."]}
+      - pt: {text: "Nenhum item entra em uma sprint sem prioridade dada pelo PO e sem critérios de aceitação."}
+        en: {text: "No item enters a sprint without a priority given by the PO and without criteria of acceptance."}
+      - pt: {text: "A sprint só começa depois que o PO aprova o plano.", paragraphs: ["Uma mudança no escopo, depois disso, volta ao PO."]}
+        en: {text: "The sprint starts only after the PO approves the plan.", paragraphs: ["A change in the scope, after that, goes back to the PO."]}
+  - id: done
+    title: {pt: "Do trabalho pronto", en: "Of finished work"}
+    about: {pt: "O que um item precisa ter para ser considerado pronto.", en: "What an item needs to count as finished."}
+    articles:
+      - pt: {text: "Um item só fica pronto (done) quando:", items: ["os critérios de aceitação dele foram cumpridos", "os testes automatizados do projeto passam", "um teste manual foi feito e registrado", "o que já funcionava foi conferido e continua funcionando", "a memória está atualizada"]}
+        en: {text: "An item goes to done only when:", items: ["its criteria of acceptance were met", "the automated tests of the project pass", "a manual test was done and recorded", "what already worked was checked and still works", "the memory is up to date"]}
+      - pt: {text: "Quando uma dessas exigências não se aplica, o agente registra qual e por quê, e o PO decide se o item está pronto."}
+        en: {text: "When one of these demands does not apply, the agent records which one and why, and the PO decides whether the item is finished."}
+      - pt: {text: "O agente nunca declara pronto o que não conferiu."}
+        en: {text: "The agent never declares finished what it did not check."}
+  - id: closing
+    title: {pt: "Do encerramento da sprint", en: "Of the closing of a sprint"}
+    about: {pt: "O portão que a sprint atravessa para terminar.", en: "The gate that a sprint goes through to end."}
+    articles:
+      - pt: {text: "Uma sprint só é encerrada (done) quando:", items: ["cada item dela está pronto, ou voltou ao backlog com o motivo", "o PO viu o resultado funcionando", "o PO aceitou o resultado", "o arquivo da sprint tem o resumo do que foi feito e do que ficou pendente", "as lições da sprint foram registradas"]}
+        en: {text: "A sprint goes to done only when:", items: ["each of its items is finished, or went back to the backlog with the reason", "the PO saw the result working", "the PO accepted the result", "the file of the sprint has the summary of what was done and of what is left", "the lessons of the sprint were recorded"]}
+      - pt: {text: "A aceitação é explícita.", paragraphs: ["Silêncio não é aceitação, e o agente nunca aceita no lugar do PO."]}
+        en: {text: "The acceptance is explicit.", paragraphs: ["Silence is not acceptance, and the agent never accepts in the place of the PO."]}
+      - pt: {text: "A sprint que depende de algo de fora para continuar fica bloqueada (blocked), com o motivo, e o agente não segue com a parte que depende disso."}
+        en: {text: "A sprint that depends on something outside to go on becomes blocked, with the reason, and the agent does not go on with the part that depends on it."}
