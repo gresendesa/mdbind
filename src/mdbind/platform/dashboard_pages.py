@@ -50,6 +50,8 @@ DOCUMENTS_PAGE = "documents"
 FINISHED_PAGE = "finished"
 OVERVIEW_PAGE = "overview"
 MAP_PAGE = "map"
+_LAW_FILE = re.compile(r"laws/([^/]+)\.md")
+_LAW_LINK = re.compile(r"\]\((laws/[^()#\s]{1,300})")
 _PIECES = re.compile(r"(\{[a-z][a-z0-9_-]*\})")
 _NO_ADAPTER = Adapter(INTERFACE_VERSION, {}, {}, {}, {}, ())
 _BAND_BLOCKS = ("text", "progress")  # at the start of a page, they belong to its header
@@ -434,13 +436,33 @@ class ProjectView:
                     return {"counts": self.reader.counts(records), "total": len(records)}
         return None
 
+    @functools.cached_property
+    def laws(self) -> list[dict[str, Any]]:
+        """The laws below the constitution (DEC-028), in its order; those that it does not list come last.
+
+        Without a constitution there is none, and such files are documents like any other.
+        """
+
+        constitution = self.snapshot.text(CONSTITUTION_PATH) or ""
+        if not constitution.strip():
+            return []
+        found = []
+        for path in self.snapshot.paths:
+            name = _LAW_FILE.fullmatch(path)
+            if name and path not in self._by_path and self.snapshot.metadata(path, f"law.{name[1]}"):
+                found.append({"path": path, "href": self.address_of(path), "title": self.document_title(path)})
+        place = {path: n for n, path in enumerate(dict.fromkeys(_LAW_LINK.findall(constitution)))}
+        return sorted(found, key=lambda w: (place.get(w["path"], len(place)), w["path"]))
+
     def documents(self) -> list[dict[str, Any]]:
-        """Every text of the memory that is not an artifact or the constitution."""
+        """Every text of the memory that is not an artifact, the constitution, or a law."""
+
+        rules = {CONSTITUTION_PATH, *(w["path"] for w in self.laws)}
 
         found = []
         for path in self.snapshot.paths:
             address = self.address_of(path)
-            if address and path not in self._by_path and path != CONSTITUTION_PATH:
+            if address and path not in self._by_path and path not in rules:
                 found.append({"path": path, "href": address, "title": self.document_title(path), "at": self.history.touched.get(path)})
         return sorted(found, key=lambda d: (d["path"].count("/"), d["path"]))
 
@@ -584,7 +606,8 @@ class Dashboard:
                                      lead=t("constitution_help"), detail=None)
         html, parts = view.markdown.render(text, CONSTITUTION_PATH, title=True, law=True)
         return 200, self._render("constitution.html", t, view=view, tab="constitution", title=t("constitution"),
-                                 lead=t("constitution_lead"), pointing=view.pointing_to(CONSTITUTION_PATH, only), html=html, parts=parts, text_language=guess_language(text))
+                                 lead=t("constitution_laws", len(view.laws)) if view.laws else t("constitution_lead"),
+                                 at=None, path=CONSTITUTION_PATH, pointing=view.pointing_to(CONSTITUTION_PATH, only), html=html, parts=parts, text_language=guess_language(text))
 
     def _overview(self, view: ProjectView, asked: Mapping[str, str]) -> tuple[int, str]:
         t = view.t
@@ -666,7 +689,12 @@ class Dashboard:
         if address is None:
             raise NotFoundError(path)
         text = view.snapshot.text(path) or ""
-        html, _ = view.markdown.render(text, path)
+        law = any(w["path"] == path for w in view.laws)
+        html, _ = view.markdown.render(text, path, law=law)
+        if law:
+            return 200, self._render("constitution.html", language, view=view, tab="constitution", title=view.document_title(path),
+                                     lead=language("law_lead"), at=view.history.touched.get(path), path=path, parts=[], html=html,
+                                     pointing=view.pointing_to(path, only), text_language=guess_language(text))
         return 200, self._render("document.html", language, view=view, tab=DOCUMENTS_PAGE, title=view.document_title(path),
                                  pointing=view.pointing_to(path, only), html=html, at=view.history.touched.get(path), text_language=guess_language(text))
 

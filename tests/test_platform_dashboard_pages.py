@@ -47,7 +47,7 @@ class Site:
         assert run(app, ["validate", "--root", str(workspace)]).exit_code == 0
         root = next(p for p in workspace.iterdir() if p.is_dir() and p.name != ".mdb")
         files = {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
-        layout = yaml.safe_load(files.pop(".mdb/memory.yaml"))
+        layout = yaml.safe_load(files.pop(".mdb/memory.yaml", b""))  # some templates have none
         self.store.create_project(project or name, LIA, layout=layout, files=files)
 
     def commit(self, project, files, days_ago=0):

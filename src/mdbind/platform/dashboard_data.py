@@ -192,6 +192,11 @@ class Snapshot:
     def metadata_of(text: str, section: str) -> dict[str, Any]:
         return _metadata(text, section)[0]
 
+    def metadata(self, path: str, section: str) -> dict[str, Any]:
+        """Metadata of a section of a file, read once for each content."""
+
+        return self._cache.get(self._entries[path], section, lambda: self.text(path) or "")[0]
+
     @staticmethod
     def title_of(text: str) -> str | None:
         return _heading(text, "\0")

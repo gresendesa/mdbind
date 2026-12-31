@@ -21,6 +21,16 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-31 - Laws in the dashboard
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-45 (T06) / B-099, DEC-028.
+- Change: a file `laws/<name>.md` with the section `law.<name>` is shown by the template of the constitution, under its tab, with a
+  menu of the laws in the order in which the constitution links them. They leave the page of the documents.
+- Contract impact: none. The address of a law is still that of its document, so older links work.
+- Flow impact: a memory without a constitution, or without laws, is shown as before.
+
 ### 2026-12-31 - Laws on the server
 
 - Status: active

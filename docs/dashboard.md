@@ -25,7 +25,7 @@ Every project has these pages:
 | Page | What it answers |
 | --- | --- |
 | Overview | How much is finished, what is missing, what can start now, and what unlocks more work |
-| Constitution | The rules of the project, whole |
+| Constitution | The rules of the project, whole, with a menu of its [laws](constitution.md#the-laws) |
 | Finished | What ended and what left the plan, with search, type, and month |
 | Map | How the files are linked |
 | Documents | The other texts of the memory |
@@ -39,6 +39,9 @@ The other pages belong to the template of the project:
 | --- | --- |
 | Scrum (`default`) | sprint, backlog, all sprints, decisions, lessons |
 | Kanban (`kanban`) | board, flow, people, decisions, lessons |
+
+A law opens under "Constitution", in the same typeface, and not in "Documents". The menu follows the order of the
+constitution; a law that it does not list comes last. A law is a file such as `laws/done.md`, with the section `law.done`.
 
 The pages are in English or Portuguese, by the language of the browser or by the link at the top.
 They update by themselves, work on a phone, and work without JavaScript.

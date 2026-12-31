@@ -36,6 +36,11 @@ _WORDS: dict[str, tuple[Any, Any]] = {
         "Peça ao seu agente para criar um neste servidor. Ele aparece aqui sozinho."),
     "constitution": ("Constitution", "Constituição"),
     "constitution_lead": ("The rules of this project, in full.", "As regras deste projeto, no texto completo."),
+    "constitution_laws": (
+        ("The rules of this project, in full. {n} law completes them.", "The rules of this project, in full. {n} laws complete them."),
+        ("As regras deste projeto, no texto completo. {n} lei as completa.", "As regras deste projeto, no texto completo. {n} leis as completam.")),
+    "laws": ("Laws", "Leis"),
+    "law_lead": ("A law of this project, below its constitution.", "Uma lei deste projeto, abaixo da constituição."),
     "constitution_none": ("This project has no constitution yet", "Este projeto ainda não tem constituição"),
     "constitution_help": (
         "It is the file CONSTITUTION.md at the root of the memory. Ask your agent to write it with you.",
