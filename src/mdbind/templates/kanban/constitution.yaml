@@ -1,4 +1,4 @@
-# What the constitution of a project must define. See docs/constitution.md.
+# What the constitution of a project must define. See docs/constitution.md. The rules of the method are in laws.yaml.
 constitution_version: 1
 target: kanban/CONSTITUTION.md
 manual: manual.md#manual
@@ -21,18 +21,6 @@ placeholders:
     description:
       en: "What AI agents do alone, and what depends on authorization."
       pt_br: "O que os agentes de IA fazem sozinhos e o que depende de autorização."
-  - id: done
-    required: true
-    title: {en: "Of the finished work", pt_br: "Do trabalho concluído"}
-    description:
-      en: "What must happen before a task is done."
-      pt_br: "O que precisa acontecer antes de uma tarefa ser concluída."
-  - id: rhythm
-    required: false
-    title: {en: "Of the flow", pt_br: "Do fluxo"}
-    description:
-      en: "How cards are chosen and move, and how many may be in progress."
-      pt_br: "Como os cartões são escolhidos e andam, e quantos podem estar em andamento."
   - id: limits
     required: false
     title: {en: "Of the limits", pt_br: "Dos limites"}

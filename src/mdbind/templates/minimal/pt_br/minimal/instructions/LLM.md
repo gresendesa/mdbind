@@ -19,8 +19,7 @@ status: active
 tags: [rules, llm]
 ```
 
-* Leia primeiro o `CONSTITUTION.md`. Ele tem as regras do projeto e prevalece sobre estas instruções.
-* Atualize a lista de tarefas `todo.md` quando as tarefas forem concluídas.
-* Mantenha um histórico cronológico de alterações no `CHANGELOG.md`.
+* Leia primeiro o `CONSTITUTION.md` e depois as leis que ele lista, em `laws/`. Eles têm as regras do projeto e prevalecem sobre estas instruções.
+* A lista de tarefas fica no `todo.md`, e o histórico das mudanças, por data, no `CHANGELOG.md`.
 {% if not on_server|default(false) %}* O agente deve localizar e verificar a frase secreta de verificação do espaço de trabalho (canary secret phrase) para garantir a ciência da memória do projeto antes de prosseguir.
 {% endif %}* Valide o estado do espaço de trabalho com `mdb validate` após qualquer alteração relevante na memória.

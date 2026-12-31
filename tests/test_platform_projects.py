@@ -73,7 +73,7 @@ def test_the_templates_and_what_they_ask(site):
     listed = site.client.get("/v1/templates").json()
     assert [t["template"] for t in listed["data"]["templates"]] == BUILT_IN and all(t["description"] for t in listed["data"]["templates"])
     told = site.client.get("/v1/templates/kanban?language=pt_br").json()["data"]
-    assert told["definitions"] == 8 and told["placeholders"][0]["description"] == "O que o projeto resolve, e para quem."
+    assert told["definitions"] == 7 and told["placeholders"][0]["description"] == "O que o projeto resolve, e para quem."
     assert [s["name"] for s in told["settings"]] == ["limit_doing", "limit_blocked"]
     assert [c["id"] for c in told["analysis"]] == ["practice", "ideology", "content"]
     assert site.client.get("/v1/templates/nothing").status_code == 404
@@ -173,6 +173,16 @@ def test_only_real_questions_reach_the_person(site, template):
     required = len(told["choices"]) + sum(p["required"] for p in told["placeholders"]) - 1  # 'changes' goes with the stability
     assert told["definitions"] == required
     assert site.preview(but(template=template, settings={"memory_root": "x"}))["error"]["type"] == "invalid_request"
+
+
+@pytest.mark.parametrize("template", BUILT_IN)
+def test_every_template_is_created_with_its_laws(site, template):
+    assert site.create(but(template=template))["ok"]
+    files = site.files()
+    laws = sorted(name for name in files if name.startswith("laws/"))
+    assert {"laws/done.md", "laws/memory.md", "laws/sessions.md"} <= set(laws)
+    assert laws == sorted(f"{m}" for m in re.findall(r"\]\((laws/\w+\.md)#", files["CONSTITUTION.md"]))
+    assert files["laws/done.md"].endswith("\nRegra de done.\n")
 
 
 def test_the_answer_says_where_to_see_the_project(site):

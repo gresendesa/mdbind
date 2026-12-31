@@ -1,4 +1,4 @@
-# What the constitution of a project must define. See docs/constitution.md.
+# What the constitution of a project must define. See docs/constitution.md. The rules of the method are in laws.yaml.
 constitution_version: 1
 target: product/CONSTITUTION.md
 manual: manual.md#manual
@@ -21,18 +21,6 @@ placeholders:
     description:
       en: "What AI agents do alone, and what depends on authorization."
       pt_br: "O que os agentes de IA fazem sozinhos e o que depende de autorização."
-  - id: done
-    required: true
-    title: {en: "Of the finished work", pt_br: "Do trabalho concluído"}
-    description:
-      en: "What must happen before a task is done."
-      pt_br: "O que precisa acontecer antes de uma tarefa ser concluída."
-  - id: rhythm
-    required: false
-    title: {en: "Of the cycles", pt_br: "Dos ciclos"}
-    description:
-      en: "How long a cycle is, how pitches are chosen, and what happens to work that is not finished in time."
-      pt_br: "Quanto dura um ciclo, como os pitches são escolhidos e o que acontece com o que não termina no prazo."
   - id: limits
     required: false
     title: {en: "Of the limits", pt_br: "Dos limites"}

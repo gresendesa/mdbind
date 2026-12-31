@@ -1,0 +1,82 @@
+# The laws of a Engineering project. See docs/constitution.md. The law 'sessions' is the same in every template.
+# Each law is understood alone, and none cites another. 'The person who decides' is defined where the laws are listed.
+laws_version: 1
+title: {pt_br: "Das leis complementares", en: "Of the complementary laws"}
+article:
+  pt_br: {text: "Estas leis completam a constituição, e pessoas e agentes as cumprem:", paragraphs: ["Se uma lei contrariar a constituição, vale a constituição.", "Uma lei só muda com a aprovação de quem decide.", "Quem decide é a pessoa que escolhe as prioridades. Se a constituição não indicar outra, é quem a outorgou."]}
+  en: {text: "These laws complete the constitution, and people and agents follow them:", paragraphs: ["If a law contradicts the constitution, the constitution prevails.", "A law changes only with the approval of the person who decides.", "The person who decides is the one who chooses the priorities. If the constitution does not name another, it is who granted it."]}
+laws:
+  - id: memory
+    title: {pt_br: "Da memória do projeto", en: "Of the memory of the project"}
+    about: {pt_br: "O que o agente lê, o que registra e quando.", en: "What the agent reads, what it records, and when."}
+    articles:
+      - pt_br: {text: "O idioma oficial desta memória é o português do Brasil.", paragraphs: ["Os registros são escritos nele, mesmo quando a conversa ocorre em outro idioma.", "IDs, nomes de campos e códigos de status não são traduzidos."]}
+        en: {text: "The official language of this memory is English.", paragraphs: ["Records are written in it, even when the conversation is in another language.", "IDs, names of fields, and codes of status are not translated."]}
+      - pt_br: {text: "Antes de começar um trabalho, o agente lê:", items: ["a constituição e as leis", "o roadmap e o marco em que vai trabalhar", "as propostas ligadas a esse marco", "o índice das decisões em vigor, e o texto completo das que têm ligação com esse marco"]}
+        en: {text: "Before starting a piece of work, the agent reads:", items: ["the constitution and the laws", "the roadmap and the milestone it will work on", "the proposals linked to that milestone", "the index of the decisions in force, and the full text of those linked to that milestone"]}
+      - pt_br: {text: "O agente registra na memória, na mesma sessão em que acontece:", items: ["a mudança de status de um marco, de uma proposta ou de uma decisão", "o que foi feito e como foi conferido, no marco", "a decisão tomada, com o motivo, em um arquivo de decisão e no índice", "o problema ou a surpresa, com a causa e a prevenção, no marco em que aconteceu"], paragraphs: ["O que não foi feito, ou não foi conferido, é registrado como tal."]}
+        en: {text: "The agent records in the memory, in the same session in which it happens:", items: ["the change of status of a milestone, a proposal, or a decision", "what was done and how it was checked, in the milestone", "a decision that was taken, with its reason, in a decision file and in the index", "a problem or a surprise, with its cause and prevention, in the milestone in which it happened"], paragraphs: ["What was not done, or not checked, is recorded as such."]}
+      - pt_br: {text: "Cada informação fica em um só lugar; os outros lugares apontam para ele.", paragraphs: ["Os detalhes de uma decisão ficam no arquivo dela, e nunca no índice."]}
+        en: {text: "Each piece of information stays in one place; the other places point to it.", paragraphs: ["The details of a decision stay in its file, and never in the index."]}
+      - pt_br: {text: "Todo registro tem status, responsável, data de criação e data da última mudança."}
+        en: {text: "Every record has a status, an owner, the date of its creation, and the date of its last change."}
+      - pt_br: {text: "O histórico não é apagado.", paragraphs: ["O registro que deixa de valer fica obsoleto (obsolete), com a data e o motivo.", "Uma decisão aprovada não é reescrita: outra toma o lugar dela."]}
+        en: {text: "The history is not deleted.", paragraphs: ["A record that is no longer valid becomes obsolete, with the date and the reason.", "An approved decision is not rewritten: another one takes its place."]}
+      - pt_br: {text: "Quando dois registros se contradizem, ou a memória não corresponde ao que existe, o agente avisa quem decide e não escolhe sozinho."}
+        en: {text: "When two records contradict each other, or the memory does not match what exists, the agent tells the person who decides and does not choose alone."}
+      - pt_br: {text: "Senhas, chaves de acesso e dados pessoais desnecessários nunca entram na memória."}
+        en: {text: "Passwords, access keys, and unnecessary personal data never enter the memory."}
+  - id: sessions
+    title: {pt_br: "Das sessões de trabalho", en: "Of the work sessions"}
+    about: {pt_br: "Quando trocar de sessão, e como não perder nada na troca.", en: "When to change sessions, and how to lose nothing in the change."}
+    articles:
+      - pt_br: {text: "O trabalho é dividido em sessões por estes motivos:", items: ["economia: em uma conversa longa, cada resposta custa mais, porque o agente relê o que veio antes", "precisão: o resumo de uma conversa perde detalhes, e o agente erra pelo que falta", "foco: uma sessão nova começa só com o que interessa ao trabalho dela", "continuidade: outro agente, ou outra pessoa, pode seguir do mesmo ponto"]}
+        en: {text: "The work is divided into sessions for these reasons:", items: ["economy: in a long conversation each answer costs more, because the agent reads again what came before", "precision: the summary of a conversation loses details, and the agent makes mistakes because of what is missing", "focus: a new session starts only with what matters to its work", "continuity: another agent, or another person, can go on from the same point"]}
+      - pt_br: {text: "Uma sessão está saturada quando a conversa foi resumida ou acumulou informação demais."}
+        en: {text: "A session is saturated when the conversation was summarized or has too much information."}
+      - pt_br: {text: "Quando a sessão está saturada, o agente sugere que o próximo trabalho comece em uma sessão nova.", paragraphs: ["A troca acontece, de preferência, quando um trabalho termina e antes de o próximo começar.", "A pessoa decide se troca."]}
+        en: {text: "When the session is saturated, the agent suggests that the next piece of work start in a new session.", paragraphs: ["The change happens, preferably, when a piece of work ends and before the next one starts.", "The person decides whether to change."]}
+      - pt_br: {text: "Antes de sugerir a troca, o agente confere se tudo o que importa está na memória, e não só na conversa."}
+        en: {text: "Before suggesting the change, the agent checks that everything that matters is in the memory, and not only in the conversation."}
+      - pt_br: {text: "O agente entrega o prompt que a pessoa usará na sessão nova.", paragraphs: ["O prompt é curto e diz só por onde começar. Quem leva a informação é a memória."]}
+        en: {text: "The agent gives the prompt that the person will use in the new session.", paragraphs: ["The prompt is short and says only where to start. The memory carries the information."]}
+  - id: naming
+    title: {pt_br: "Dos nomes e números", en: "Of names and numbers"}
+    about: {pt_br: "Como cada registro é identificado.", en: "How each record is identified."}
+    articles:
+      - pt_br: {text: "Cada registro tem um ID, nestes formatos:", items: ["decisão de arquitetura: ADR-AAAA-MM-NNN, como ADR-2027-01-001", "proposta: RFC-AAAA-MM-NNN, como RFC-2027-01-001", "marco do roadmap: M-AAAA-MM-NNN, como M-2027-01-001"], paragraphs: ["AAAA e MM são o ano e o mês da criação. A numeração recomeça a cada mês."]}
+        en: {text: "Every record has an ID, in these formats:", items: ["architecture decision: ADR-YYYY-MM-NNN, such as ADR-2027-01-001", "proposal: RFC-YYYY-MM-NNN, such as RFC-2027-01-001", "milestone of the roadmap: M-YYYY-MM-NNN, such as M-2027-01-001"], paragraphs: ["YYYY and MM are the year and the month of the creation. The numbers restart each month."]}
+      - pt_br: {text: "Um ID não muda e nunca é usado de novo, nem quando o registro é abandonado."}
+        en: {text: "An ID does not change and is never used again, not even when the record is abandoned."}
+      - pt_br: {text: "Nenhum trabalho entra em andamento (doing) sem um marco no roadmap.", paragraphs: ["Quem decide escolhe os marcos e a ordem deles."]}
+        en: {text: "No work goes to doing without a milestone in the roadmap.", paragraphs: ["The person who decides chooses the milestones and their order."]}
+      - pt_br: {text: "O arquivo de uma decisão ou de uma proposta tem o nome do ID dela."}
+        en: {text: "The file of a decision or of a proposal has the name of its ID."}
+  - id: decisions
+    receives: [rhythm]
+    title: {pt_br: "Das decisões técnicas", en: "Of the technical decisions"}
+    about: {pt_br: "O que precisa de decisão registrada ou de proposta, e quem aprova.", en: "What needs a recorded decision or a proposal, and who approves it."}
+    articles:
+      - pt_br: {text: "É registrada como decisão de arquitetura (ADR) a escolha que:", items: ["muda a estrutura do sistema ou o modo como as partes dele se comunicam", "adota, troca ou abandona uma tecnologia", "define ou muda um contrato que outros usam, como uma API ou um formato de dados", "é difícil de desfazer"]}
+        en: {text: "A choice is recorded as an architecture decision (ADR) when it:", items: ["changes the structure of the system or how its parts communicate", "adopts, replaces, or abandons a technology", "defines or changes a contract that others use, such as an API or a format of data", "is hard to undo"]}
+      - pt_br: {text: "A escolha começa por uma proposta (RFC) quando:", items: ["quebra um contrato em uso", "exige migrar dados", "muda a segurança do sistema", "quem decide pede"]}
+        en: {text: "A choice starts with a proposal (RFC) when:", items: ["it breaks a contract in use", "it needs a migration of data", "it changes the security of the system", "the person who decides asks for it"]}
+      - pt_br: {text: "Uma proposta diz:", items: ["o problema", "as alternativas, inclusive a de não mudar nada", "a alternativa recomendada, com o motivo", "os riscos, e como voltar atrás"]}
+        en: {text: "A proposal says:", items: ["the problem", "the alternatives, including that of changing nothing", "the recommended alternative, with the reason", "the risks, and how to go back"]}
+      - pt_br: {text: "Uma decisão só vale depois que quem decide a aprova.", paragraphs: ["Até lá, o agente não faz o que depende dela.", "Silêncio não é aprovação, e o agente nunca aprova no lugar de quem decide."]}
+        en: {text: "A decision is valid only after the person who decides approves it.", paragraphs: ["Until then, the agent does not do what depends on it.", "Silence is not approval, and the agent never approves in the place of the person who decides."]}
+      - pt_br: {text: "O agente que precisa contrariar uma decisão em vigor propõe outra antes, e não a contorna."}
+        en: {text: "An agent that needs to go against a decision in force proposes another one first, and does not work around it."}
+  - id: done
+    receives: [done]
+    title: {pt_br: "Do trabalho pronto", en: "Of finished work"}
+    about: {pt_br: "O que um marco precisa ter para ser considerado pronto.", en: "What a milestone needs to count as finished."}
+    articles:
+      - pt_br: {text: "Um marco só fica pronto (done) quando:", items: ["o que ele promete foi cumprido", "os testes automatizados do projeto passam", "um teste manual foi feito e registrado", "o que já funcionava foi conferido e continua funcionando", "as decisões técnicas em vigor foram seguidas, e as novas estão registradas", "a memória está atualizada"]}
+        en: {text: "A milestone goes to done only when:", items: ["what it promises was met", "the automated tests of the project pass", "a manual test was done and recorded", "what already worked was checked and still works", "the technical decisions in force were followed, and the new ones are recorded", "the memory is up to date"]}
+      - pt_br: {text: "Quando uma dessas exigências não se aplica, o agente registra qual e por quê, e quem decide diz se o marco está pronto."}
+        en: {text: "When one of these demands does not apply, the agent records which one and why, and the person who decides says whether the milestone is finished."}
+      - pt_br: {text: "O agente nunca declara pronto o que não conferiu."}
+        en: {text: "The agent never declares finished what it did not check."}
+      - pt_br: {text: "O marco que depende de algo de fora para continuar fica bloqueado (blocked), com o motivo, e o agente não segue com a parte que depende disso."}
+        en: {text: "A milestone that depends on something outside to go on becomes blocked, with the reason, and the agent does not go on with the part that depends on it."}

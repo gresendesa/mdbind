@@ -19,8 +19,7 @@ status: active
 tags: [rules, llm]
 ```
 
-* Read `CONSTITUTION.md` first. It has the rules of the project, and it prevails over these instructions.
-* Update `todo.md` checklist when tasks are completed.
-* Maintain a chronological history of changes in `CHANGELOG.md`.
+* Read `CONSTITUTION.md` first, and then the laws that it lists, in `laws/`. They have the rules of the project, and they prevail over these instructions.
+* The list of tasks is in `todo.md`, and the log of changes, by date, in `CHANGELOG.md`.
 {% if not on_server|default(false) %}* The agent must locate and verify the workspace canary secret phrase to guarantee awareness of the project memory before proceeding.
 {% endif %}* Validate workspace state with `mdb validate` after any major memory changes.

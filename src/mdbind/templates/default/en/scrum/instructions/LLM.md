@@ -20,7 +20,7 @@ status: active
 tags: [rules, llm]
 ```
 
-* Read `CONSTITUTION.md` first. It has the rules of the project, and it prevails over these instructions.
+* Read `CONSTITUTION.md` first, and then the laws that it lists, in `laws/`. They have the rules of the project, and they prevail over these instructions.
 * Use `mdb` commands for routine memory operations.
 * Use `mdb metadata` for reading or changing structured YAML metadata; do not edit metadata blocks by hand when a deterministic command can do it.
 * Validate memory before changing Scrum state using `mdb validate`.
@@ -40,10 +40,10 @@ tags: [scrum, workflow]
 ```
 
 1. Start by checking validation, active sprint, and pending backlog.
-2. During planning, follow the priorities in the backlog and the rules of the constitution.
+2. During planning, follow the priorities in the backlog and the law of the planning.
 3. During execution, update memory when meaningful state changes happen.
 4. During review, record test and validation evidence.
-5. Close a sprint as the constitution says.
+5. Close a sprint as the law of the closing says.
 
 ## Package Notes
 

@@ -7,8 +7,8 @@ status: active
 template: smd-minimal
 ```
 
-Este manual tem o que o MdBind precisa para funcionar. As regras do projeto estão em `CONSTITUTION.md`.
-Se houver divergência entre os dois, vale a constituição.
+Este manual tem o que o MdBind precisa para funcionar. As regras do projeto estão em `CONSTITUTION.md`
+e nas leis que ele lista, em `laws/`. Se este manual divergir delas, valem elas.
 
 ## Arquivos
 
@@ -35,8 +35,9 @@ status: active
 - Leia e altere esta memória com o `mdb` ou com as ferramentas do Memory Server.
 - Toda seção tem um bloco de metadados YAML depois do título. As seções se ligam com `@ref` e
   `@include`. Execute `mdb validate` depois de uma mudança.
-- Para citar uma regra, aponte para o artigo: `[@ref: Art. 1º](CONSTITUTION.md#constitution.art-1)`.
+- Para citar uma regra, aponte para o artigo: `[@ref: Art. 1º](CONSTITUTION.md#constitution.art-1)`. Em uma lei, a
+  seção tem o nome do arquivo dela: `law.<nome>.art-1`.
 - O caminho de um vínculo começa na pasta do arquivo em que ele está. Em um arquivo de uma subpasta, a mesma
   regra é `../CONSTITUTION.md#constitution.art-1`.
 - Em cada artigo, `change` diz como ele muda: `free` (como qualquer texto), `process` (como a constituição
-  define) ou `never` (nunca).
+  define) ou `never` (nunca). Uma lei só muda com a aprovação da pessoa.

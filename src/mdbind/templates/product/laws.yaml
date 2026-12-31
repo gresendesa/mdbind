@@ -1,0 +1,82 @@
+# The laws of a Product project. See docs/constitution.md. The law 'sessions' is the same in every template.
+# Each law is understood alone, and none cites another. 'The person who decides' is defined where the laws are listed.
+laws_version: 1
+title: {pt_br: "Das leis complementares", en: "Of the complementary laws"}
+article:
+  pt_br: {text: "Estas leis completam a constituição, e pessoas e agentes as cumprem:", paragraphs: ["Se uma lei contrariar a constituição, vale a constituição.", "Uma lei só muda com a aprovação de quem decide.", "Quem decide é a pessoa que escolhe as prioridades. Se a constituição não indicar outra, é quem a outorgou."]}
+  en: {text: "These laws complete the constitution, and people and agents follow them:", paragraphs: ["If a law contradicts the constitution, the constitution prevails.", "A law changes only with the approval of the person who decides.", "The person who decides is the one who chooses the priorities. If the constitution does not name another, it is who granted it."]}
+laws:
+  - id: memory
+    title: {pt_br: "Da memória do projeto", en: "Of the memory of the project"}
+    about: {pt_br: "O que o agente lê, o que registra e quando.", en: "What the agent reads, what it records, and when."}
+    articles:
+      - pt_br: {text: "O idioma oficial desta memória é o português do Brasil.", paragraphs: ["Os registros são escritos nele, mesmo quando a conversa ocorre em outro idioma.", "IDs, nomes de campos e códigos de status não são traduzidos."]}
+        en: {text: "The official language of this memory is English.", paragraphs: ["Records are written in it, even when the conversation is in another language.", "IDs, names of fields, and codes of status are not translated."]}
+      - pt_br: {text: "Antes de começar um trabalho, o agente lê:", items: ["a constituição e as leis", "o ciclo ativo", "o pitch em que vai trabalhar, e a especificação dele", "as decisões em vigor"]}
+        en: {text: "Before starting a piece of work, the agent reads:", items: ["the constitution and the laws", "the active cycle", "the pitch it will work on, and its specification", "the decisions in force"]}
+      - pt_br: {text: "O agente registra na memória, na mesma sessão em que acontece:", items: ["a mudança de status de um pitch ou de um ciclo", "o que foi feito e como foi conferido, no arquivo do ciclo", "a mudança no que será construído, na especificação", "a decisão tomada, com o motivo, na página das decisões", "o problema ou a surpresa, com a causa e a prevenção, no arquivo do ciclo"], paragraphs: ["O que não foi feito, ou não foi conferido, é registrado como tal."]}
+        en: {text: "The agent records in the memory, in the same session in which it happens:", items: ["the change of status of a pitch or of a cycle", "what was done and how it was checked, in the file of the cycle", "a change in what will be built, in the specification", "a decision that was taken, with its reason, in the page of the decisions", "a problem or a surprise, with its cause and prevention, in the file of the cycle"], paragraphs: ["What was not done, or not checked, is recorded as such."]}
+      - pt_br: {text: "Cada informação fica em um só lugar; os outros lugares apontam para ele.", paragraphs: ["Os detalhes do que será construído ficam na especificação, e nunca no pitch."]}
+        en: {text: "Each piece of information stays in one place; the other places point to it.", paragraphs: ["The details of what will be built stay in the specification, and never in the pitch."]}
+      - pt_br: {text: "Todo registro tem status, responsável, data de criação e data da última mudança."}
+        en: {text: "Every record has a status, an owner, the date of its creation, and the date of its last change."}
+      - pt_br: {text: "O histórico não é apagado.", paragraphs: ["O pitch que não será feito fica descartado (dropped), com a data e o motivo.", "O registro de outro tipo que deixa de valer fica obsoleto (obsolete), com a data e o motivo.", "Uma decisão aprovada não é reescrita: outra toma o lugar dela."]}
+        en: {text: "The history is not deleted.", paragraphs: ["A pitch that will not be done becomes dropped, with the date and the reason.", "A record of another type that is no longer valid becomes obsolete, with the date and the reason.", "An approved decision is not rewritten: another one takes its place."]}
+      - pt_br: {text: "Quando dois registros se contradizem, ou a memória não corresponde ao que existe, o agente avisa quem decide e não escolhe sozinho."}
+        en: {text: "When two records contradict each other, or the memory does not match what exists, the agent tells the person who decides and does not choose alone."}
+      - pt_br: {text: "Senhas, chaves de acesso e dados pessoais desnecessários nunca entram na memória."}
+        en: {text: "Passwords, access keys, and unnecessary personal data never enter the memory."}
+  - id: sessions
+    title: {pt_br: "Das sessões de trabalho", en: "Of the work sessions"}
+    about: {pt_br: "Quando trocar de sessão, e como não perder nada na troca.", en: "When to change sessions, and how to lose nothing in the change."}
+    articles:
+      - pt_br: {text: "O trabalho é dividido em sessões por estes motivos:", items: ["economia: em uma conversa longa, cada resposta custa mais, porque o agente relê o que veio antes", "precisão: o resumo de uma conversa perde detalhes, e o agente erra pelo que falta", "foco: uma sessão nova começa só com o que interessa ao trabalho dela", "continuidade: outro agente, ou outra pessoa, pode seguir do mesmo ponto"]}
+        en: {text: "The work is divided into sessions for these reasons:", items: ["economy: in a long conversation each answer costs more, because the agent reads again what came before", "precision: the summary of a conversation loses details, and the agent makes mistakes because of what is missing", "focus: a new session starts only with what matters to its work", "continuity: another agent, or another person, can go on from the same point"]}
+      - pt_br: {text: "Uma sessão está saturada quando a conversa foi resumida ou acumulou informação demais."}
+        en: {text: "A session is saturated when the conversation was summarized or has too much information."}
+      - pt_br: {text: "Quando a sessão está saturada, o agente sugere que o próximo trabalho comece em uma sessão nova.", paragraphs: ["A troca acontece, de preferência, quando um trabalho termina e antes de o próximo começar.", "A pessoa decide se troca."]}
+        en: {text: "When the session is saturated, the agent suggests that the next piece of work start in a new session.", paragraphs: ["The change happens, preferably, when a piece of work ends and before the next one starts.", "The person decides whether to change."]}
+      - pt_br: {text: "Antes de sugerir a troca, o agente confere se tudo o que importa está na memória, e não só na conversa."}
+        en: {text: "Before suggesting the change, the agent checks that everything that matters is in the memory, and not only in the conversation."}
+      - pt_br: {text: "O agente entrega o prompt que a pessoa usará na sessão nova.", paragraphs: ["O prompt é curto e diz só por onde começar. Quem leva a informação é a memória."]}
+        en: {text: "The agent gives the prompt that the person will use in the new session.", paragraphs: ["The prompt is short and says only where to start. The memory carries the information."]}
+  - id: naming
+    title: {pt_br: "Dos nomes e números", en: "Of names and numbers"}
+    about: {pt_br: "Como cada registro é identificado.", en: "How each record is identified."}
+    articles:
+      - pt_br: {text: "Cada registro tem um ID, nestes formatos:", items: ["proposta de funcionalidade (pitch): PIT-AAAA-MM-NNN, como PIT-2027-01-001", "ciclo: CYC-AAAA-MM-NNN, como CYC-2027-01-001", "especificação: SPEC-AAAA-MM-NNN, como SPEC-2027-01-001", "decisão: DEC-AAAA-MM-NNN, como DEC-2027-01-001"], paragraphs: ["AAAA e MM são o ano e o mês da criação. A numeração recomeça a cada mês."]}
+        en: {text: "Every record has an ID, in these formats:", items: ["proposal of a feature (pitch): PIT-YYYY-MM-NNN, such as PIT-2027-01-001", "cycle: CYC-YYYY-MM-NNN, such as CYC-2027-01-001", "specification: SPEC-YYYY-MM-NNN, such as SPEC-2027-01-001", "decision: DEC-YYYY-MM-NNN, such as DEC-2027-01-001"], paragraphs: ["YYYY and MM are the year and the month of the creation. The numbers restart each month."]}
+      - pt_br: {text: "Um ID não muda e nunca é usado de novo, nem quando o registro é abandonado."}
+        en: {text: "An ID does not change and is never used again, not even when the record is abandoned."}
+      - pt_br: {text: "Nenhum trabalho entra em andamento (doing) sem um pitch escolhido para o ciclo."}
+        en: {text: "No work goes to doing without a pitch chosen for the cycle."}
+      - pt_br: {text: "O arquivo de um ciclo ou de uma especificação tem o nome do ID."}
+        en: {text: "The file of a cycle or of a specification has the name of its ID."}
+  - id: cycles
+    receives: [rhythm]
+    title: {pt_br: "Dos ciclos", en: "Of the cycles"}
+    about: {pt_br: "Como os pitches são escolhidos, e o que acontece quando o prazo acaba.", en: "How pitches are chosen, and what happens when the time is over."}
+    articles:
+      - pt_br: {text: "Um pitch só pode ser escolhido quando diz:", items: ["o problema, e quem o tem", "o apetite, que é quanto tempo vale a pena gastar com ele", "a solução, em linhas gerais", "os riscos, e o que fica de fora"]}
+        en: {text: "A pitch can be chosen only when it says:", items: ["the problem, and who has it", "the appetite, which is how much time it is worth", "the solution, in broad lines", "the risks, and what stays out"]}
+      - pt_br: {text: "Todo ciclo começa com a escolha dos pitches, feita por quem decide.", paragraphs: ["O ciclo dura até seis semanas, e a data do fim é registrada no começo.", "O pitch que não foi escolhido não fica em fila: volta só se alguém o propuser de novo."]}
+        en: {text: "Every cycle starts with the choice of the pitches, made by the person who decides.", paragraphs: ["A cycle lasts up to six weeks, and its end date is recorded at the start.", "A pitch that was not chosen does not wait in line: it comes back only if somebody proposes it again."]}
+      - pt_br: {text: "O prazo é fixo, e o escopo é o que diminui.", paragraphs: ["O agente propõe o que cortar, e quem decide escolhe."]}
+        en: {text: "The time is fixed, and the scope is what gets smaller.", paragraphs: ["The agent proposes what to cut, and the person who decides chooses."]}
+      - pt_br: {text: "O trabalho que não termina no prazo para.", paragraphs: ["Só continua em outro ciclo se quem decide o escolher de novo."]}
+        en: {text: "Work that is not finished in time stops.", paragraphs: ["It goes on in another cycle only if the person who decides chooses it again."]}
+      - pt_br: {text: "O pitch que depende de algo de fora para continuar fica bloqueado (blocked), com o motivo, e o agente não segue com a parte que depende disso."}
+        en: {text: "A pitch that depends on something outside to go on becomes blocked, with the reason, and the agent does not go on with the part that depends on it."}
+      - pt_br: {text: "Um ciclo só é encerrado (done) quando:", items: ["cada pitch dele está pronto, ou parou com o motivo registrado", "quem decide viu o resultado funcionando e o aceitou", "o arquivo do ciclo tem o resumo do que foi feito e do que ficou de fora"], paragraphs: ["A aceitação é explícita: silêncio não é aceitação, e o agente nunca aceita no lugar de quem decide."]}
+        en: {text: "A cycle goes to done only when:", items: ["each of its pitches is finished, or stopped with the reason recorded", "the person who decides saw the result working and accepted it", "the file of the cycle has the summary of what was done and of what stayed out"], paragraphs: ["The acceptance is explicit: silence is not acceptance, and the agent never accepts in the place of the person who decides."]}
+  - id: done
+    receives: [done]
+    title: {pt_br: "Do trabalho pronto", en: "Of finished work"}
+    about: {pt_br: "O que um pitch precisa ter para ser considerado pronto.", en: "What a pitch needs to count as finished."}
+    articles:
+      - pt_br: {text: "Um pitch só fica pronto (done) quando:", items: ["o problema que ele descreve foi resolvido, dentro do que foi especificado", "os testes automatizados do projeto passam", "um teste manual foi feito e registrado", "o que já funcionava foi conferido e continua funcionando", "a memória está atualizada"]}
+        en: {text: "A pitch goes to done only when:", items: ["the problem it describes was solved, within what was specified", "the automated tests of the project pass", "a manual test was done and recorded", "what already worked was checked and still works", "the memory is up to date"]}
+      - pt_br: {text: "Quando uma dessas exigências não se aplica, o agente registra qual e por quê, e quem decide diz se o pitch está pronto."}
+        en: {text: "When one of these demands does not apply, the agent records which one and why, and the person who decides says whether the pitch is finished."}
+      - pt_br: {text: "O agente nunca declara pronto o que não conferiu."}
+        en: {text: "The agent never declares finished what it did not check."}

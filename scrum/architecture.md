@@ -30,6 +30,7 @@ Record relevant changes to components, contracts, and flows.
   lists the laws, and `render_laws` one file for each law, beside the constitution. The sections are `law.<name>.art-N`.
 - Contract impact: new optional field `laws` in the manifest and in the values of a constitution. `receives` in a law says which
   old placeholders it took. Templates without laws do not change.
+  Since T03 the five templates of MdBind have laws.
 - Flow impact: `mdb init` and `project.create` write the laws in the same step as the constitution.
 
 ### 2026-12-31 - Common page with the map of the files

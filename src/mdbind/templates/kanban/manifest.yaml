@@ -1,11 +1,12 @@
 name: smd-kanban
-version: "0.3.0"
+version: "0.4.0"
 description: "Kanban. A board of cards with limits of work in progress, decisions, and lessons. For work that arrives all the time."
 author: MdBind maintainers
 template_engine: jinja2
 smd_version: "0.1.0"
 memory_root: kanban
 constitution: constitution.yaml
+laws: laws.yaml
 dashboard: dashboard
 instructions:
   - kanban/instructions/LLM.md

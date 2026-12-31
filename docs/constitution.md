@@ -163,9 +163,19 @@ without these marks is free on the server too.
 ## The templates of MdBind
 
 They all need three subjects (the project, the powers of people, and the powers of agents), besides the choices and
-the rules of change. The limits and other rules are optional. The Scrum template (`default`) brings six laws:
-memory of the project, work sessions, names and numbers, planning of a sprint, finished work, and closing of a sprint.
-The others still ask in the constitution what is done, and, optionally, the rhythm of the work. How the memory works is in `manual.md`, and not in the constitution.
+the rules of change. The limits and other rules are optional. How the memory works is in
+`manual.md`, and not in the constitution. The rules of the method are laws, and three are in every template: the memory
+of the project, the work sessions (with the same text in all of them), and finished work.
+
+| Template | The other laws |
+|----------|----------------|
+| Scrum (`default`) | names and numbers, planning of a sprint, closing of a sprint |
+| Kanban (`kanban`) | names and numbers, flow of the cards |
+| Engineering (`engineering`) | names and numbers, technical decisions |
+| Product (`product`) | names and numbers, cycles |
+| Minimal (`minimal`) | none; the rhythm of the work is an optional subject of the constitution |
+
+In Scrum, who approves is the PO. In the others, it is "the person who decides", and the constitution says who that is.
 
 In Kanban, the limits of the board are numbers in `wip_limits`, in `BOARD.md`: give them with
 `--var limit_doing=3` and `--var limit_blocked=2`, or change them later. Projects created with an

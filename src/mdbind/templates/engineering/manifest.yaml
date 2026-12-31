@@ -1,11 +1,12 @@
 name: smd-engineering
-version: "0.2.0"
+version: "0.3.0"
 description: "Engineering. Technical decisions (ADR), proposals (RFC), and a roadmap. For software whose architecture matters."
 author: MdBind maintainers
 template_engine: jinja2
 smd_version: "0.1.0"
 memory_root: engineering
 constitution: constitution.yaml
+laws: laws.yaml
 instructions:
   - engineering/instructions/LLM.md
 variables:

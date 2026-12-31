@@ -50,6 +50,6 @@ Este manual fornece uma referência sintética da ferramenta `mdb` CLI para agen
 ## 3. Fluxo de Trabalho de Navegação Recomendado para Agentes de IA
 
 1. **Orientação**: Execute `mdb validate` para garantir a integridade do espaço de trabalho.
-2. **Verificação Constitucional**: Execute `mdb get CONSTITUTION.md#constitution` para ler as regras e `mdb get manual.md#manual.files` para conhecer os arquivos.
+2. **Verificação Constitucional**: Execute `mdb get CONSTITUTION.md#constitution` para ler as regras, `mdb get laws/done.md#law.done` para cada lei que ela lista, e `mdb get manual.md#manual.files` para conhecer os arquivos.
 3. **Acompanhamento de Tarefas**: Execute `mdb get todo.md#minimal-todo` para inspecionar tarefas ativas.
 4. **Recuperação de Contexto**: Use `mdb context-compose` ou `mdb compose` nos nós de tarefas ativas para construir o contexto completo antes de executar alterações de código.

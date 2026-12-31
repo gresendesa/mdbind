@@ -1,11 +1,12 @@
 name: smd-minimal
-version: "0.2.0"
+version: "0.3.0"
 description: "Minimal. One list of tasks and a log of changes. For a small project, or one person."
 author: MdBind maintainers
 template_engine: jinja2
 smd_version: "0.1.0"
 memory_root: minimal
 constitution: constitution.yaml
+laws: laws.yaml
 instructions:
   - minimal/instructions/LLM.md
 variables:

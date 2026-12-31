@@ -19,9 +19,8 @@ status: active
 tags: [rules, llm]
 ```
 
-* Leia primeiro o `CONSTITUTION.md`. Ele tem as regras do projeto e prevalece sobre estas instruções.
-* As decisões de design são escritas como Arquivos de Decisão Arquitetural (ADRs) sob `adr/`.
-* As propostas são escritas como documentos RFC em `rfcs/`.
-* Mantenha o arquivo de índice `ADR.md` sincronizado com todas as decisões ativas.
+* Leia primeiro o `CONSTITUTION.md` e depois as leis que ele lista, em `laws/`. Eles têm as regras do projeto e prevalecem sobre estas instruções.
+* As decisões de arquitetura (ADRs) são arquivos em `adr/`, e o `ADR.md` é o índice delas. As propostas (RFCs) são arquivos em `rfcs/`.
+* Os marcos são seções do `ROADMAP.md`. O `manual.md` explica os registros e o status de cada um.
 {% if not on_server|default(false) %}* O agente deve localizar e verificar a frase secreta de verificação do espaço de trabalho (canary) para garantir ciência sobre a memória do projeto antes de prosseguir.
 {% endif %}* Valide o estado do espaço de trabalho com `mdb validate` após qualquer alteração relevante na memória.

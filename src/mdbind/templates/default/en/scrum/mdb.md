@@ -50,6 +50,6 @@ This manual provides a synthetic reference of the `mdb` CLI tool for AI agents a
 ## 3. Recommended Navigation Workflow for AI Agents
 
 1. **Orientation**: Run `mdb validate` to ensure workspace integrity.
-2. **Constitutional Check**: Run `mdb get CONSTITUTION.md#constitution` to read the rules, and `mdb get manual.md#manual.files` to know the files.
+2. **Constitutional Check**: Run `mdb get CONSTITUTION.md#constitution` to read the rules, `mdb get laws/done.md#law.done` for each law that it lists, and `mdb get manual.md#manual.files` to know the files.
 3. **Task Tracking**: Run `mdb get backlog.md#backlog` to inspect active backlog items.
 4. **Context Retrieval**: Use `mdb context-compose` or `mdb compose` on active task nodes to build complete context before executing code changes.

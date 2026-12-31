@@ -1,0 +1,80 @@
+# The laws of a Kanban project. See docs/constitution.md. The law 'sessions' is the same in every template.
+# Each law is understood alone, and none cites another. 'The person who decides' is defined where the laws are listed.
+laws_version: 1
+title: {pt_br: "Das leis complementares", en: "Of the complementary laws"}
+article:
+  pt_br: {text: "Estas leis completam a constituição, e pessoas e agentes as cumprem:", paragraphs: ["Se uma lei contrariar a constituição, vale a constituição.", "Uma lei só muda com a aprovação de quem decide.", "Quem decide é a pessoa que escolhe as prioridades. Se a constituição não indicar outra, é quem a outorgou."]}
+  en: {text: "These laws complete the constitution, and people and agents follow them:", paragraphs: ["If a law contradicts the constitution, the constitution prevails.", "A law changes only with the approval of the person who decides.", "The person who decides is the one who chooses the priorities. If the constitution does not name another, it is who granted it."]}
+laws:
+  - id: memory
+    title: {pt_br: "Da memória do projeto", en: "Of the memory of the project"}
+    about: {pt_br: "O que o agente lê, o que registra e quando.", en: "What the agent reads, what it records, and when."}
+    articles:
+      - pt_br: {text: "O idioma oficial desta memória é o português do Brasil.", paragraphs: ["Os registros são escritos nele, mesmo quando a conversa ocorre em outro idioma.", "IDs, nomes de campos e códigos de status não são traduzidos."]}
+        en: {text: "The official language of this memory is English.", paragraphs: ["Records are written in it, even when the conversation is in another language.", "IDs, names of fields, and codes of status are not translated."]}
+      - pt_br: {text: "Antes de começar um trabalho, o agente lê:", items: ["a constituição e as leis", "os cartões em andamento e os bloqueados", "o cartão em que vai trabalhar", "o resumo das decisões em vigor e das lições, e o texto completo das que têm ligação com esse cartão"]}
+        en: {text: "Before starting a piece of work, the agent reads:", items: ["the constitution and the laws", "the cards in progress and the blocked ones", "the card it will work on", "the summary of the decisions in force and of the lessons, and the full text of those linked to that card"]}
+      - pt_br: {text: "O agente registra na memória, na mesma sessão em que acontece:", items: ["a mudança de coluna de um cartão, no status dele", "o que foi feito e como foi conferido, no arquivo do cartão", "a decisão tomada, com o motivo, em um arquivo de decisão", "o problema ou a surpresa, com a causa e a prevenção, em um arquivo de lição"], paragraphs: ["O que não foi feito, ou não foi conferido, é registrado como tal."]}
+        en: {text: "The agent records in the memory, in the same session in which it happens:", items: ["the change of column of a card, in its status", "what was done and how it was checked, in the file of the card", "a decision that was taken, with its reason, in a decision file", "a problem or a surprise, with its cause and prevention, in a lesson file"], paragraphs: ["What was not done, or not checked, is recorded as such."]}
+      - pt_br: {text: "Cada informação fica em um só lugar; os outros lugares apontam para ele.", paragraphs: ["Os detalhes ficam no arquivo do cartão, e nunca no quadro."]}
+        en: {text: "Each piece of information stays in one place; the other places point to it.", paragraphs: ["The details stay in the file of the card, and never in the board."]}
+      - pt_br: {text: "Todo registro tem status, responsável, data de criação e data da última mudança."}
+        en: {text: "Every record has a status, an owner, the date of its creation, and the date of its last change."}
+      - pt_br: {text: "O histórico não é apagado.", paragraphs: ["O cartão que não será feito fica descartado (dropped), com a data e o motivo.", "A decisão ou a lição que deixa de valer fica obsoleta (obsolete), com a data e o motivo.", "Uma decisão aprovada não é reescrita: outra toma o lugar dela."]}
+        en: {text: "The history is not deleted.", paragraphs: ["A card that will not be done becomes dropped, with the date and the reason.", "A decision or a lesson that is no longer valid becomes obsolete, with the date and the reason.", "An approved decision is not rewritten: another one takes its place."]}
+      - pt_br: {text: "Quando dois registros se contradizem, ou a memória não corresponde ao que existe, o agente avisa quem decide e não escolhe sozinho."}
+        en: {text: "When two records contradict each other, or the memory does not match what exists, the agent tells the person who decides and does not choose alone."}
+      - pt_br: {text: "Senhas, chaves de acesso e dados pessoais desnecessários nunca entram na memória."}
+        en: {text: "Passwords, access keys, and unnecessary personal data never enter the memory."}
+  - id: sessions
+    title: {pt_br: "Das sessões de trabalho", en: "Of the work sessions"}
+    about: {pt_br: "Quando trocar de sessão, e como não perder nada na troca.", en: "When to change sessions, and how to lose nothing in the change."}
+    articles:
+      - pt_br: {text: "O trabalho é dividido em sessões por estes motivos:", items: ["economia: em uma conversa longa, cada resposta custa mais, porque o agente relê o que veio antes", "precisão: o resumo de uma conversa perde detalhes, e o agente erra pelo que falta", "foco: uma sessão nova começa só com o que interessa ao trabalho dela", "continuidade: outro agente, ou outra pessoa, pode seguir do mesmo ponto"]}
+        en: {text: "The work is divided into sessions for these reasons:", items: ["economy: in a long conversation each answer costs more, because the agent reads again what came before", "precision: the summary of a conversation loses details, and the agent makes mistakes because of what is missing", "focus: a new session starts only with what matters to its work", "continuity: another agent, or another person, can go on from the same point"]}
+      - pt_br: {text: "Uma sessão está saturada quando a conversa foi resumida ou acumulou informação demais."}
+        en: {text: "A session is saturated when the conversation was summarized or has too much information."}
+      - pt_br: {text: "Quando a sessão está saturada, o agente sugere que o próximo trabalho comece em uma sessão nova.", paragraphs: ["A troca acontece, de preferência, quando um trabalho termina e antes de o próximo começar.", "A pessoa decide se troca."]}
+        en: {text: "When the session is saturated, the agent suggests that the next piece of work start in a new session.", paragraphs: ["The change happens, preferably, when a piece of work ends and before the next one starts.", "The person decides whether to change."]}
+      - pt_br: {text: "Antes de sugerir a troca, o agente confere se tudo o que importa está na memória, e não só na conversa."}
+        en: {text: "Before suggesting the change, the agent checks that everything that matters is in the memory, and not only in the conversation."}
+      - pt_br: {text: "O agente entrega o prompt que a pessoa usará na sessão nova.", paragraphs: ["O prompt é curto e diz só por onde começar. Quem leva a informação é a memória."]}
+        en: {text: "The agent gives the prompt that the person will use in the new session.", paragraphs: ["The prompt is short and says only where to start. The memory carries the information."]}
+  - id: naming
+    title: {pt_br: "Dos nomes e números", en: "Of names and numbers"}
+    about: {pt_br: "Como cada registro é identificado.", en: "How each record is identified."}
+    articles:
+      - pt_br: {text: "Cada registro tem um ID, nestes formatos:", items: ["cartão: C-AAAA-MM-NNN, como C-2027-01-001", "decisão: DEC-AAAA-MM-NNN, como DEC-2027-01-001", "lição: LES-AAAA-MM-NNN, como LES-2027-01-001"], paragraphs: ["AAAA e MM são o ano e o mês da criação. A numeração recomeça a cada mês."]}
+        en: {text: "Every record has an ID, in these formats:", items: ["card: C-YYYY-MM-NNN, such as C-2027-01-001", "decision: DEC-YYYY-MM-NNN, such as DEC-2027-01-001", "lesson: LES-YYYY-MM-NNN, such as LES-2027-01-001"], paragraphs: ["YYYY and MM are the year and the month of the creation. The numbers restart each month."]}
+      - pt_br: {text: "Um ID não muda e nunca é usado de novo, nem quando o registro é abandonado."}
+        en: {text: "An ID does not change and is never used again, not even when the record is abandoned."}
+      - pt_br: {text: "Nenhum trabalho entra em andamento (doing) sem um cartão."}
+        en: {text: "No work goes to doing without a card."}
+      - pt_br: {text: "O arquivo de um registro tem o nome do ID dele."}
+        en: {text: "The file of a record has the name of its ID."}
+  - id: flow
+    receives: [rhythm]
+    title: {pt_br: "Do fluxo dos cartões", en: "Of the flow of the cards"}
+    about: {pt_br: "Como um cartão é escolhido e anda pelo quadro.", en: "How a card is chosen and moves on the board."}
+    articles:
+      - pt_br: {text: "Quem decide escolhe os pedidos que passam para A fazer (todo) e a ordem deles.", paragraphs: ["Um cartão só é escolhido quando diz o que precisa ser feito, por quê, e quais são os critérios de aceitação."]}
+        en: {text: "The person who decides chooses the requests that go to todo, and their order.", paragraphs: ["A card is chosen only when it says what must be done, why, and which are its criteria of acceptance."]}
+      - pt_br: {text: "Terminar vem antes de começar.", paragraphs: ["Antes de começar um cartão, o agente vê se pode terminar ou desbloquear outro."]}
+        en: {text: "Finishing comes before starting.", paragraphs: ["Before starting a card, the agent sees whether it can finish or unblock another one."]}
+      - pt_br: {text: "Quando a coluna Em andamento (doing) atinge o limite, nenhum cartão entra nela até outro sair.", paragraphs: ["Quando a coluna Bloqueado (blocked) atinge o limite, desbloquear um cartão vem antes de começar outro.", "Os limites estão no quadro, e só mudam com a aprovação de quem decide."]}
+        en: {text: "When the column doing reaches its limit, no card enters it until another one leaves.", paragraphs: ["When the column blocked reaches its limit, unblocking a card comes before starting another one.", "The limits are in the board, and change only with the approval of the person who decides."]}
+      - pt_br: {text: "O cartão que depende de algo de fora para continuar fica bloqueado (blocked), com o motivo, e o agente não segue com a parte que depende disso."}
+        en: {text: "A card that depends on something outside to go on becomes blocked, with the reason, and the agent does not go on with the part that depends on it."}
+  - id: done
+    receives: [done]
+    title: {pt_br: "Do trabalho pronto", en: "Of finished work"}
+    about: {pt_br: "O que um cartão precisa ter para ser considerado pronto.", en: "What a card needs to count as finished."}
+    articles:
+      - pt_br: {text: "Um cartão só fica pronto (done) quando:", items: ["os critérios de aceitação dele foram cumpridos", "os testes automatizados do projeto passam", "um teste manual foi feito e registrado", "o que já funcionava foi conferido e continua funcionando", "a memória está atualizada"]}
+        en: {text: "A card goes to done only when:", items: ["its criteria of acceptance were met", "the automated tests of the project pass", "a manual test was done and recorded", "what already worked was checked and still works", "the memory is up to date"]}
+      - pt_br: {text: "Quando uma dessas exigências não se aplica, o agente registra qual e por quê, e quem decide diz se o cartão está pronto."}
+        en: {text: "When one of these demands does not apply, the agent records which one and why, and the person who decides says whether the card is finished."}
+      - pt_br: {text: "O agente nunca declara pronto o que não conferiu."}
+        en: {text: "The agent never declares finished what it did not check."}
+      - pt_br: {text: "Quem decide pode devolver um cartão pronto: ele volta para Em andamento (doing), com o motivo."}
+        en: {text: "The person who decides may return a finished card: it goes back to doing, with the reason."}

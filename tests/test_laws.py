@@ -208,14 +208,71 @@ def test_a_terminal_changes_adds_and_removes_articles(lawful, tmp_path, monkeypa
 # -- the laws of MdBind ----------------------------------------------------------------------------
 
 
+TEMPLATES = {
+    "default": ["memory", "sessions", "naming", "planning", "done", "closing"],
+    "kanban": ["memory", "sessions", "naming", "flow", "done"],
+    "minimal": ["memory", "sessions", "done"],
+    "engineering": ["memory", "sessions", "naming", "decisions", "done"],
+    "product": ["memory", "sessions", "naming", "cycles", "done"],
+}
+
+
+def contract_of(name):
+    root = locate_templates_dir() / name
+    return law.load_laws((root / "laws.yaml").read_bytes(), law.load_contract((root / "constitution.yaml").read_bytes()))
+
+
+def words(one, lang):
+    return " ".join([one.title[lang], one.about[lang], *(line for a in one.articles[lang] for line in law.article_lines(a, lang))])
+
+
 @pytest.mark.parametrize("lang", law.LANGUAGES)
-def test_the_scrum_laws_are_the_ones_the_po_approved(tmp_path, lang):
-    root = locate_templates_dir() / "default"
-    contract = law.load_laws((root / "laws.yaml").read_bytes(), law.load_contract((root / "constitution.yaml").read_bytes()))
-    assert [w.id for w in contract.laws] == ["memory", "sessions", "naming", "planning", "done", "closing"]
+def test_the_scrum_laws_are_the_ones_the_po_approved(lang):
+    contract = contract_of("default")
     assert sum(len(w.articles[lang]) for w in contract.laws) == 27
-    assert [p.id for p in contract.placeholders] == ["project", "people", "agents", "limits", "other", "changes"]
     assert (contract.law_of("done").id, contract.law_of("rhythm").id) == ("done", "planning")
-    for one in contract.laws:  # each law is understood alone
-        text = " ".join(line for a in one.articles[lang] for line in law.article_lines(a, lang))
-        assert not re.search(r"\bLei nº|\bLaw \d|\bArt\. \d|\bArticle \d", text), one.id
+
+
+@pytest.mark.parametrize("lang", law.LANGUAGES)
+@pytest.mark.parametrize("name", TEMPLATES)
+def test_every_template_has_its_laws(name, lang):
+    contract = contract_of(name)
+    assert [w.id for w in contract.laws] == TEMPLATES[name]
+    asked = ["project", "people", "agents", *(["rhythm"] if name == "minimal" else []), "limits", "other", "changes"]
+    assert [p.id for p in contract.placeholders] == asked
+    for old in ("done", "rhythm"):  # an answer in the format of 1.6.0 always has a place
+        assert old in asked or contract.law_of(old)
+    scrum = {w.id: w for w in contract_of("default").laws}
+    assert contract.laws[1] == scrum["sessions"]  # the same words in every template
+    for one in contract.laws:
+        text = words(one, lang)
+        assert not re.search(r"\bLei nº|\bLaw \d|\bArt\. \d|\bArticle \d", text), one.id  # each law is understood alone
+        if name != "default":  # the names of Scrum stay in Scrum
+            assert not re.search(r"\bPO\b|\bsprints?\b|\bbacklog\b", text), one.id
+
+
+@pytest.mark.parametrize("name", ["default", "kanban"])
+def test_the_ids_of_the_laws_are_the_ones_the_server_gives(name):
+    layout = yaml.safe_load((locate_templates_dir() / name / "dashboard/layout.yaml").read_text())["artifact_types"]
+    naming = next(w for w in contract_of(name).laws if w.id == "naming")
+    for prefix, kind in layout.items():
+        assert kind["id_format"] == prefix + "-{year}-{month}-{n:03d}"
+        assert f"{prefix}-YYYY-MM-NNN, such as {prefix}-2027-01-001" in words(naming, "en"), prefix
+        assert f"{prefix}-AAAA-MM-NNN, como {prefix}-2027-01-001" in words(naming, "pt_br"), prefix
+
+
+@pytest.mark.parametrize("lang", law.LANGUAGES)
+@pytest.mark.parametrize("name", TEMPLATES)
+def test_the_instructions_point_only_to_what_exists(name, lang, tmp_path):
+    pack_template_package(locate_templates_dir() / name, tmp_path / "t.zip")
+    made = init(tmp_path / "t.zip", tmp_path / "new", "--lang", lang, "--var", "project_name=Horta", "--var", "owner=Ana")
+    assert made.exit_code == 0, made.output
+    root = next(p.parent for p in (tmp_path / "new").rglob("CONSTITUTION.md"))
+    for page in ("instructions/LLM.md", "manual.md"):
+        text = (root / page).read_text()
+        assert "`laws/`" in text
+        for path in re.findall(r"`([\w/]+(?:/|\.md))`", text):  # the folders of the records are born with the first one
+            assert (root / path).exists() or path in ("backlog/", "sprints/", "cards/", "decisions/", "lessons/", "experience/"), path
+    assert not re.search("as the constitution says\\.|como a constituição define\\.", (root / "instructions/LLM.md").read_text())
+    named = re.findall(r"mdb get (laws/(\w+)\.md#law\.(\w+))", (root / "mdb.md").read_text())
+    assert named and all((root / f"laws/{a}.md").exists() and a == b for _, a, b in named)
