@@ -7,7 +7,7 @@ record_type: decision-log
 status: active
 owner: gresendesa
 created: "2026-04-08"
-last_updated: "2026-12-30"
+last_updated: "2026-12-31"
 ```
 
 [@ref: architecture log](architecture.md#project-architecture)
@@ -15,7 +15,7 @@ last_updated: "2026-12-30"
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 ## Purpose
 
@@ -33,6 +33,38 @@ Record the history of decisions about memory architecture and process governance
 - Future review:
 
 ## History
+
+---
+
+- ID: DEC-028
+- Date: 2026-12-31
+- Status: approved
+- Context: DEC-022 took the rules of each project out of the templates, and the rules of the method left with them. In a new
+  Scrum project the naming of records is only described in the manual; planning and closing a sprint are optional questions,
+  while the instructions tell the agent to close it "as the constitution says"; and almost nothing says what an agent must
+  update in the memory, and when. The PO noticed it. Also, nothing says in which language new records are written, and a
+  project created on the server is in English when nobody chooses.
+- Decision:
+  1. The constitution keeps what belongs to the project: purpose, powers of people and agents, and limits. The rules of the
+     method are complementary laws: files with articles that other records can cite.
+  2. The constitution has a title that lists the laws and makes them mandatory. If they disagree, the constitution prevails.
+  3. Each template brings its laws written, as a default. When a project is created, the person is asked whether to change
+     them; without changes, they enter as they are.
+  4. For Scrum: naming of records, definition of done, planning of the sprint, closing of the sprint, and management of the
+     memory by agents. Each other template has those that fit its method.
+  5. Changing a law needs the approval of the person, also after the creation. An immutable constitution does not make the
+     laws immutable.
+  6. The default laws have only rules of the method. What only some projects need, such as rebuilding containers, stays out.
+  7. The official language is asked at the creation, and the agent suggests that of the conversation. On the server, a
+     creation without it is refused. It is the language of the files of the template and of all future records, a rule in
+     the law about the memory, and a value that programs can read.
+  8. IDs, names of fields, and codes of status are not translated. A later change of language is valid from then on; what
+     exists is translated only if the person asks.
+  9. Projects that exist change only when their person approves: the agent proposes the laws and removes no rule.
+- Impact: Completes DEC-022: a template brings no rules of the project, but brings those of its method. The contract of the
+  constitution, the templates, the creation of projects, and the dashboard change.
+- Files affected: `scrum/backlog/B-099.md`.
+- Future review: Languages other than English and Brazilian Portuguese.
 
 ---
 
