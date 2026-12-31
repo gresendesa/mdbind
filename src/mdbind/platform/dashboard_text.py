@@ -179,6 +179,41 @@ _WORDS: dict[str, tuple[Any, Any]] = {
     "n_sprint": (("{n} sprint", "{n} sprints"), ("{n} sprint", "{n} sprints")),
     "n_card": (("{n} card", "{n} cards"), ("{n} cartão", "{n} cartões")),
     "and": ("and", "e"),
+    # overview
+    "overview": ("Overview", "Visão geral"),
+    "overview_title": (("{n} of {what} finished", "{n} of {what} finished"), ("{n} de {what} já terminou", "{n} de {what} já terminaram")),
+    "overview_none": ("No work on record yet", "Ainda não há trabalho registrado"),
+    "overview_none_lead": ("The numbers of the project appear here with its first records.",
+                           "Os números do projeto aparecem aqui com os primeiros registros."),
+    "can_start_n": (("{n} can start now", "{n} can start now"), ("{n} já pode começar", "{n} já podem começar")),
+    "held_n": (("{n} waits for others", "{n} wait for others"), ("{n} espera por outros", "{n} esperam por outros")),
+    "dropped_n": (("{n} left the plan.", "{n} left the plan."), ("{n} saiu do plano.", "{n} saíram do plano.")),
+    "by_month": ("Created and finished by month", "Criados e concluídos por mês"),
+    "created_word": ("Created", "Criados"),
+    "month_said": ("{month}: {created} created, {finished} finished", "{month}: {created} criados, {finished} concluídos"),
+    "month_about": (("{n} is counted in the month of its sprint, because the history does not tell the day.",
+                     "{n} are counted in the month of their sprint, because the history does not tell the day."),
+                    ("{n} conta no mês da sprint, porque o histórico não diz o dia.",
+                     "{n} contam no mês da sprint, porque o histórico não diz o dia.")),
+    "month_undated": (("{n} finished on a day not known, and is out of the chart.", "{n} finished on days not known, and are out of the chart."),
+                      ("{n} terminou em dia não conhecido e fica fora do gráfico.", "{n} terminaram em dias não conhecidos e ficam fora do gráfico.")),
+    "month_older": ("Only the last {n} months appear.", "Aparecem só os últimos {n} meses."),
+    "month_none": ("There are no known dates yet.", "Ainda não há datas conhecidas."),
+    "missing": ("What is missing, by {names}", "O que falta, por {names}"),
+    "missing_help": ("Choose a number to see the records.", "Escolha um número para ver os registros."),
+    "missing_none": ("Nothing is missing.", "Não falta nada."),
+    "missing_values": (("{n} more has no such values on record.", "{n} more have no such values on record."),
+                       ("Mais {n} não tem esses valores anotados.", "Mais {n} não têm esses valores anotados.")),
+    "holding": ("What unlocks more work", "O que destrava mais trabalho"),
+    "holding_help": ("Unfinished work that others depend on.", "Trabalho não terminado do qual outros dependem."),
+    "holding_none": ("No work waits for another.", "Nenhum trabalho espera por outro."),
+    "holds_n": (("unlocks {n}", "unlocks {n}"), ("destrava {n}", "destrava {n}")),
+    "ready": ("Ready to start", "Prontos para começar"),
+    "ready_none": ("Nothing can start now.", "Nada pode começar agora."),
+    "central": ("Central records", "Registros centrais"),
+    "central_help": ("The most cited ones. A change in them reaches more parts of the project. General lists do not count.",
+                     "Os mais citados. Uma mudança neles alcança mais partes do projeto. As listas gerais não contam."),
+    "central_none": ("Nothing cites another record yet.", "Nenhum registro cita outro ainda."),
     # finished
     "finished": ("Finished", "Concluídos"),
     "finished_title": (("{what} finished", "{what} finished"), ("{what} já terminou", "{what} já terminaram")),
@@ -275,6 +310,9 @@ class Language:
     def join(self, parts: Iterable[Any]) -> str:
         *first, last = [str(p) for p in parts]
         return f"{', '.join(first)} {self('and')} {last}" if first else last
+
+    def short_month(self, value: date) -> str:
+        return _MONTHS[self.code][value.month - 1][:3]
 
     def month(self, value: date) -> str:
         name = _MONTHS[self.code][value.month - 1]

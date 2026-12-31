@@ -34,7 +34,7 @@
 <main id="main" class="w" tabindex="-1">
 {% block main %}{% endblock %}
 </main>
-<footer><div class="w">{% if not signing_in %}{{ t("data_from") }} <time datetime="{{ t.now.isoformat() }}" data-moment>{{ t.moment(t.now) }}</time>.{% endif %}
+<footer><div class="w">{% if not signing_in %}{{ t("data_from") }} <time datetime="{{ t.now.isoformat() }}" data-moment>{{ t.moment(t.now) }}</time>. {% endif %}
 {{ t("read_only") }}{% if view and view.history.truncated %} {{ t("truncated") }}{% endif %}</div></footer>
 </div>
 <div id="news" class="skip" role="status" data-text="{{ t("refreshed") }}"></div>

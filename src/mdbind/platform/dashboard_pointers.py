@@ -31,7 +31,7 @@ _MARKS = re.compile(r"\]\([^()\s]{0,500}\)|[`*|\[\]]|@(?:ref|include):?")
 EXCERPT = 150
 MAX_LINE = 2_000  # of a line that gives an excerpt
 LIST_SHARE = 0.6  # a document that cites this part of the records of a type is a list of them
-LIST_MINIMUM = 10
+LIST_MINIMUM = 5
 
 
 @dataclass(frozen=True)

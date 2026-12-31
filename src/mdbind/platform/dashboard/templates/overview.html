@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% macro rows(records, right) %}
+<ul class="l">{% for r in records %}
+<li>{{ ui.sign(r.meaning) }}<div>{{ view.link(view.best(r)) }}<div class="s">{{ view.status(r) }}, {{ r.id }}</div></div><span class="s r">{{ right(r) }}</span></li>
+{% endfor %}</ul>
+{% endmacro %}
+{% macro group(r) %}{{ ui.facts(view.facts(r, [o.fields.group] if o.fields.group else [])) }}{% endmacro %}
+{% macro nothing(r) %}{% endmacro %}
+{% block band %}{% if o.live %}{{ ui.track({"records": o.live, "total": o.live|length, "counts": o.counts}) }}{% endif %}{% endblock %}
+{% block main %}
+<section class="nums">{% for n, name, href in numbers %}<a href="{{ href }}"><b>{{ n }}</b>{{ name }}</a>{% endfor %}</section>
+<div class="pair">
+<section><h2>{{ t("by_month") }}</h2>
+{% set c = o.chart %}
+{% if c.bars and c.top %}
+<div class="key s"><span><i class="k made"></i>{{ t("created_word") }}</span><span><i class="k done"></i>{{ t("finished") }}</span></div>
+<ol class="months">
+{% for b in c.bars %}{% set said = t("month_said", month=t.month(b.month), created=b.created, finished=b.finished) %}
+<li title="{{ said }}"><span class="skip">{{ said }}</span><div class="bars" aria-hidden="true">
+{% for name, n in [("made", b.created), ("done", b.finished)] %}{% set h = (n / c.top * 130)|round|int if n else 0 %}
+<span><b>{{ n or "" }}</b><svg class="{{ name }}" height="{{ [h, 3]|max if n else 0 }}"><rect width="100%" height="{{ h + 8 }}" rx="4"/></svg></span>{% endfor %}
+</div><span class="s" aria-hidden="true">{{ t.short_month(b.month) }}{% if loop.first or b.month.month == 1 %}<br>{{ b.month.year }}{% endif %}</span></li>
+{% endfor %}
+</ol>
+<p class="s after">{% if c.about %}{{ t("month_about", c.about) }} {% endif %}{% if c.undated %}{{ t("month_undated", c.undated) }} {% endif %}{% if c.older %}{{ t("month_older", c.bars|length) }}{% endif %}</p>
+{% else %}<div class="info"><p>{{ t("month_none") }}</p></div>{% endif %}
+</section>
+{% if o.table %}{% set g = o.table %}{% set names = [] %}{% for n in g.names %}{% set _ = names.append(view.field_label(n)) %}{% endfor %}
+<section id="missing"><h2>{{ t("missing", names=t.join(names)|lower) }}</h2>
+<p class="s">{{ t("missing_help") }}</p>
+<table class="grid"><thead><tr><th scope="col">{{ view.field_label(g.names[0]) }}</th>
+{% for label in g.columns %}<th scope="col">{% if label is not none %}{{ view.field_label(g.names[1]) }}<br>{{ label }}{% else %}<span class="skip">{{ t("items", 2) }}</span>{% endif %}</th>{% endfor %}</tr></thead><tbody>
+{% for label, cells in g.rows %}<tr><th scope="row">{{ label }}</th>
+{% for x in cells %}<td>{% if x.number %}<a class="c{{ x.shade }}" href="?at={{ x.place }}#missing"{% if o.chosen and o.chosen.place == x.place %} aria-current="true"{% endif %}>{{ x.number }}</a>{% endif %}</td>{% endfor %}</tr>
+{% endfor %}</tbody></table>
+{% if g.missing %}<p class="s after">{{ t("missing_values", g.missing) }}</p>{% endif %}
+{% if o.chosen %}<h3 class="g">{% for name, label in o.chosen.labels %}{% if not loop.first %}, {% endif %}{% if loop.first %}{{ view.field_label(name) }}{% else %}{{ view.field_label(name)|lower }}{% endif %}: {{ label }}{% endfor %} <small>{{ o.chosen.records|length }}</small></h3>
+{{ rows(o.chosen.records[:SHOWN.list], nothing) }}
+{% if o.chosen.records|length > SHOWN.list %}<p class="s">{{ t("showing", SHOWN.list, total=o.chosen.records|length) }}</p>{% endif %}{% endif %}
+</section>{% endif %}
+</div>
+<div class="pair">
+<div>
+{% if o.fields.waits_for %}<section><h2>{{ t("holding") }}</h2><p class="s">{{ t("holding_help") }}</p>
+{% if o.holds %}<ul class="l">{% for r, waiting in o.holds %}<li>{{ ui.sign(r.meaning) }}<div>{{ view.link(view.best(r)) }}<div class="s">{{ view.status(r) }}, {{ r.id }}</div></div><span class="s r">{{ t("holds_n", waiting|length) }}</span></li>{% endfor %}</ul>
+{% else %}<p>{{ t("holding_none") }}</p>{% endif %}</section>
+<section><h2>{{ t("ready") }}{% if o.ready %} <small>{{ o.ready|length }}</small>{% endif %}</h2>
+{% if o.ready %}{{ rows(o.ready[:5], group) }}
+{% if o.ready|length > 5 %}<details class="next"><summary>{{ t("more", o.ready[:SHOWN.list]|length - 5) }}</summary>{{ rows(o.ready[5:SHOWN.list], group) }}</details>{% endif %}
+{% if o.ready|length > SHOWN.list %}<p class="s">{{ t("showing", SHOWN.list, total=o.ready|length) }}</p>{% endif %}
+{% else %}<p>{{ t("ready_none") }}</p>{% endif %}</section>{% endif %}
+</div>
+<section><h2>{{ t("central") }}</h2><p class="s">{{ t("central_help") }}</p>
+{% if central %}<div class="rows">{% for x, n in central %}
+<div class="row"><a href="{{ x.href }}">{{ x.title }}</a><span class="p"><svg class="bar" width="{{ "%.2f"|format(n / central[0][1] * 80) }}%" height="20" aria-hidden="true"><rect width="100%" height="20" rx="3"/></svg><b>{{ n }}</b></span></div>
+{% endfor %}</div>{% else %}<p>{{ t("central_none") }}</p>{% endif %}</section>
+</div>
+{% endblock %}

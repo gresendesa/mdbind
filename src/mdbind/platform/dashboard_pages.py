@@ -32,6 +32,7 @@ from .dashboard_adapter import (
 )
 from .dashboard_data import BlockReader, History, HistoryCache, MetadataCache, Record, Snapshot, as_date
 from .dashboard_finished import choose, ended
+from .dashboard_overview import overview
 from .dashboard_pointers import FIELD, LINK, Pointers, entries_of
 from .dashboard_text import Language, Markdown, guess_language
 from .git import GitRepository, NotFoundError
@@ -45,6 +46,7 @@ MAX_POINTERS = 300  # shown in one page; the filter reaches the others
 MAX_ENTRY_POINTERS = 30  # of each record in a page that shows many of them
 DOCUMENTS_PAGE = "documents"
 FINISHED_PAGE = "finished"
+OVERVIEW_PAGE = "overview"
 _PIECES = re.compile(r"(\{[a-z][a-z0-9_-]*\})")
 _NO_ADAPTER = Adapter(INTERFACE_VERSION, {}, {}, {}, {}, ())
 _BAND_BLOCKS = ("text", "progress")  # at the start of a page, they belong to its header
@@ -133,14 +135,19 @@ class ProjectView:
                 and not any(p.id == FINISHED_PAGE for p in self.adapter.pages))
 
     @property
+    def has_overview(self) -> bool:
+        return bool(self.adapter.statuses) and not any(p.id == OVERVIEW_PAGE for p in self.adapter.pages)
+
+    @property
     def tabs(self) -> list[dict[str, str]]:
         own = [{"id": p.id, "title": words(p.title, self.t.code)} for p in self.adapter.pages]
         common = {"id": "constitution", "title": self.t("constitution")}
         documents = [] if any(p.id == DOCUMENTS_PAGE for p in self.adapter.pages) else [
             {"id": DOCUMENTS_PAGE, "title": self.t("documents")}
         ]
+        whole = [{"id": OVERVIEW_PAGE, "title": self.t("overview")}] if self.has_overview else []
         finished = [{"id": FINISHED_PAGE, "title": self.t("finished")}] if self.has_finished else []
-        found = [*own[:1], common, *own[1:2], *finished, *own[2:], *documents] if own else [*documents, common]
+        found = [*own[:1], *whole, common, *own[1:2], *finished, *own[2:], *documents] if own else [*documents, common]
         return [{**tab, "href": self.page_address(tab["id"])} for tab in found]
 
     # -- words --------------------------------------------------------------------------------
@@ -499,6 +506,8 @@ class Dashboard:
                 return self._documents(view)
             if page_id == FINISHED_PAGE and view.has_finished:
                 return self._finished(view, asked or {})
+            if page_id == OVERVIEW_PAGE and view.has_overview:
+                return self._overview(view, asked or {})
             raise NotFoundError(page_id)
         if page.error:
             return 200, self._render("message.html", language, view=view, tab=page.id, title=language("bad_page"),
@@ -524,6 +533,31 @@ class Dashboard:
         html, parts = view.markdown.render(text, CONSTITUTION_PATH, title=True, law=True)
         return 200, self._render("constitution.html", t, view=view, tab="constitution", title=t("constitution"),
                                  lead=t("constitution_lead"), pointing=view.pointing_to(CONSTITUTION_PATH, only), html=html, parts=parts, text_language=guess_language(text))
+
+    def _overview(self, view: ProjectView, asked: Mapping[str, str]) -> tuple[int, str]:
+        t = view.t
+        data = overview(view.reader, view.pointers, ended(view.reader, view.best), view.words, asked.get("at"))
+        if data is None:
+            return 200, self._render("message.html", t, view=view, tab=OVERVIEW_PAGE, title=t("overview_none"),
+                                     lead=t("overview_none_lead"), detail=None)
+        done, live = data["counts"]["done"], len(data["live"])
+        ready, held = len(data["ready"]), len(data["held"])
+        said = []
+        if data["fields"].waits_for and (ready or held):
+            said.append(t.join(t(key, n) for key, n in (("can_start_n", ready), ("held_n", held)) if n) + ".")
+        if data["dropped"]:
+            said.append(t("dropped_n", data["dropped"]))
+        numbers = [(done, t("finished"), view.page_address(FINISHED_PAGE))] if view.has_finished else []
+        for page in view.adapter.pages:
+            source = next((b["source"] for b in page.spec.get("blocks") or () if b["block"] == "timeline"), None) if not page.error else None
+            if source:
+                numbers.append((len(view.reader.records(source)), view.words(page.title), view.page_address(page.id)))
+        numbers.append((len(view.documents()), t("documents"), view.page_address(DOCUMENTS_PAGE)))
+        return 200, self._render(
+            "overview.html", t, view=view, tab=OVERVIEW_PAGE, lead=" ".join(said) or None, o=data, numbers=numbers,
+            title=t("overview_title", done, what=view.kind_count(data["kind"], live)) if done else t("finished_none"),
+            central=[(view._pointing(key), n) for key, n in data["central"]],
+        )
 
     def _finished(self, view: ProjectView, asked: Mapping[str, str]) -> tuple[int, str]:
         t = view.t

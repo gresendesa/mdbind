@@ -21,6 +21,16 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-31 - Common page with the project as a whole
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-44 (T04) / B-096.
+- Change: `platform/dashboard_overview.py` makes the numbers of the page. The work is the most common type of record that does
+  not hold others. The fields come from the lists of the adapter: `waits_for`, `group_by`, and fields with fixed `values`.
+- Contract impact: `overview` becomes a common page name. A page of an adapter with this name keeps its place.
+- Flow impact: No migration of projects.
+
 ### 2026-12-30 - Common page of what ended
 
 - Status: active
