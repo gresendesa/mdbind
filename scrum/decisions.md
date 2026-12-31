@@ -51,7 +51,8 @@ Record the history of decisions about memory architecture and process governance
   3. Each template brings its laws written, as a default. When a project is created, the person is asked whether to change
      them; without changes, they enter as they are.
   4. For Scrum: naming of records, definition of done, planning of the sprint, closing of the sprint, and management of the
-     memory by agents. Each other template has those that fit its method.
+     memory by agents. Each other template has those that fit its method. Every template has the law of the work sessions,
+     which the PO added on the same day: when to change sessions, why, and with which prompt.
   5. Changing a law needs the approval of the person, also after the creation. An immutable constitution does not make the
      laws immutable.
   6. The default laws have only rules of the method. What only some projects need, such as rebuilding containers, stays out.

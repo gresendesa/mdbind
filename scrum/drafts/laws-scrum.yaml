@@ -1,5 +1,8 @@
-# The five default laws of the Scrum template, as approved by the PO on 2026-12-31 (S45-T01, B-099).
+# The six default laws of the Scrum template, as approved by the PO on 2026-12-31 (S45-T01, B-099).
 # Source for S45-T02, which moves this text to the template and removes this file. The format of the file is not decided.
+# The law "sessions" is the same in every template (S45-T03).
+# It does not say what a stage is: a law of the method cites it and says so (here, the last article of "closing"). The number
+# of a law changes with the template, so S45-T02 must make this citation a link that finds the law by its "id".
 # "text", "items", and "paragraphs" have the same meaning as in the articles of a constitution (docs/constitution.md).
 constitution_title:
   title: {pt: "Das leis complementares", en: "Of the complementary laws"}
@@ -17,8 +20,6 @@ laws:
         en: {text: "Before starting a piece of work, the agent reads:", items: ["the constitution and the laws", "the active sprint", "the item it will work on", "the decisions and lessons linked to that item"]}
       - pt: {text: "O agente registra na memória, na mesma sessão em que acontece:", items: ["a mudança de status de um item, de uma tarefa ou da sprint", "o que foi feito e como foi conferido, no arquivo da sprint", "a decisão tomada, com o motivo, em um arquivo de decisão", "o problema ou a surpresa, com a causa e a prevenção, em um arquivo de lição", "a mudança no desenho do sistema, no arquivo de arquitetura"], paragraphs: ["O que não foi feito, ou não foi conferido, é registrado como tal."]}
         en: {text: "The agent records in the memory, in the same session in which it happens:", items: ["the change of status of an item, a task, or the sprint", "what was done and how it was checked, in the file of the sprint", "a decision that was taken, with its reason, in a decision file", "a problem or a surprise, with its cause and prevention, in a lesson file", "a change in the design of the system, in the architecture file"], paragraphs: ["What was not done, or not checked, is recorded as such."]}
-      - pt: {text: "Quando a sessão está saturada, o agente sugere que a próxima sprint comece em uma sessão nova.", paragraphs: ["A sessão está saturada quando a conversa foi resumida ou acumulou informação demais.", "Antes de sugerir, o agente confere se tudo o que importa está na memória, e não só na conversa.", "O agente entrega o prompt que a pessoa usará na sessão nova. Ele é curto e diz só por onde começar: quem leva a informação é a memória.", "A pessoa decide se troca de sessão."]}
-        en: {text: "When the session is saturated, the agent suggests that the next sprint start in a new session.", paragraphs: ["A session is saturated when the conversation was summarized or has too much information.", "Before suggesting it, the agent checks that everything that matters is in the memory, and not only in the conversation.", "The agent gives the prompt that the person will use in the new session. It is short and says only where to start: the memory carries the information.", "The person decides whether to change sessions."]}
       - pt: {text: "Cada informação fica em um só lugar; os outros lugares apontam para ele.", paragraphs: ["Os detalhes ficam no arquivo do item ou da sprint, e nunca no resumo."]}
         en: {text: "Each piece of information stays in one place; the other places point to it.", paragraphs: ["The details stay in the file of the item or of the sprint, and never in the summary."]}
       - pt: {text: "Todo registro tem status, responsável, data de criação e data da última mudança."}
@@ -29,6 +30,20 @@ laws:
         en: {text: "When two records contradict each other, or the memory does not match what exists, the agent tells the PO and does not choose alone."}
       - pt: {text: "Senhas, chaves de acesso e dados pessoais desnecessários nunca entram na memória."}
         en: {text: "Passwords, access keys, and unnecessary personal data never enter the memory."}
+  - id: sessions
+    title: {pt: "Das sessões de trabalho", en: "Of the work sessions"}
+    about: {pt: "Quando trocar de sessão, e como não perder nada na troca.", en: "When to change sessions, and how to lose nothing in the change."}
+    articles:
+      - pt: {text: "O trabalho é dividido em sessões por estes motivos:", items: ["economia: em uma conversa longa, cada resposta custa mais, porque o agente relê o que veio antes", "precisão: o resumo de uma conversa perde detalhes, e o agente erra pelo que falta", "foco: uma sessão nova começa só com o que interessa ao trabalho dela", "continuidade: outro agente, ou outra pessoa, pode seguir do mesmo ponto"]}
+        en: {text: "The work is divided into sessions for these reasons:", items: ["economy: in a long conversation each answer costs more, because the agent reads again what came before", "precision: the summary of a conversation loses details, and the agent makes mistakes because of what is missing", "focus: a new session starts only with what matters to its work", "continuity: another agent, or another person, can go on from the same point"]}
+      - pt: {text: "Uma sessão está saturada quando a conversa foi resumida ou acumulou informação demais."}
+        en: {text: "A session is saturated when the conversation was summarized or has too much information."}
+      - pt: {text: "Quando a sessão está saturada, o agente sugere que o próximo trabalho comece em uma sessão nova.", paragraphs: ["A troca acontece, de preferência, entre duas etapas do trabalho. Outra lei diz qual é a etapa neste projeto; sem ela, é a tarefa.", "A pessoa decide se troca."]}
+        en: {text: "When the session is saturated, the agent suggests that the next piece of work start in a new session.", paragraphs: ["The change happens, preferably, between two stages of the work. Another law says what a stage is in this project; without it, it is the task.", "The person decides whether to change."]}
+      - pt: {text: "Antes de sugerir a troca, o agente confere se tudo o que importa está na memória, e não só na conversa."}
+        en: {text: "Before suggesting the change, the agent checks that everything that matters is in the memory, and not only in the conversation."}
+      - pt: {text: "O agente entrega o prompt que a pessoa usará na sessão nova.", paragraphs: ["O prompt é curto e diz só por onde começar. Quem leva a informação é a memória."]}
+        en: {text: "The agent gives the prompt that the person will use in the new session.", paragraphs: ["The prompt is short and says only where to start. The memory carries the information."]}
   - id: naming
     title: {pt: "Dos nomes e números", en: "Of names and numbers"}
     about: {pt: "Como cada registro é identificado.", en: "How each record is identified."}
@@ -73,3 +88,5 @@ laws:
         en: {text: "The acceptance is explicit.", paragraphs: ["Silence is not acceptance, and the agent never accepts in the place of the PO."]}
       - pt: {text: "A sprint que depende de algo de fora para continuar fica bloqueada (blocked), com o motivo, e o agente não segue com a parte que depende disso."}
         en: {text: "A sprint that depends on something outside to go on becomes blocked, with the reason, and the agent does not go on with the part that depends on it."}
+      - pt: {text: "A sprint é a etapa de que trata o art. 3º da Lei nº 2: com a sessão saturada, a próxima sprint começa, de preferência, em uma sessão nova."}
+        en: {text: "The sprint is the stage that article 3 of Law 2 is about: when the session is saturated, the next sprint starts, preferably, in a new session."}
