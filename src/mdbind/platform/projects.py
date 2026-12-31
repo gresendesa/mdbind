@@ -29,7 +29,8 @@ from typing import Any, Callable, Iterable, Mapping
 import yaml
 
 from mdbind import constitution as law
-from mdbind.template_packages import TemplatePackage, TemplatePackageError, open_template, render_memory
+from mdbind.law_agreement import in_words
+from mdbind.template_packages import TemplatePackage, TemplatePackageError, lawful_layout, open_template, render_memory
 from mdbind.templates import TemplateRenderError
 
 from .auth import CREATE_ROLE, Caller
@@ -57,6 +58,7 @@ Talk with the person in their language and in plain words. Only they decide the 
 2. Ask at most 2 questions in each message, and wait. In each message say how many definitions are left, out of
    'definitions': the language, every item of 'choices', and every required item of 'placeholders'. The stability and
    'changes' count as one: ask who approves a change and how when you ask how hard it must be to change.
+   The laws of step 7 are not counted: say that they are one last question.
 3. For each choice, explain the options with their meaning, not only the legal name; suggest one and say why.
    Make your own questions for each placeholder, for this project; do not read the description aloud.
 4. The rules regulate the agents and the people of the team. Ask about both.
@@ -64,14 +66,22 @@ Talk with the person in their language and in plain words. Only they decide the 
    not give or accept. Offer the optional placeholders once, together; without an answer they disappear.
 6. 'historical' needs a project to start from: read its constitution, and ask which rules stay.
    'immutable' needs a warning, that not even an error can be corrected, and a second, separate yes.
-7. When nothing is left, classify the constitution by yourself with 'analysis'. Tell the person each class in
+7. When nothing is left, show the laws: the rules of the method, which the template brings written, in 'laws'. Read
+   them in the official language: describe the template again if this answer is in another. Show one line for each law
+   (title and about), and ask whether to keep them or to change something, or to read one in full. Every law stays, and
+   later changes only with an approval. For a change, write the new article, show it beside the old one, and wait for
+   a yes. Send in constitution.laws only the laws that changed, each with all its articles, also the equal ones. To
+   change the format of an ID, change it in the law, with its example (B-NNN, such as B-001): the server follows the
+   law. The letters before the numbers do not change. Without changes, send no 'laws'.
+8. Classify the constitution by yourself with 'analysis'. Tell the person each class in
    one sentence, say that it is a forecast, and ask whether the project may keep it. It is yours: the person
    allows or refuses it, but does not change it. Without permission, send no 'analysis'.
-8. Call project_preview. Show data.text complete and unchanged, and ask whether to create the project.
+9. Call project_preview. Show data.text complete and unchanged: the constitution, and each law that changed. Say which laws
+   of data.laws enter as they are, offer to show them, and ask whether to create the project.
    A change in anything needs a new preview, shown again.
-9. Call project_create only after an explicit yes to that text. Silence, or a yes given before the text was shown,
+10. Call project_create only after an explicit yes to that text. Silence, or a yes given before the text was shown,
    is not a yes. Never answer for the person: if nobody can answer now, stop before creating.
-10. Then tell the person that the project exists, the address in data.dashboard if there is one, and what the first
+11. Then tell the person that the project exists, the address in data.dashboard if there is one, and what the first
    piece of work may be. Neither the questions nor the conversation are kept."""
 
 
@@ -224,11 +234,17 @@ class ProjectCreator:
                 raise TemplatePackageError(f"'{contract.target}' is outside the folder of the memory") from None
             files[target.as_posix()] = law.render(
                 contract, values, project_name=name, lang=lang, today=today, analysis=analysis is not None).encode()
+            laws: dict[str, bytes] = {}
             for path, text in law.render_laws(contract, values, lang=lang, today=today).items():
-                files[Path(path).relative_to(package.memory_root or "scrum").as_posix()] = text.encode()
+                laws[Path(path).relative_to(package.memory_root or "scrum").as_posix()] = text.encode()
+            files |= laws
             if analysis is not None:
                 files[(target.parent / law.ANALYSIS_FILE).as_posix()] = law.render_analysis(analysis, lang=lang, today=today).encode()
-            files.setdefault(LAYOUT_PATH, b"layout_version: 1\nartifact_types: {}\n")
+            layout, problems = lawful_layout(package, files.get(LAYOUT_PATH), {Path(path).name: text.decode() for path, text in laws.items()}, lang)
+            files[LAYOUT_PATH] = layout or b"layout_version: 1\nartifact_types: {}\n"
+            if problems:
+                raise _Refused("invalid_request", "; ".join(problems), {
+                    "problems": problems, "missing": [], "left": 0, "definitions": law.total(contract) + 1})
             return files, target.as_posix(), {"template": params["template"], "version": package.version}
 
     @staticmethod
@@ -267,10 +283,19 @@ class ProjectCreator:
         self._limit(caller)
         files, target, origin = self._build(params)
         self._check(files)
-        shown = [target, (Path(target).parent / law.ANALYSIS_FILE).as_posix()]
+        lang = params["language"]
+        with open_template(self._source(params["template"])) as (_root, package):
+            contract = self._contract(package)
+        changed = {w.id for w in law.changed_laws(contract, params["constitution"], lang)}
+        folder = Path(target).parent
+        shown = [target, *((folder / law.LAWS / f"{w.id}.md").as_posix() for w in contract.laws if w.id in changed),
+                 (folder / law.ANALYSIS_FILE).as_posix()]
+        types = yaml.safe_load(files[LAYOUT_PATH])["artifact_types"]
         return {
-            **origin, "language": params["language"],
-            "text": law.reading_text((files[p].decode() for p in shown if p in files), params["language"]),
+            **origin, "language": lang,
+            "text": law.reading_text((files[p].decode() for p in shown if p in files), lang),
+            "laws": [{"id": w.id, "title": w.title[lang], "about": w.about[lang], "changed": w.id in changed} for w in contract.laws],
+            "id_formats": {kind: in_words(cfg.get("id_format", f"{kind}-{{n:03d}}")) for kind, cfg in types.items()},
             "files": sorted(files), "code": self._code(self._digest(project, origin, files), author),
         }, None, ()
 

@@ -21,6 +21,18 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-31 - Laws on the server
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-45 (T05) / B-099, DEC-028.
+- Change: `src/mdbind/law_agreement.py` compares the laws with what programs read. `layout_for_laws` gives the layout of a new
+  memory the formats of the IDs that its laws say (server and `mdb init`); `disagreements` finds a format or a language that differs.
+- Contract impact: command schema 1.9. `template.describe` and `project.preview` have `laws`; the preview has `id_formats`;
+  `constitution.laws` in a new project has the laws that change.
+- Flow impact: `file.change` asks for `approved_by` in every change of a law and of the list of the laws, and refuses a change that
+  makes a law and the layout, or the language and its rule, disagree. What already disagreed does not stop other changes.
+
 ### 2026-12-31 - Official language of a memory
 
 - Status: active

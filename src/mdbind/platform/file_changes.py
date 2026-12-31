@@ -10,7 +10,8 @@ that it replaces, which is the same protection.
 
 Three things are not free. ``.mdb/`` belongs to the server, except the layout and the description of the
 dashboard, which must be valid. The articles of the constitution that never change stay as they are. Its
-other rules that need a process ask who approved the change.
+other rules that need a process, and the laws, ask who approved the change. A law and what programs read, such as the
+format of the IDs in the layout, change together.
 """
 
 from __future__ import annotations
@@ -22,7 +23,8 @@ from typing import Any, Callable, Mapping, Sequence
 
 import yaml
 
-from mdbind.constitution import protected_changes
+from mdbind.constitution import is_law, protected_changes
+from mdbind.law_agreement import LAWS_FOLDER, disagreements
 
 from .commands import SectionConflict
 from .dashboard_adapter import ADAPTER_PATH, CONSTITUTION_PATH, check_adapter
@@ -227,6 +229,28 @@ def _check_constitution(head: Mapping[str, bytes], now: Mapping[str, bytes], app
     return bool(process)
 
 
+def _check_laws(head: Mapping[str, bytes], now: Mapping[str, bytes], changed: set[str], approved_by: str | None) -> bool:
+    """Whether the change of the laws needed an approval. A law always does, with any constitution (DEC-028)."""
+
+    touched = []
+    for path in sorted(p for p in changed if p.startswith(LAWS_FOLDER)):
+        before, after = (files.get(path, b"").decode("utf-8", "replace") for files in (head, now))
+        if not is_law(before):
+            touched += [f"{path} (new law)"] if is_law(after) else []
+            continue
+        never, process = protected_changes(before, after)
+        if never:
+            raise InvalidRequest(f"{path}: {', '.join(never)[:500]} never changes, by the rule of the law itself; nothing was written")
+        touched += [f"{path}: {', '.join(process)}"] if process else []
+    if touched and not approved_by:
+        raise ApprovalRequired(
+            f"{'; '.join(touched)[:500]}: a law changes only with the approval of the person who decides. Show the new text to that person, "
+            "and after an explicit yes pass the name in 'approved_by'")
+    if any(p == LAYOUT_PATH or p.startswith(LAWS_FOLDER) for p in changed) and (wrong := disagreements(now) - disagreements(head)):
+        raise InvalidRequest(f"{'; '.join(sorted(wrong))[:1000]}. Change both in the same call, so that the law and the practice agree")
+    return bool(touched)
+
+
 def _keep_numbers(head: Mapping[str, bytes], now: dict[str, bytes], removed: set[str]) -> None:
     """The number of a deleted record is never given to another one."""
 
@@ -253,7 +277,7 @@ def apply_changes(
     read_base: Callable[[str], bytes | None] | None = None,
     approved_by: str | None = None,
 ) -> tuple[dict[str, bytes | None], bool]:
-    """The files to write (``None`` deletes), and whether the constitution asked for the approval.
+    """The files to write (``None`` deletes), and whether the constitution, or a law, asked for the approval.
 
     ``read_base`` reads a file at the version that the caller knew; without it, nothing that exists can be
     replaced or deleted.
@@ -277,6 +301,7 @@ def apply_changes(
         raise InvalidRequest("the files would stay as they are; there is nothing to change")
     _check_names(now, added)
     _check_server_files(now, changed)
-    approved = _check_constitution(head, now, approved_by)
+    constitution_approved = _check_constitution(head, now, approved_by)
+    approved = _check_laws(head, now, changed, approved_by) or constitution_approved
     _keep_numbers(head, now, removed)
     return {p: now.get(p) for p in {*changed, *({ID_COUNTERS_PATH} if now.get(ID_COUNTERS_PATH) != head.get(ID_COUNTERS_PATH) else ())}}, approved

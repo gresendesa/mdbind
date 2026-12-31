@@ -2337,7 +2337,7 @@ _FILE_PATH = typer.Argument(..., metavar="PATH", help="Path inside the memory, s
 _FILE_BASE = typer.Option(None, "--base", help="Commit in which you read the file ('mdb file get --json' shows it). Needed to replace or delete.")
 _FILE_FOLDER = typer.Option(False, "--folder", help="PATH is a folder: apply to everything in it.")
 _FILE_MESSAGE = typer.Option(None, "--message", "-m", help="What changed and why, for the history.")
-_FILE_APPROVED = typer.Option(None, "--approved-by", help="Who approved this change of the constitution, when its process asks for it.")
+_FILE_APPROVED = typer.Option(None, "--approved-by", help="Who approved this change of a law, or of the constitution when its process asks for it.")
 _FILE_JSON = typer.Option(False, "--json", help="Output as JSON.")
 
 

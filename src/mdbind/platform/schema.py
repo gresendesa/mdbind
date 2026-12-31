@@ -47,6 +47,9 @@ Version history:
   ``artifact.create`` and ``artifact.update``. New commands ``file.list``, ``file.get`` and
   ``file.change`` (DEC-027), and the error type ``approval_required``. Every 1.7 request
   is accepted unchanged. A section whose ``schema`` is out of the memory is no longer accepted.
+- 1.9 (SPR-2026-45, additive): the complementary laws of a project (DEC-028). ``laws`` in the answers of ``template.describe``
+  and ``project.preview``, and in ``constitution`` of a new project; ``languages`` and ``id_formats``. Two requests of 1.8 have
+  another answer: a new project without ``language`` is refused, and a change of a law needs ``approved_by``.
 """
 
 from __future__ import annotations
@@ -58,7 +61,7 @@ import jsonschema
 
 from .identity import ARTIFACT_ID_PATTERN
 
-COMMAND_SCHEMA_VERSION = "1.8"
+COMMAND_SCHEMA_VERSION = "1.9"
 
 _ARTIFACT_ID = {"type": "string", "pattern": ARTIFACT_ID_PATTERN}
 _SECTIONS = {
@@ -296,7 +299,7 @@ COMMANDS: dict[str, dict[str, Any]] = {
                 "changes": _FILE_CHANGES,
                 "message": {"type": "string", "minLength": 1, "maxLength": 200, "description": "What changed and why, in one line, for the history."},
                 "approved_by": {"type": "string", "minLength": 1, "maxLength": 200, "description": (
-                    "Only for a change of the constitution that needs its process: who approved exactly this text.")},
+                    "Only for a change of a law, or of the constitution when it needs its process: who approved exactly this text.")},
             },
         },
     },
@@ -577,6 +580,8 @@ _ARTICLES = {
         },
     },
 }
+_LAW_ARTICLES = copy.deepcopy(_ARTICLES)
+del _LAW_ARTICLES["items"]["properties"]["change"]  # a law always changes with an approval
 _CLASS = {
     "type": "object",
     "required": ["class", "reason"],
@@ -600,6 +605,9 @@ _NEW_PROJECT = {
             "based_on": {"type": "string", "description": "Project that the rules come from; only with the origin 'historical'."},
             "articles": {"type": "object", "description": "Placeholder ID -> its articles. 'changes' has the rules of change.",
                          "additionalProperties": _ARTICLES},
+            "laws": {"type": "object", "description": "Only the laws that the person changed: law ID -> all its articles, also the equal ones. "
+                                                      "The others enter as template.describe shows them.",
+                     "additionalProperties": _LAW_ARTICLES},
             "immutable_confirmed": {"type": "boolean", "description": "The person confirmed twice that nothing can ever be corrected."},
         },
     },
@@ -623,7 +631,7 @@ SERVER_COMMANDS: dict[str, dict[str, Any]] = {
     },
     "template.describe": {
         "mutating": False,
-        "description": "What the constitution of a new project must define with this template, and what each choice means.",
+        "description": "What the constitution of a new project must define with this template, what each choice means, and the laws that it brings.",
         "parameters": {
             "type": "object",
             "required": ["template"],
@@ -633,7 +641,7 @@ SERVER_COMMANDS: dict[str, dict[str, Any]] = {
     },
     "project.preview": {
         "mutating": False,
-        "description": "Build the complete constitution of a new project and return its text for the person, with a code. Nothing is written.",
+        "description": "Build the memory of a new project, and return the text of its constitution and of the changed laws for the person, with a code. Nothing is written.",
         "parameters": {
             "type": "object",
             "required": ["project", "template", "name", "constitution"],
@@ -674,7 +682,7 @@ RESULT_ERROR_TYPES = (
     "result_too_large",
     # 1.8: creation of a project without the preview of the same text
     "preview_required",
-    # 1.8: change of the constitution without the approval that it asks for
+    # 1.8: change of the constitution, or of a law, without the approval that it asks for
     "approval_required",
 )
 

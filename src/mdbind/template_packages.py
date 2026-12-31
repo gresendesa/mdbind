@@ -15,6 +15,7 @@ from jinja2.sandbox import SandboxedEnvironment
 import yaml
 
 from mdbind import constitution as law
+from mdbind.law_agreement import LAWS_FOLDER, LAYOUT_FILE, disagreements, layout_for_laws
 from mdbind.templates import RenderedFile, TemplateRenderError, write_rendered_files
 from typing import Optional
 
@@ -311,6 +312,10 @@ def init_from_template_package(
         full_context.setdefault("lang", lang)
         # Before any file is written, because the values may be refused.
         law_files, undefined = _render_constitution(package, constitution, full_context, lang)
+        dashboard = _load_dashboard(extracted, package)
+        layout, problems = lawful_layout(package, dashboard.layout if dashboard else None, {f.path.name: f.content for f in law_files[1:]}, lang)
+        if problems:
+            raise TemplatePackageError(f"Invalid laws: {'; '.join(problems)}")
 
         hooked_files = []
         if hook_placement != "none":
@@ -323,10 +328,9 @@ def init_from_template_package(
 
         rendered = _render_package_files(extracted, package, full_context, lang=lang)
         rendered += law_files
-        dashboard = _load_dashboard(extracted, package)
         if dashboard is not None:
             meta = Path(package.memory_root or actual_memory_root) / ".mdb"  # beside the files of the template
-            rendered.append(RenderedFile(meta / "memory.yaml", dashboard.layout.decode("utf-8")))
+            rendered.append(RenderedFile(meta / "memory.yaml", layout.decode("utf-8")))
             rendered.append(RenderedFile(meta / "dashboard" / "adapter.yaml", dashboard.adapter.decode("utf-8")))
         _prevent_unapproved_overwrites(target_root, rendered, force=force)
         write_rendered_files(target_root, rendered)
@@ -393,6 +397,22 @@ def _render_constitution(
     if not values.get("constituent"):
         left.insert(0, "constituent")
     return [RenderedFile(Path(path), text) for path, text in texts.items()], left
+
+
+def lawful_layout(package: TemplatePackage, layout: bytes | None, laws: dict[str, str], lang: str) -> tuple[bytes | None, list[str]]:
+    """The layout with the formats of the IDs that the laws of the new memory say, and what is wrong with them.
+
+    ``laws`` has the text of each law, by the name of its file.
+    """
+
+    if package.constitution is None or not laws:
+        return layout, []
+    default = [line for w in package.constitution.laws for a in w.articles[lang] for line in law.article_lines(a, lang)]
+    problems: list[str] = []
+    if layout is not None:
+        layout, problems = layout_for_laws(layout, laws.values(), default)
+    texts = {LAWS_FOLDER + name: text.encode() for name, text in laws.items()}
+    return layout, problems or sorted(disagreements({**texts, LAYOUT_FILE: layout or b""}))
 
 
 def _load_dashboard(root: Path, package: TemplatePackage) -> TemplateDashboard | None:

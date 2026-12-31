@@ -91,7 +91,8 @@ def test_what_is_created_is_what_was_shown(site, template, language):
     made = site.create(body, shown["data"]["code"])
     assert made["ok"] and made["new_commit"] == made["data"]["commit"], made
     files = site.files()
-    assert shown["data"]["text"] == reading_text([files["CONSTITUTION.md"], files["constitution-analysis.md"]], language)
+    assert shown["data"]["text"] == reading_text([files["CONSTITUTION.md"], files["laws/done.md"], files["constitution-analysis.md"]], language)
+    assert [w["id"] for w in shown["data"]["laws"] if w["changed"]] == ["done"]  # the answer of 1.6.0 about finished work
     assert "```" not in shown["data"]["text"] and "](" not in shown["data"]["text"]
     assert sorted(files) == shown["data"]["files"] == made["affected_files"]
     everything = "\n".join(files.values())

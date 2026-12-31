@@ -55,7 +55,12 @@ understood alone: only the constitution points to the laws, and other records ma
 `[@ref: Art. 1](laws/done.md#law.done.art-1)`.
 
 Every article of a law has `change: process`: it changes only with the approval of the person, also when the
-constitution is flexible or immutable. Today this mark is only a record: no command enforces it in a law.
+constitution is flexible or immutable. [The server](#changing-it-on-the-server) asks who approved it; in a local folder
+the mark is only a record.
+
+When a law gives the format of the IDs, such as `B-YYYY-MM-NNN` (`AAAA` in Portuguese), the layout of the new memory
+follows it: with `B-NNN` in the law, the first item is `B-001`. The numbers can change, and the letters before them
+cannot. A format that cannot be used, or two formats for one type, are refused.
 
 ## The official language
 
@@ -70,7 +75,8 @@ mdb metadata get laws/memory.md#law.memory language
 ```
 
 In a template where no law has `language: true`, the field `language` is in the constitution. To change the language
-later, change the article and the field together: it is valid from then on, and nothing is translated.
+later, change the article and the field together: it is valid from then on, and nothing is translated. The server refuses
+a change in which the rule names one of the two languages and the field has the other.
 
 ## The values
 
@@ -110,7 +116,8 @@ is not lost: its articles go to the end of that law. With `change: free` or `nev
 Each article records how it changes, in `change`: `free` (like any text), `process` (as the
 constitution says), or `never`. The stability gives the default. `semi_rigid` needs at least one
 `free` article, `super_rigid` at least one `never`, and `immutable` needs `immutable_confirmed: true`,
-because nothing can be corrected later. Today `change` is only a record: no command enforces it.
+because nothing can be corrected later. The [server](#changing-it-on-the-server) enforces `change`; in a local folder it is
+only a record.
 
 A value is always one line of plain text. Markdown marks at the start of the line, links of MdBind,
 and template marks are refused.
@@ -130,10 +137,11 @@ Another record can cite an article: `[@ref: Art. 3](CONSTITUTION.md#constitution
 ## A new project on the server
 
 1. `GET /v1/templates` lists the templates. `GET /v1/templates/kanban?language=pt_br` says what the
-   constitution must define, what each choice means, the other settings, the official languages (`languages`), and how
+   constitution must define, what each choice means, the laws with all their articles (`laws`), the other settings, the official languages (`languages`), and how
    an agent should conduct the conversation (`conversation`). Here `language` is only that of the answer.
-2. `POST /v1/project-previews` receives the answers and returns the complete constitution, as a `text` for a person to read, and a `code`.
-   It writes nothing. When something is missing or wrong, `data` says what, and how much is left.
+2. `POST /v1/project-previews` receives the answers and returns a `text` for a person to read, and a `code`. The text has the
+   complete constitution and each law that changed; `laws` says which ones enter as they are, and `id_formats` how the
+   records will be numbered. It writes nothing. When something is missing or wrong, `data` says what, and how much is left.
 3. After the person approves the text, `POST /v1/projects` with the same body and the `code` creates the
    project in one commit. The author is who made the request.
 
@@ -146,7 +154,8 @@ Another record can cite an article: `[@ref: Art. 3](CONSTITUTION.md#constitution
 ```
 
 `language` is the [official language](#the-official-language) of the memory, and it is never assumed: without it, nothing
-is created, and `data.missing` has `language`. The `constitution` has the form of [the values](#the-values). Another answer, another person, another day
+is created, and `data.missing` has `language`. The `constitution` has the form of [the values](#the-values), also for the
+`laws` that change: each one with all its articles. Another answer, another person, another day
 (UTC), or a restart of the server makes the code useless: the error is `preview_required`, and a new
 preview gives a new code. The same request repeated after a lost answer returns the same project, with
 `replayed: true`, while nothing else was written to it. The server cannot know whether the person read the text.
@@ -174,7 +183,11 @@ packages that you trust.
 | `process` | Needs `approved_by`, the name of who approved exactly this text; without it, the error is `approval_required` |
 | `never` | Refused, for everybody. Nobody can delete the article or change its mark either |
 
-A new article, and the text around the articles, count as `process`, unless the constitution is flexible. An
+A law always needs `approved_by`, with any constitution: to change, delete, or move it, to add a new one, and to change
+the list of the laws in the constitution. The format of the IDs in a law and `id_format` in `.mdb/memory.yaml` change in
+the same call, or the change is refused.
+
+A new article of the constitution, and the text around the articles, count as `process`, unless it is flexible. An
 immutable constitution does not change at all. The name goes to the history; the server cannot know
 whether the person really approved. In a local folder nothing stops the change, and a constitution
 without these marks is free on the server too.

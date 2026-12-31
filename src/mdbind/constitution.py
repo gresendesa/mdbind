@@ -342,6 +342,11 @@ def describe(contract: Contract, lang: str) -> dict[str, Any]:
              "options": [{"id": key, "name": text[lang][0], "meaning": text[lang][1]} for key, text in part["options"].items()]}
             for name, part in ANALYSIS.items()
         ],
+        "laws": [
+            {"id": w.id, "title": w.title[lang], "about": w.about[lang],
+             "articles": [{k: v for k, v in article.items() if k != "change"} for article in w.articles[lang]]}
+            for w in contract.laws
+        ],
     }
 
 
@@ -462,6 +467,12 @@ def law_articles(contract: Contract, values: Mapping[str, Any], law: Law, lang: 
     articles = values.get("articles") or {}
     rows = list((values.get(LAWS) or {}).get(law.id) or law.articles[lang])
     return rows + [article for old in law.receives for article in articles.get(old) or []]
+
+
+def changed_laws(contract: Contract, values: Mapping[str, Any], lang: str) -> list[Law]:
+    """The laws that are not as the template brings them."""
+
+    return [w for w in contract.laws if law_articles(contract, values, w, lang) != w.articles[lang]]
 
 
 def _article_problems(where: str, article: Any) -> list[str]:
@@ -706,8 +717,11 @@ _FENCE_LINE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 _STRICT = ("semi_rigid", "rigid", "super_rigid", "immutable")
 
 
-def _split(text: str) -> tuple[dict[str, Any], str, dict[str, list[tuple[str, str]]]]:
-    """``(metadata, everything but the articles, {article: [(change, text)]})`` of a constitution."""
+_ARTICLE_NAME = re.compile(r"(constitution|law\.[^\s.]+)\.art-")
+
+
+def _split(text: str) -> tuple[dict[str, Any], str, dict[str, list[tuple[str, str]]], str]:
+    """``(metadata, everything but the articles, {article: [(change, text)]}, list of the laws)`` of a constitution or a law."""
 
     blocks: list[tuple[int, list[str]]] = [(0, [])]
     fence = ""
@@ -723,12 +737,14 @@ def _split(text: str) -> tuple[dict[str, Any], str, dict[str, list[tuple[str, st
     head: dict[str, Any] = {}
     rest: list[str] = []
     articles: dict[str, list[tuple[str, str]]] = {}
+    listed, defines = "", None  # the text of the title that lists the laws, whatever the numbers of its articles
     inside = 0  # level of the open article; its lower headings belong to it
     for level, lines in blocks:
         block = "".join(lines)
         if inside and level > inside:
             change, start = articles[name][-1]
             articles[name][-1] = (change, start + block)
+            listed += block if defines == LAWS else ""
             continue
         inside = 0
         found = re.search(r"^```yaml\n(.*?)^```", block, re.M | re.S)
@@ -740,22 +756,31 @@ def _split(text: str) -> tuple[dict[str, Any], str, dict[str, list[tuple[str, st
         name = str(fields.get("section", ""))
         if name == "constitution" and not head:
             head = fields
-        if name.startswith("constitution.art-"):
+        if _ARTICLE_NAME.match(name):
             articles.setdefault(name, []).append((str(fields.get("change", "")), block))
             inside = level
+            listed += block.replace(found[0], "").partition("\n")[2] if defines == LAWS else ""
         else:
             rest.append(block)
-    return head, "".join(rest), articles
+            defines = fields.get("defines")
+    return head, "".join(rest), articles, listed
+
+
+def is_law(text: str) -> bool:
+    """Whether this file has articles of a law that do not change freely."""
+
+    return any(name.startswith("law.") and change in ("process", "never") for name, rows in _split(text)[2].items() for change, _ in rows)
 
 
 def protected_changes(before: str, after: str) -> tuple[list[str], list[str]]:
-    """What a change of a constitution touches: ``(what never changes, what needs the process)``.
+    """What a change of a constitution, or of a law, touches: ``(what never changes, what needs the process)``.
 
-    A constitution without these marks, such as one written by hand, protects nothing, as in a local folder.
+    A text without these marks, such as one written by hand, protects nothing, as in a local folder. The list of the
+    laws is the exception: it needs the process even in a flexible constitution, because no law leaves in silence.
     """
 
-    head, rest, articles = _split(before)
-    _, new_rest, new_articles = _split(after)
+    head, rest, articles, listed = _split(before)
+    _, new_rest, new_articles, new_listed = _split(after)
 
     def same(old: list[tuple[str, str]] | None, new: list[tuple[str, str]] | None) -> bool:
         return [t.strip() for _, t in old or ()] == [t.strip() for _, t in new or ()]
@@ -770,4 +795,6 @@ def protected_changes(before: str, after: str) -> tuple[list[str], list[str]]:
         process += [f"{name} (new)" for name in new_articles if name not in articles]
         if rest.split() != new_rest.split():
             process.append("the text around the articles")
+    if listed.split() != new_listed.split() and not never and not process:
+        process.append("the list of the laws")
     return never, process

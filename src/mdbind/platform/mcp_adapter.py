@@ -121,7 +121,7 @@ _GUIDANCE: dict[str, str] = {
     "file.change": (
         "Use for documents, folders, and files; for the metadata or the sections of a record, prefer the artifact tools. Prefer the "
         "action 'edit' for a small change. On error.type 'validation_failed', nothing was written: fix what validation.errors says, such as "
-        "links to a file that moved, in the same 'changes'. On 'approval_required', the constitution asks for its process: show the "
+        "links to a file that moved, in the same 'changes'. On 'approval_required', it is a law, or the constitution asks for its process: show the "
         "new text to the person, wait for an explicit yes, and never fill 'approved_by' by yourself."
     ),
     "artifact.list": "Use to browse artifacts (filter by type, status, owner, priority) at head.",
@@ -174,7 +174,7 @@ _GUIDANCE: dict[str, str] = {
         " When something is missing, data.missing says what, and data.left how many definitions."
     ),
     "project.create": (
-        "Use only after the person read the constitution of the preview and said yes. On error.type 'preview_required', "
+        "Use only after the person read the text of the preview and said yes. On error.type 'preview_required', "
         "preview again, show the text again, and wait for a new yes."
     ),
 }
