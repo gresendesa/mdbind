@@ -21,6 +21,17 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-31 - Laws in the contract of a template
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-45 (T02) / B-099, DEC-028.
+- Change: `laws.yaml` of a template, read by `constitution.load_laws`, completes the `Contract`. `render` writes the title that
+  lists the laws, and `render_laws` one file for each law, beside the constitution. The sections are `law.<name>.art-N`.
+- Contract impact: new optional field `laws` in the manifest and in the values of a constitution. `receives` in a law says which
+  old placeholders it took. Templates without laws do not change.
+- Flow impact: `mdb init` and `project.create` write the laws in the same step as the constitution.
+
 ### 2026-12-31 - Common page with the map of the files
 
 - Status: active

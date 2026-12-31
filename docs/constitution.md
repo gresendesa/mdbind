@@ -1,7 +1,10 @@
 # The constitution of a project
 
-A template does not bring rules. It says **what must be defined**, and the person gives the rules.
+A template does not bring rules of the project. It says **what must be defined**, and the person gives the rules.
 MdBind checks the answers, numbers the articles, and writes `CONSTITUTION.md`.
+
+The rules of the **method**, such as when a sprint ends, are [complementary laws](#the-laws): the template brings
+them written, and the person may change them.
 
 The five templates of MdBind use this contract, and yours can too.
 
@@ -24,6 +27,35 @@ placeholders:
 Each placeholder becomes a title of the text. `mdb pack` refuses a contract with errors. The rules of
 change (`changes`) and the four choices below are in every contract, without being declared.
 
+## The laws
+
+Name the file in `manifest.yaml`, with `laws: laws.yaml`. It needs a `constitution`, whose text lists the laws in a
+title of its own, before the rules of change.
+
+```yaml
+laws_version: 1
+title: {en: Of the complementary laws, pt_br: Das leis complementares}
+article:                            # how the constitution presents the list; the items are the laws
+  en: {text: "People and agents follow these laws:", paragraphs: [The constitution prevails.]}
+  pt_br: {text: "Pessoas e agentes cumprem estas leis:", paragraphs: [Vale a constituição.]}
+laws:
+  - id: done                        # the file is laws/done.md, beside the constitution
+    title: {en: Of finished work, pt_br: Do trabalho pronto}
+    about: {en: When an item is finished., pt_br: Quando um item está pronto.}
+    receives: [done]                # optional: answers of an older version that now belong to this law
+    articles:
+      - en: {text: "An item is finished only when:", items: [the tests pass, somebody saw it working]}
+        pt_br: {text: "Um item só fica pronto quando:", items: [os testes passam, alguém viu funcionando]}
+```
+
+`mdb pack` refuses laws with errors: a text that is missing in a language, an article with a different number of items
+or paragraphs in each language, a repeated `id`, or a law that is also in `files`. Write each law so that it is
+understood alone: only the constitution points to the laws, and other records may cite any article, such as
+`[@ref: Art. 1](laws/done.md#law.done.art-1)`.
+
+Every article of a law has `change: process`: it changes only with the approval of the person, also when the
+constitution is flexible or immutable. Today this mark is only a record: no command enforces it in a law.
+
 ## The values
 
 ```yaml
@@ -39,6 +71,18 @@ articles:
     - text: Only Marta changes this constitution.
       change: never
 ```
+
+To change a law, give all its articles in `laws`; the others enter as they are:
+
+```yaml
+laws:
+  done:
+    - text: "An item is finished only when:"
+      items: [the tests pass, Davi saw it working on a phone]
+```
+
+An answer that an older version of the template asked for in the constitution, and now belongs to a law (`receives`),
+is not lost: its articles go to the end of that law. With `change: free` or `never` it is refused, with the reason.
 
 | Choice | Options |
 |--------|---------|
@@ -59,6 +103,8 @@ and template marks are refused.
 
 - `--constitution FILE` reads the values from YAML or JSON.
 - In a terminal, without the file, `mdb init` asks for each definition and shows how many are left.
+- In a terminal, it then shows one line for each law, and you can read, write again, add, or remove articles.
+  Without a terminal, the laws enter as they are, except those in the file.
 - What has no answer stays in the text as "To be defined", with `status: draft`, and a warning lists it.
 
 Another record can cite an article: `[@ref: Art. 3](CONSTITUTION.md#constitution.art-3)`.
@@ -116,9 +162,10 @@ without these marks is free on the server too.
 
 ## The templates of MdBind
 
-They all need four subjects (the project, the powers of people, the powers of agents, and what is
-done), besides the choices and the rules of change. The rhythm of the work, the limits, and other
-rules are optional. How the memory works is in `manual.md`, and not in the constitution.
+They all need three subjects (the project, the powers of people, and the powers of agents), besides the choices and
+the rules of change. The limits and other rules are optional. The Scrum template (`default`) brings six laws:
+memory of the project, work sessions, names and numbers, planning of a sprint, finished work, and closing of a sprint.
+The others still ask in the constitution what is done, and, optionally, the rhythm of the work. How the memory works is in `manual.md`, and not in the constitution.
 
 In Kanban, the limits of the board are numbers in `wip_limits`, in `BOARD.md`: give them with
 `--var limit_doing=3` and `--var limit_blocked=2`, or change them later. Projects created with an

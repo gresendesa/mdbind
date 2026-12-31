@@ -220,6 +220,8 @@ class ProjectCreator:
                 raise TemplatePackageError(f"'{contract.target}' is outside the folder of the memory") from None
             files[target.as_posix()] = law.render(
                 contract, values, project_name=name, lang=lang, today=today, analysis=analysis is not None).encode()
+            for path, text in law.render_laws(contract, values, lang=lang, today=today).items():
+                files[Path(path).relative_to(package.memory_root or "scrum").as_posix()] = text.encode()
             if analysis is not None:
                 files[(target.parent / law.ANALYSIS_FILE).as_posix()] = law.render_analysis(analysis, lang=lang, today=today).encode()
             files.setdefault(LAYOUT_PATH, b"layout_version: 1\nartifact_types: {}\n")

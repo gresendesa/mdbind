@@ -1,0 +1,221 @@
+"""The complementary laws that a template brings, and the changes of the person (B-099, DEC-028)."""
+
+import copy
+import re
+
+import pytest
+import yaml
+from typer.testing import CliRunner
+
+from mdbind import constitution as law
+from mdbind.cli import app, locate_templates_dir
+from mdbind.template_packages import TemplatePackageError, TemplatePackagePackError, pack_template_package
+
+from tests.test_constitution import CONTRACT, VALUES, both, dump, init, package, template  # noqa: F401 (fixtures)
+
+runner = CliRunner()
+LAWS = {
+    "laws_version": 1,
+    "title": both("Of the laws", "Das leis"),
+    "article": both({"text": "Follow them:", "paragraphs": ["The constitution prevails."]},
+                    {"text": "Cumpram:", "paragraphs": ["Vale a constituição."]}),
+    "laws": [
+        {"id": "water", "title": both("Of the water", "Da água"), "about": both("When to water.", "Quando regar."),
+         "articles": [both({"text": "Water:", "items": ["early", "late"]}, {"text": "Regue:", "items": ["cedo", "tarde"]}),
+                      both({"text": "Never at noon."}, {"text": "Nunca ao meio-dia."})]},
+        {"id": "harvest", "title": both("Of the harvest", "Da colheita"), "about": both("When to pick.", "Quando colher."),
+         "receives": ["ripe"], "articles": [both({"text": "Pick what is ripe."}, {"text": "Colha o maduro."})]},
+    ],
+}
+CHECKED = law.load_laws(dump(LAWS), law.load_contract(dump(CONTRACT)))
+
+
+def with_laws(**more):
+    return {**copy.deepcopy(VALUES), **more}
+
+
+def files(values=VALUES, lang="pt_br"):
+    return law.render_laws(CHECKED, values, lang=lang, today="2026-12-31")
+
+
+def write(values=VALUES, lang="pt_br", **options):
+    return law.render(CHECKED, values, project_name="Horta", lang=lang, today="2026-12-31", **options)
+
+
+def test_the_constitution_lists_the_laws_before_the_rules_of_change():
+    text = write()
+    title = text.index("## Título III - Das leis")
+    assert text.index("## Título II ") < title < text.index("## Título IV - Das mudanças")
+    for line in ("defines: laws", "I – [@ref: Lei nº 1](laws/water.md#law.water), da água; e",
+                 "II – [@ref: Lei nº 2](laws/harvest.md#law.harvest), da colheita.", "Parágrafo único. Vale a constituição."):
+        assert f"\n{line}\n" in text[title:], line
+    assert "### Art. 4º" in text[title:] and text.rstrip().endswith("Muda com o acordo de Rui e de Lia.")
+    assert "[@ref: Law 1](laws/water.md#law.water), of the water; and" in write(lang="en")
+    assert "Lei nº 1, da água; e" in law.reading_text([text], "pt_br")
+
+
+def test_without_changes_the_laws_enter_as_they_are():
+    made = files()
+    assert list(made) == ["land/laws/water.md", "land/laws/harvest.md"]
+    water = made["land/laws/water.md"]
+    assert water.startswith("# Lei nº 1 - Da água\n") and "I – cedo; e\n\nII – tarde." in water
+    assert re.findall("section: (.*)", water) == ["law.water", "law.water.art-1", "law.water.art-2"]
+    assert water.count("change: process") == 2 and "owner: Rui" in water
+    assert law.missing(CHECKED, VALUES) == []  # a law is never something that is missing
+
+
+def test_only_the_changed_law_is_different():
+    before, after = files(), files(with_laws(laws={"water": [{"text": "Regue quando chover pouco."}], "harvest": None}))
+    assert before["land/laws/harvest.md"] == after["land/laws/harvest.md"]
+    assert after["land/laws/water.md"].endswith("\nRegue quando chover pouco.\n") and "cedo" not in after["land/laws/water.md"]
+    assert write(with_laws(laws={"water": [{"text": "x"}]})) == write()
+
+
+def test_an_answer_in_the_old_format_goes_to_its_law():
+    values = with_laws()
+    values["articles"]["ripe"] = [{"text": "Maduro é vermelho.", "change": "process"}]
+    assert files(values)["land/laws/harvest.md"].index("Colha o maduro.") < files(values)["land/laws/harvest.md"].index("## Art. 2º\n")
+    assert files(values)["land/laws/harvest.md"].endswith("\nMaduro é vermelho.\n") and "vermelho" not in write(values)
+    values["laws"] = {"harvest": [{"text": "Colha cedo."}]}
+    assert "Colha cedo." in files(values)["land/laws/harvest.md"] and "vermelho" in files(values)["land/laws/harvest.md"]
+    for change in ("never", "free"):  # nothing is lost in silence
+        values["articles"]["ripe"][0]["change"] = change
+        assert any("belongs to the constitution" in p for p in law.check_values(CHECKED, values))
+
+
+def test_the_laws_of_an_immutable_constitution_still_change():
+    values = with_laws(immutable_confirmed=True, choices={**VALUES["choices"], "stability": "immutable"})
+    assert "change: process" not in write(values) and "change: never" not in "".join(files(values).values())
+
+
+@pytest.mark.parametrize("given, reason", [
+    ("x", "must be a mapping"), ({"other": [{"text": "x"}]}, "unknown law: other"), ({"water": []}, "list of all its articles"),
+    ({"water": {"text": "x"}}, "list of all its articles"), ({"water": ["x"]}, "must have a text"),
+    ({"water": [{"text": "# x"}]}, "Markdown mark"), ({"water": [{"text": "{{ x }}"}]}, "must not contain"),
+    ({"water": [{"text": "x", "items": ["[@include: x](y)"]}]}, "must not contain"),
+    ({"water": [{"text": "x", "change": "never"}]}, "belongs to the constitution"), ({"water": [{"text": "x"}] * 151}, "more than 150"),
+])
+def test_a_change_that_is_not_valid_says_why(given, reason):
+    values = with_laws(laws=given)
+    assert any(reason in p for p in law.check_values(CHECKED, values)), law.check_values(CHECKED, values)
+    for make in (write, files):
+        with pytest.raises(law.ConstitutionError):
+            make(values)
+
+
+def test_a_template_without_laws_refuses_them():
+    plain = law.load_contract(dump(CONTRACT))
+    assert law.check_values(plain, with_laws(laws={"water": [{"text": "x"}]})) == ["unknown fields: laws"]
+    assert law.render_laws(plain, VALUES, lang="en", today="2026-12-31") == {}
+
+
+def one(**change):
+    return {"laws": [{**LAWS["laws"][0], **change}]}
+
+
+@pytest.mark.parametrize("change, reason", [
+    ({"laws_version": 2}, "laws_version"), ({"extra": 1}, "unknown fields"), ({"title": "x"}, "languages"), ({"laws": []}, "1 to 20"),
+    ({"article": both({"text": "a", "items": ["b"]}, {"text": "a", "items": ["b"]})}, "must not have items"), ({"article": None}, "languages"),
+    ({"laws": ["x"]}, "needs an id"), (one(id="../x"), "small letters"), ({"laws": [LAWS["laws"][0]] * 2}, "repeated"),
+    (one(about=both("a\nb", "x")), "one line"), (one(extra=1), "unknown fields"), (one(articles=[]), "1 to 150"),
+    (one(articles=[{"en": {"text": "x"}}]), "languages"), (one(articles=[both({"text": "x"}, {"text": "- x"})]), "Markdown mark"),
+    (one(articles=[both({"text": "x", "items": ["a"]}, {"text": "x", "items": ["a", "b"]})]), "same number"),
+    (one(articles=[both({"text": "x", "change": "free"}, {"text": "x"})]), "cannot have change"),
+    (one(receives=["powers"]), "belongs to the constitution"), (one(receives="powers"), "list of ids"),
+])
+def test_laws_that_are_not_valid_say_why(change, reason):
+    with pytest.raises(law.ConstitutionError, match=reason):
+        law.load_laws(dump({**LAWS, **change}), law.load_contract(dump(CONTRACT)))
+
+
+@pytest.mark.parametrize("raw", [b"\xff", b"[", b"- a", b"!!python/object/apply:os.system ['x']", b"[" * 5000, b"a: " + b"x" * 100_001])
+def test_a_hostile_file_of_laws_gives_a_typed_error(raw):
+    with pytest.raises(law.ConstitutionError):
+        law.load_laws(raw, law.load_contract(dump(CONTRACT)))
+
+
+# -- pack and init ---------------------------------------------------------------------------------
+
+
+def manifest(template, **change):
+    data = yaml.safe_load((template / "manifest.yaml").read_text())
+    data.update(change)
+    (template / "manifest.yaml").write_bytes(dump({k: v for k, v in data.items() if v is not None}))
+
+
+@pytest.fixture()
+def lawful(template, tmp_path):
+    (template / "laws.yaml").write_bytes(dump(LAWS))
+    manifest(template, laws="laws.yaml")
+    pack_template_package(template, tmp_path / "lawful.zip")
+    return tmp_path / "lawful.zip"
+
+
+@pytest.mark.parametrize("change, content, reason", [
+    ({}, {**LAWS, "laws": []}, "1 to 20"), ({"laws": "other.yaml"}, LAWS, "does not exist"), ({"laws": "../laws.yaml"}, LAWS, "relative"),
+    ({"laws": 7}, LAWS, "name of a file"), ({"constitution": None}, LAWS, "needs the field"),
+    ({"files": [{"template": "land/mdb.md", "target": "land/laws/water.md"}]}, LAWS, "cannot also be in"),
+])
+def test_pack_refuses_bad_laws(template, tmp_path, change, content, reason):
+    (template / "laws.yaml").write_bytes(dump(content))
+    manifest(template, **{"laws": "laws.yaml", **change})
+    with pytest.raises((TemplatePackagePackError, TemplatePackageError), match=reason):
+        pack_template_package(template, tmp_path / "x.zip")
+    assert not (tmp_path / "x.zip").exists()
+
+
+def test_init_writes_the_laws_and_the_memory_is_valid(lawful, tmp_path):
+    (tmp_path / "v.yaml").write_bytes(dump(with_laws(laws={"water": [{"text": "Regue pouco."}]})))
+    made = init(lawful, tmp_path / "new", "--constitution", str(tmp_path / "v.yaml"), "--lang", "pt_br")
+    assert made.exit_code == 0 and "WARNING" not in made.output, made.output
+    assert "Regue pouco." in (tmp_path / "new/land/laws/water.md").read_text()
+    checked = runner.invoke(app, ["validate", "--root", str(tmp_path / "new")])
+    assert checked.exit_code == 0 and "no issues found" in checked.output, checked.output
+    draft = init(lawful, tmp_path / "draft")  # without any answer
+    assert draft.exit_code == 0 and "Pick what is ripe." in (tmp_path / "draft/land/laws/harvest.md").read_text()
+    (tmp_path / "v.yaml").write_bytes(dump(with_laws(laws={"other": []})))
+    assert init(lawful, tmp_path / "bad", "--constitution", str(tmp_path / "v.yaml")).exit_code == 1
+    assert not (tmp_path / "bad/land").exists()
+
+
+def ask(lawful, tmp_path, monkeypatch, lines):
+    from typer.testing import _NamedTextIOWrapper
+
+    monkeypatch.setattr(_NamedTextIOWrapper, "isatty", lambda self: True, raising=False)
+    constitution = ["1", "A.", "", "B.", "", "", "1", "1", "1", "Rui muda.", ""]
+    made = init(lawful, tmp_path / "new", "--lang", "pt_br", "--var", "project_name=Horta", "--var", "owner=Rui",
+                "--hook-placement", "none", input="\n".join([*constitution, *lines]) + "\n")
+    assert made.exit_code == 0, made.output
+    return made.output, {p.stem: p.read_text() for p in (tmp_path / "new/land/laws").glob("*.md")}
+
+
+def test_a_terminal_shows_the_laws_and_keeps_them(lawful, tmp_path, monkeypatch):
+    out, made = ask(lawful, tmp_path, monkeypatch, [""])
+    assert "já vem com 2 leis" in out and "[1] Da água: Quando regar." in out and "WARNING" not in out
+    assert {name: text.split("```", 2)[2] for name, text in made.items()} == {
+        path.split("/")[-1][:-3]: text.split("```", 2)[2] for path, text in files().items()}
+
+
+def test_a_terminal_changes_adds_and_removes_articles(lawful, tmp_path, monkeypatch):
+    out, made = ask(lawful, tmp_path, monkeypatch, ["9", "1", "1", "# não", "1", "Regue cedo.", "3", "Conte a água.", "2", "-", "1", "", "",
+                                                    "2", "1", "-", "", ""])
+    assert "[1] Da água: Quando regar. (mudada)" in out and "[2] Da colheita: Quando colher.\n" in out
+    assert "I – cedo; e" in out and "uma lei precisa de pelo menos um artigo" in out
+    assert [line for line in made["water"].split("```")[-1].splitlines() if line] == ["Conte a água."]
+    assert "Regue cedo." in made["water"] and "meio-dia" not in made["water"] and "Colha o maduro." in made["harvest"]
+
+
+# -- the laws of MdBind ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("lang", law.LANGUAGES)
+def test_the_scrum_laws_are_the_ones_the_po_approved(tmp_path, lang):
+    root = locate_templates_dir() / "default"
+    contract = law.load_laws((root / "laws.yaml").read_bytes(), law.load_contract((root / "constitution.yaml").read_bytes()))
+    assert [w.id for w in contract.laws] == ["memory", "sessions", "naming", "planning", "done", "closing"]
+    assert sum(len(w.articles[lang]) for w in contract.laws) == 27
+    assert [p.id for p in contract.placeholders] == ["project", "people", "agents", "limits", "other", "changes"]
+    assert (contract.law_of("done").id, contract.law_of("rhythm").id) == ("done", "planning")
+    for one in contract.laws:  # each law is understood alone
+        text = " ".join(line for a in one.articles[lang] for line in law.article_lines(a, lang))
+        assert not re.search(r"\bLei nº|\bLaw \d|\bArt\. \d|\bArticle \d", text), one.id

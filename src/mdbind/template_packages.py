@@ -55,7 +55,7 @@ class TemplatePackage:
     variables: list[TemplatePackageVariable]
     memory_root: str | None = None
     dashboard: str | None = None  # folder with the adapter and the layout (B-070)
-    constitution: law.Contract | None = None  # what the constitution must define (B-084)
+    constitution: law.Contract | None = None  # what the constitution must define (B-084), and the laws (B-099)
 
 
 @dataclass(frozen=True)
@@ -310,7 +310,7 @@ def init_from_template_package(
         full_context.setdefault("template_profile", template_profile)
         full_context.setdefault("lang", lang)
         # Before any file is written, because the values may be refused.
-        law_file, undefined = _render_constitution(package, constitution, full_context, lang)
+        law_files, undefined = _render_constitution(package, constitution, full_context, lang)
 
         hooked_files = []
         if hook_placement != "none":
@@ -322,8 +322,7 @@ def init_from_template_package(
             )
 
         rendered = _render_package_files(extracted, package, full_context, lang=lang)
-        if law_file is not None:
-            rendered.append(law_file)
+        rendered += law_files
         dashboard = _load_dashboard(extracted, package)
         if dashboard is not None:
             meta = Path(package.memory_root or actual_memory_root) / ".mdb"  # beside the files of the template
@@ -361,13 +360,15 @@ def init_from_template_package(
 
 def _render_constitution(
     package: TemplatePackage, values: Optional[dict[str, Any]], context: dict[str, Any], lang: str
-) -> tuple[RenderedFile | None, list[str]]:
+) -> tuple[list[RenderedFile], list[str]]:
+    """The constitution and the laws, and what is still to be defined."""
+
     from datetime import date
 
     if package.constitution is None:
         if values is not None:
             raise TemplatePackageError("This template has no contract for the constitution.")
-        return None, []
+        return [], []
     values = dict(values or {})
     contract = package.constitution
     owner = context.get("owner")
@@ -383,13 +384,15 @@ def _render_constitution(
         values["articles"] = articles
     name = str(context.get("project_name") or package.name)
     try:
-        text = law.render(contract, values, project_name=name, lang=lang, today=date.today().isoformat(), draft=True)
+        today = date.today().isoformat()
+        texts = {contract.target: law.render(contract, values, project_name=name, lang=lang, today=today, draft=True),
+                 **law.render_laws(contract, values, lang=lang, today=today)}
     except law.ConstitutionError as exc:
         raise TemplatePackageError(f"Invalid constitution: {exc}") from exc
     left = law.missing(contract, values)
     if not values.get("constituent"):
         left.insert(0, "constituent")
-    return RenderedFile(Path(contract.target), text), left
+    return [RenderedFile(Path(path), text) for path, text in texts.items()], left
 
 
 def _load_dashboard(root: Path, package: TemplatePackage) -> TemplateDashboard | None:
@@ -450,7 +453,7 @@ def open_template(source: Path) -> Iterator[tuple[Path, TemplatePackage]]:
 
 
 def render_memory(root: Path, package: TemplatePackage, context: dict[str, Any], *, lang: str) -> dict[str, bytes]:
-    """The files of a new memory, by their path inside it, without the constitution."""
+    """The files of a new memory, by their path inside it, without the constitution and the laws."""
 
     folder = Path(package.memory_root or "scrum")
     files: dict[str, bytes] = {}
@@ -751,7 +754,7 @@ def _read_manifest(root: Path) -> TemplatePackage:
             raise TemplatePackageError("Template manifest field 'dashboard' must be the name of a folder.")
         _assert_safe_relative(dashboard, "Dashboard folder")
 
-    contract = _read_contract(root, data.get("constitution"), files)
+    contract = _read_contract(root, data.get("constitution"), data.get("laws"), files)
 
     return TemplatePackage(
         name=name,
@@ -765,8 +768,10 @@ def _read_manifest(root: Path) -> TemplatePackage:
     )
 
 
-def _read_contract(root: Path, name: Any, files: list[TemplatePackageFile]) -> law.Contract | None:
+def _read_contract(root: Path, name: Any, laws: Any, files: list[TemplatePackageFile]) -> law.Contract | None:
     if name is None:
+        if laws is not None:
+            raise TemplatePackageError("Template manifest field 'laws' needs the field 'constitution', whose text lists the laws.")
         return None
     if not isinstance(name, str) or not name.strip():
         raise TemplatePackageError("Template manifest field 'constitution' must be the name of a file.")
@@ -777,8 +782,19 @@ def _read_contract(root: Path, name: Any, files: list[TemplatePackageFile]) -> l
         contract = law.load_contract((root / name).read_bytes())
     except law.ConstitutionError as exc:
         raise TemplatePackageError(f"Invalid constitution contract: {'; '.join(exc.problems[:5])}") from exc
-    if any(file.target.as_posix() == contract.target for file in files):
-        raise TemplatePackageError(f"'{contract.target}' comes from the contract and cannot also be in 'files'.")
+    if laws is not None:
+        if not isinstance(laws, str) or not laws.strip():
+            raise TemplatePackageError("Template manifest field 'laws' must be the name of a file.")
+        _assert_safe_relative(laws, "Laws")
+        if not (root / laws).is_file():
+            raise TemplatePackageError(f"The file of the laws '{laws}' does not exist in the package.")
+        try:
+            contract = law.load_laws((root / laws).read_bytes(), contract)
+        except law.ConstitutionError as exc:
+            raise TemplatePackageError(f"Invalid laws: {'; '.join(exc.problems[:5])}") from exc
+    written = {contract.target, *(contract.law_path(w) for w in contract.laws)}
+    if twice := sorted(written & {file.target.as_posix() for file in files}):
+        raise TemplatePackageError(f"'{twice[0]}' comes from the contract and cannot also be in 'files'.")
     return contract
 
 

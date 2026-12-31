@@ -284,6 +284,7 @@ def test_a_template_without_contract_works_as_before(template, tmp_path):
 
 # -- the templates of MdBind -----------------------------------------------------------------------
 
+WITH_LAWS = ("default",)
 TEMPLATES = {"default": "scrum", "kanban": "kanban", "minimal": "minimal", "product": "product", "engineering": "engineering"}
 GIVEN = {
     "constituent": "Ana",
@@ -317,7 +318,13 @@ def test_a_template_adds_no_rule_and_no_example(made, name, lang):
     text = (where / TEMPLATES[name] / "CONSTITUTION.md").read_text()
     said = re.sub(r"```yaml\n.*?```", "", text, flags=re.S)
     rules = [line for line in said.splitlines() if line.strip() and not line.startswith("#")][2:]  # after the grant and the manual
-    assert rules == [f"Rule of {p}." for p in ("project", "people", "agents", "done", "changes")]
+    if name in WITH_LAWS:  # the answer about finished work is in its law, and the constitution lists the laws
+        listed = [line for line in rules if "](laws/" in line]
+        assert len(listed) == len(list((where / TEMPLATES[name] / "laws").glob("*.md"))) == 6
+        assert [r for r in rules if r.startswith("Rule of")] == [f"Rule of {p}." for p in ("project", "people", "agents", "changes")]
+        assert (where / TEMPLATES[name] / "laws/done.md").read_text().endswith("\nRule of done.\n")
+    else:
+        assert rules == [f"Rule of {p}." for p in ("project", "people", "agents", "done", "changes")]
     everything = "\n".join(p.read_text() for p in Path(where / TEMPLATES[name]).rglob("*.md"))
     for example in ("Pitch-001", "Milestone 1", "prototype", "protótipo", "Guilherme", "container", "contêiner", "{{", "{%"):
         assert example not in everything, example
@@ -332,7 +339,7 @@ def test_both_languages_have_the_same_files(made):
 def test_the_variables_of_before_still_work(tmp_path):
     pack_template_package(locate_templates_dir() / "default", tmp_path / "t.zip")
     made = init(tmp_path / "t.zip", tmp_path / "new", "--var", "project_name=X", "--var", "owner=Ana", "--var", "purpose=Water the garden.")
-    assert made.exit_code == 0 and "people, agents, done" in made.output, made.output
+    assert made.exit_code == 0 and "people, agents, origin" in made.output, made.output
     assert "\nWater the garden.\n" in (tmp_path / "new/scrum/CONSTITUTION.md").read_text()
     nobody = init(tmp_path / "t.zip", tmp_path / "other")
     assert "Still to be defined: constituent, project" in nobody.output

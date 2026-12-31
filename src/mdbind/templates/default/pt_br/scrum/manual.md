@@ -7,8 +7,8 @@ status: active
 template: smd-default
 ```
 
-Este manual tem o que o MdBind precisa para funcionar. As regras do projeto estão em `CONSTITUTION.md`.
-Se houver divergência entre os dois, vale a constituição.
+Este manual tem o que o MdBind precisa para funcionar. As regras do projeto estão em `CONSTITUTION.md`
+e nas leis que ele lista, em `laws/`. Se este manual divergir delas, valem elas.
 
 ## Arquivos
 
@@ -34,15 +34,7 @@ title: IDs
 status: active
 ```
 
-| Registro | Formato | Exemplo |
-|----------|---------|---------|
-| Item do backlog | `B-YYYY-MM-NNN` | `B-2027-01-001` |
-| Sprint | `SPR-YYYY-MM-NNN` | `SPR-2027-01-001` |
-| Decisão | `DEC-YYYY-MM-NNN` | `DEC-2027-01-001` |
-| Lição | `EXP-YYYY-MM-NNN` | `EXP-2027-01-001` |
-| Tarefa de uma sprint | `TXX`, citada com a sprint | `T03` |
-
-A numeração recomeça a cada mês. Um ID nunca é reutilizado. O Memory Server fornece o próximo.
+Os formatos dos IDs, e as regras deles, estão nas leis. O Memory Server fornece o próximo ID.
 
 ## Escalas
 
@@ -52,9 +44,8 @@ title: Escalas
 status: active
 ```
 
-- `po_priority`: 1 = crítica, 2 = alta, 3 = média, 4 = baixa.
-- Risco de uma tarefa: baixo = 1, médio = 2, alto = 3.
-- Risco de uma sprint: a média das tarefas. Até 1,4 é baixo, até 2,3 é médio e acima disso é alto.
+- `po_priority` tem a prioridade de um item, e `risk` o risco, em números.
+- O significado dos números, e o risco de uma sprint, estão nas leis.
 
 ## Registros
 
@@ -68,8 +59,7 @@ status: active
 - Status de uma sprint: `planned`, `doing`, `review`, `blocked`, `done`, `cancelled`, `obsolete`.
 - Status de uma decisão: `proposed`, `approved`, `replaced`, `obsolete`.
 - Status de uma lição: `open`, `mitigated`, `resolved`, `obsolete`.
-- Todo registro tem `status`, `owner` e as datas: `created` e `last_updated`.
-- Um registro antigo não é apagado: passa a `obsolete`, com a data e o motivo.
+- Os campos de todo registro: `status`, `owner`, `created` e `last_updated`.
 
 ## Para agentes de IA
 
@@ -82,8 +72,9 @@ status: active
 - Leia e altere esta memória com o `mdb` ou com as ferramentas do Memory Server.
 - Toda seção tem um bloco de metadados YAML depois do título. As seções se ligam com `@ref` e
   `@include`. Execute `mdb validate` depois de uma mudança.
-- Para citar uma regra, aponte para o artigo: `[@ref: Art. 1º](CONSTITUTION.md#constitution.art-1)`.
+- Para citar uma regra, aponte para o artigo: `[@ref: Art. 1º](CONSTITUTION.md#constitution.art-1)`. Em uma lei, a
+  seção tem o nome do arquivo dela: `law.<nome>.art-1`.
 - O caminho de um vínculo começa na pasta do arquivo em que ele está. Em um arquivo de uma subpasta, a mesma
   regra é `../CONSTITUTION.md#constitution.art-1`.
 - Em cada artigo, `change` diz como ele muda: `free` (como qualquer texto), `process` (como a constituição
-  define) ou `never` (nunca).
+  define) ou `never` (nunca). Uma lei só muda com a aprovação da pessoa.

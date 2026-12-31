@@ -1546,7 +1546,64 @@ def _ask_constitution(contract, lang: str) -> dict:
         for rows in values["articles"].values():
             for article in rows:
                 article.pop("change", None)
+    if contract.laws:
+        _ask_laws(contract, values, lang)
     return values
+
+
+def _ask_laws(contract, values: dict, lang: str) -> None:
+    """Show the laws of the template, one line for each, and let the person read and change them."""
+
+    from mdbind import constitution as law
+
+    said = {
+        "en": ("This project comes with {n} laws, the rules of its method. They enter as they are, unless you change them.",
+               "Number of a law to read or change it; empty to go on", "Number of an article to write it again, {new} to add one; empty to go back",
+               "New text, in one line; '-' removes the article; empty changes nothing", "a law needs at least one article", "changed"),
+        "pt_br": ("Este projeto já vem com {n} leis, as regras do seu método. Elas entram como estão, se você não mudar.",
+                  "Número de uma lei para ler ou mudar; vazio para seguir", "Número de um artigo para escrever de novo, {new} para acrescentar; vazio para voltar",
+                  "Texto novo, em uma linha; '-' retira o artigo; vazio não muda nada", "uma lei precisa de pelo menos um artigo", "mudada"),
+    }[lang]
+    changed: dict = {}
+
+    def pick(question: str, last: int) -> int | None:
+        while answer := input(f"{question}: ").strip():
+            if answer.isdecimal() and 1 <= int(answer) <= last:
+                return int(answer)
+        return None
+
+    while True:
+        typer.echo(f"\n{said[0].format(n=len(contract.laws))}")
+        for number, one in enumerate(contract.laws, 1):
+            typer.echo(f"  [{number}] {one.title[lang]}: {one.about[lang]}" + (f" ({said[5]})" if one.id in changed else ""))
+        chosen = pick(said[1], len(contract.laws))
+        if chosen is None:
+            break
+        one = contract.laws[chosen - 1]
+        rows = list(changed.get(one.id) or one.articles[lang])
+        while True:
+            typer.echo(f"\n{one.title[lang]}")
+            for number, article in enumerate(rows, 1):
+                typer.echo(f"  [{number}] " + "\n      ".join(law.article_lines(article, lang)))
+            place = pick(said[2].format(new=len(rows) + 1), len(rows) + 1)
+            if place is None:
+                break
+            line = input(f"{said[3]}: ").strip()
+            if line == "-" and place <= len(rows):
+                if len(rows) == 1:
+                    typer.echo(said[4], err=True)
+                    continue
+                del rows[place - 1]
+            elif not line or line == "-":
+                continue
+            elif problem := law.text_problem(line):
+                typer.echo(problem, err=True)
+                continue
+            else:
+                rows[place - 1:place] = [{"text": line}]
+            changed[one.id] = list(rows)
+    if changed:
+        values[law.LAWS] = changed
 
 
 @app.command()
@@ -1563,7 +1620,7 @@ def init(
     hook_placement: Optional[str] = typer.Option(None, "--hook-placement", help="Placement of the rules hook inside entrypoint files (top, bottom, or none)."),
     hook_secret: Optional[str] = typer.Option(None, "--hook-secret", help="Override the generated 5-word secret phrase."),
     lang: Optional[str] = typer.Option(None, "--lang", help="Language for the templates ('en' or 'pt_br')."),
-    constitution_file: Optional[Path] = typer.Option(None, "--constitution", help="YAML or JSON file with the choices and the articles of the constitution."),
+    constitution_file: Optional[Path] = typer.Option(None, "--constitution", help="YAML or JSON file with the choices and the articles of the constitution, and the laws that change."),
 ) -> None:
     """
     Initializes a new directory using a signed template zip package.

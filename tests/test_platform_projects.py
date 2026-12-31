@@ -238,8 +238,8 @@ def test_two_creations_at_the_same_time(tmp_path):
 
 def test_what_is_missing_is_told(site):
     refused = site.preview(law(articles={"project": [{"text": "x"}]}, choices={"origin": "dogmatic"}))
-    assert refused["error"]["type"] == "invalid_request" and refused["data"]["definitions"] == 8
-    assert refused["data"]["missing"] == ["people", "agents", "done", "purpose", "extension", "stability"] and refused["data"]["left"] == 6
+    assert refused["error"]["type"] == "invalid_request" and refused["data"]["definitions"] == 7
+    assert refused["data"]["missing"] == ["people", "agents", "purpose", "extension", "stability"] and refused["data"]["left"] == 5
 
 
 @pytest.mark.parametrize("body, reason", [

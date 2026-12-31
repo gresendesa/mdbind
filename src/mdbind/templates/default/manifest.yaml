@@ -1,11 +1,12 @@
 name: smd-default
-version: "0.3.0"
+version: "0.4.0"
 description: "Scrum. Priorities, sprints with a goal and an end, decisions, and lessons. For work planned in periods."
 author: Scrum.md maintainers
 template_engine: jinja2
 smd_version: "0.1.0"
 memory_root: scrum
 constitution: constitution.yaml
+laws: laws.yaml
 dashboard: dashboard
 instructions:
   - scrum/instructions/LLM.md
