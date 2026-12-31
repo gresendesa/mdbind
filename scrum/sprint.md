@@ -417,10 +417,11 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 
 ### SPR-2026-44
 
-- Status: doing
+- Status: done
 - Focus: See the whole project - B-094, B-095, and B-096
 - PO Priority of items: B-094 = 1, B-095 = 1, B-096 = 1
 - Sprint risk: medium (weighted average 2.3)
+- Result: 6/6 tasks done, 1,342 tests passing; PO accepted
 - Detailed file: scrum/sprint/SPR-2026-44.md
 
 ### SPR-2026-45
