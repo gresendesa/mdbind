@@ -17,6 +17,7 @@
     if (e && e.tagName === "DETAILS") { e.open = true; e.scrollIntoView(); }
   };
   enhance();
+  let shown = page().querySelector("main").innerHTML; // before any other script draws on it
   reveal();
   addEventListener("hashchange", reveal);
   // a choice in a list is applied at once; the search waits for Enter or its button
@@ -41,9 +42,10 @@
       if (!next) return;
       const open = [...page().querySelectorAll("details")].map((d) => [d.querySelector("summary").textContent, d.open]);
       const x = scrollX, y = scrollY;
-      const old = page().querySelector("main").innerHTML;
       page().replaceWith(document.adoptNode(next));
       enhance();
+      const main = page().querySelector("main").innerHTML, changed = main !== shown;
+      shown = main;
       const now = [...page().querySelectorAll("details")];
       for (const [text, state] of open) {
         const found = now.find((d) => d.querySelector("summary").textContent === text);
@@ -51,7 +53,8 @@
       }
       scrollTo(x, y);
       const news = document.getElementById("news");
-      if (old !== page().querySelector("main").innerHTML) news.textContent = news.dataset.text;
+      document.dispatchEvent(new Event("mdb:page"));
+      if (changed) news.textContent = news.dataset.text;
     } catch {
       // the server is away: keep what is on the screen
     } finally {

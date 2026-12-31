@@ -21,6 +21,18 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-31 - Common page with the map of the files
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-44 (T05) / B-095.
+- Change: `platform/dashboard_map.py` groups the index of pointers by file and chooses what fits: 600 files and 6,000 links.
+  `static/map.js` places and draws the points, without libraries. The data goes inside the page, and enters it only as text.
+  Without JavaScript the page has the same links in lists.
+- Contract impact: `map` becomes a common page name. A page of an adapter with this name keeps its place. The page accepts
+  `?at=ID_OR_PATH` and `?q=SEARCH`.
+- Flow impact: No migration of projects.
+
 ### 2026-12-31 - Common page with the project as a whole
 
 - Status: active

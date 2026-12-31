@@ -168,6 +168,7 @@ class Snapshot:
         self._entries = {e.path: e.object_id for e in repo.list_tree(commit)}
         self._texts: dict[str, str] = {}
         self.pointers: Any = None  # made by the first page that needs it
+        self.file_links: Any = None  # the same, for the map
         self.lock = threading.Lock()
 
     @property

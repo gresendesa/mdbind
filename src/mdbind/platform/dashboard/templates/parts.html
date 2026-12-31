@@ -39,7 +39,7 @@
 {% if p.lists %}<p class="s after">{{ t("points_lists") }} {% for i in p.lists %}{% if not loop.first %}, {% endif %}<a href="{{ i.href }}">{{ i.title }}</a>{% endfor %}.</p>{% endif %}
 {% endmacro %}
 
-{% macro pointing(p) %}<section id="points"><h2>{{ t("points") }}{% if p.total %} <small>{{ p.total }}</small>{% endif %}</h2>{{ pointing_list(p) }}</section>{% endmacro %}
+{% macro pointing(p) %}<section id="points"><h2>{{ t("points") }}{% if p.total %} <small>{{ p.total }}</small>{% endif %}</h2>{{ pointing_list(p) }}{% if view.map_address(p.key) %}<p class="after"><a href="{{ view.map_address(p.key) }}">{{ t("map_see") }}</a></p>{% endif %}</section>{% endmacro %}
 
 {% macro facts(pairs) %}{% for label, value in pairs %}{% if not loop.first %}, {% endif %}{{ label|lower }}: {{ value }}{% endfor %}{% endmacro %}
 

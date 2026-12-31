@@ -8,6 +8,7 @@ for every project; the other pages come from its adapter.
 from __future__ import annotations
 
 import functools
+import json
 import logging
 import re
 import threading
@@ -31,8 +32,9 @@ from .dashboard_adapter import (
     words,
 )
 from .dashboard_data import BlockReader, History, HistoryCache, MetadataCache, Record, Snapshot, as_date
-from .dashboard_finished import choose, ended
-from .dashboard_overview import overview
+from .dashboard_finished import MAX_SEARCH, choose, ended, plain
+from .dashboard_map import FileLinks, matching, shapes
+from .dashboard_overview import overview, work_type
 from .dashboard_pointers import FIELD, LINK, Pointers, entries_of
 from .dashboard_text import Language, Markdown, guess_language
 from .git import GitRepository, NotFoundError
@@ -47,6 +49,7 @@ MAX_ENTRY_POINTERS = 30  # of each record in a page that shows many of them
 DOCUMENTS_PAGE = "documents"
 FINISHED_PAGE = "finished"
 OVERVIEW_PAGE = "overview"
+MAP_PAGE = "map"
 _PIECES = re.compile(r"(\{[a-z][a-z0-9_-]*\})")
 _NO_ADAPTER = Adapter(INTERFACE_VERSION, {}, {}, {}, {}, ())
 _BAND_BLOCKS = ("text", "progress")  # at the start of a page, they belong to its header
@@ -139,6 +142,15 @@ class ProjectView:
         return bool(self.adapter.statuses) and not any(p.id == OVERVIEW_PAGE for p in self.adapter.pages)
 
     @property
+    def has_map(self) -> bool:
+        return not any(p.id == MAP_PAGE for p in self.adapter.pages)
+
+    def map_address(self, key: str) -> str | None:
+        """The map with one record or document chosen."""
+
+        return f"{self.page_address(MAP_PAGE)}?at={quote(key, safe='')}" if self.has_map else None
+
+    @property
     def tabs(self) -> list[dict[str, str]]:
         own = [{"id": p.id, "title": words(p.title, self.t.code)} for p in self.adapter.pages]
         common = {"id": "constitution", "title": self.t("constitution")}
@@ -147,7 +159,8 @@ class ProjectView:
         ]
         whole = [{"id": OVERVIEW_PAGE, "title": self.t("overview")}] if self.has_overview else []
         finished = [{"id": FINISHED_PAGE, "title": self.t("finished")}] if self.has_finished else []
-        found = [*own[:1], *whole, common, *own[1:2], *finished, *own[2:], *documents] if own else [*documents, common]
+        files = [{"id": MAP_PAGE, "title": self.t("map")}] if self.has_map else []
+        found = [*own[:1], *whole, common, *own[1:2], *finished, *files, *own[2:], *documents] if own else [*documents, common, *files]
         return [{**tab, "href": self.page_address(tab["id"])} for tab in found]
 
     # -- words --------------------------------------------------------------------------------
@@ -276,8 +289,45 @@ class ProjectView:
             kinds[item["kind"]] = kinds.get(item["kind"], 0) + 1
         only = only if only in kinds else None
         shown = [i for i in found if only is None or i["kind"] == only]
-        return {"total": len(found), "count": len(shown), "items": shown[:limit], "lists": lists, "only": only,
+        return {"key": key, "total": len(found), "count": len(shown), "items": shown[:limit], "lists": lists, "only": only,
                 "kinds": [(k, self.kind_name(k), n) for k, n in sorted(kinds.items(), key=lambda x: (x[0] == "", x[0]))]}
+
+    # -- map of the files ----------------------------------------------------------------------
+
+    @functools.cached_property
+    def file_links(self) -> FileLinks:
+        """Read once for each commit, as the index that it comes from."""
+
+        pointers = self.pointers
+        with self.snapshot.lock:
+            if self.snapshot.file_links is None:
+                documents = [p for p in self.snapshot.paths if p not in self._by_path and self.address_of(p)]
+                self.snapshot.file_links = FileLinks(
+                    pointers, [*self.snapshot.artifacts, *documents],
+                    {k: self._by_path.get(r.path, r.path) for k, (_, r) in self._together.items()})
+            return self.snapshot.file_links
+
+    def file_of(self, name: str) -> str | None:
+        """The file that a person names by its ID, by its path, or by a record that lives in it."""
+
+        name = name.strip()
+        for key in (name, name.upper()):
+            if key in self._together:
+                path = self._together[key][1].path
+                return self._by_path.get(path, path)
+            if key in self.file_links.to:
+                return key
+        return None
+
+    def point(self, key: str) -> dict[str, Any]:
+        """A file in the map and in its lists: only text, without HTML."""
+
+        found = self._pointing(key)
+        record = found["record"]
+        meaning = (record.meaning or "unknown") if record else "doc"
+        return {"id": key, "title": str(found["title"].striptags())[:200] or key, "kind": found["kind"], "meaning": meaning,
+                "status": found["status"] or self.t("document"), "href": found["href"], "record": record,
+                "count": self.file_links.count[key], "map": self.map_address(key)}
 
     def how(self, pointer: Any) -> Markup:
         """How a source points, in words."""
@@ -508,6 +558,8 @@ class Dashboard:
                 return self._finished(view, asked or {})
             if page_id == OVERVIEW_PAGE and view.has_overview:
                 return self._overview(view, asked or {})
+            if page_id == MAP_PAGE:
+                return self._map(view, asked or {})
             raise NotFoundError(page_id)
         if page.error:
             return 200, self._render("message.html", language, view=view, tab=page.id, title=language("bad_page"),
@@ -557,6 +609,37 @@ class Dashboard:
             "overview.html", t, view=view, tab=OVERVIEW_PAGE, lead=" ".join(said) or None, o=data, numbers=numbers,
             title=t("overview_title", done, what=view.kind_count(data["kind"], live)) if done else t("finished_none"),
             central=[(view._pointing(key), n) for key, n in data["central"]],
+        )
+
+    def _map(self, view: ProjectView, asked: Mapping[str, str]) -> tuple[int, str]:
+        """The map, and the same links in lists. ``at`` is a file, and ``q`` is a search."""
+
+        t, links = view.t, view.file_links
+        search = " ".join(asked.get("q", "")[:MAX_SEARCH].split())
+        wanted = view.file_of(search or asked.get("at", ""))
+        matches = [] if wanted else matching(((f, plain(f"{f} {view.point(f)['title']}")) for f in links.files), plain(search).split())
+        if len(matches) == 1:
+            wanted = matches[0]
+        chosen = links.choose([wanted] if wanted else matches)
+        points = [view.point(f) for f in chosen]
+        lines, left_out = links.lines(chosen)
+        work = work_type(view.reader)
+        kinds = sorted({p["kind"] for p in points}, key=lambda k: (k == "", k != work, k))
+        shape = shapes(kinds, work)
+        meanings = [m for m in (*MEANINGS, "unknown") if any(p["meaning"] == m for p in points)]
+        drawn = {
+            "points": [[p["id"], p["title"], kinds.index(p["kind"]), p["meaning"], p["status"], p["href"], p["count"], int(p["id"] in links.lists)] for p in points],
+            "lines": lines, "shapes": [shape[k] for k in kinds], "at": wanted, "found": len(matches), "part": len(chosen) < len(links.files),
+            "words": {k: t(f"map_{k}") for k in ("in_view", "in_view_help", "to", "of", "open", "clear", "around", "more", "none", "tip", "matches", "hidden", "links")},
+        }
+        about = None
+        if wanted:
+            about = {**view.point(wanted), "to": links.to[wanted], "of": links.of[wanted]}
+        return 200, self._render(
+            "map.html", t, view=view, tab=MAP_PAGE, title=t("map_title"), lead=t("map_lead"), total=len(links.files), points=points,
+            kinds=[(n, view.kind_name(k), shape[k]) for n, k in enumerate(kinds)], meanings=meanings, shape=shape, search=search,
+            about=about, matches=matches, drawn_part=drawn["part"], wrong=bool(search and not wanted and not matches), left_out=left_out,
+            most=sorted(points, key=lambda p: -p["count"]), drawn=json.dumps(drawn, ensure_ascii=False, separators=(",", ":")),
         )
 
     def _finished(self, view: ProjectView, asked: Mapping[str, str]) -> tuple[int, str]:

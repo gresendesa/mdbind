@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block head %}<script src="/_dashboard/map.js?v={{ version }}" defer></script>{% endblock %}
+{% macro mark(p) %}<svg class="mk {{ p.meaning }}" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ shape[p.kind] }}"/></svg>{% endmacro %}
+{% macro row(p) %}<li>{{ mark(p) }}<div><a href="{{ p.map }}">{{ p.title }}</a><div class="s">{{ p.status }}, {{ p.id }}</div></div></li>{% endmacro %}
+{% macro files(found, left, key) %}
+<ul class="l pt">{% for x in found[:SHOWN.pointers] %}{{ row(view.point(x[0]) if key else x) }}
+{% endfor %}</ul>
+{% if found|length > SHOWN.pointers %}{% set rest = found|length - SHOWN.pointers %}
+<details class="next"><summary>{{ t("points_more", [rest, SHOWN.pointers]|min, left=rest) }}</summary>{{ files(found[SHOWN.pointers:], rest, key) }}</details>{% endif %}
+{% endmacro %}
+{% macro linked(name, found) %}<h3 class="g">{{ name }} <small>{{ found|length }}</small></h3>
+{% if found %}{{ files(found[:SHOWN.list], 0, True) }}{% if found|length > SHOWN.list %}<p class="s">{{ t("showing", SHOWN.list, total=found|length) }}</p>{% endif %}{% else %}<p class="s">{{ t("map_none") }}</p>{% endif %}{% endmacro %}
+{% block main %}
+<section>
+{% if points|length < 2 %}<div class="info"><p>{{ t("nothing") }}</p></div>{% else %}
+<form class="find one" method="get" role="search">
+<label>{{ t("map_find") }}<input type="search" name="q" value="{{ search }}" maxlength="200" placeholder="{{ t("search_hint") }}" autocomplete="off"></label>
+<button>{{ t("apply") }}</button>
+</form>
+<p class="s" role="status" id="map-said">{% if wrong %}{{ t("map_wrong", search=search) }}{% endif %}</p>
+<div class="chips" role="group" aria-label="{{ t("map_filters") }}" hidden>
+{% for n, name, d in kinds %}<button type="button" data-f="k{{ n }}" aria-pressed="true"><svg class="mk" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ d }}"/></svg>{{ name }}</button>
+{% endfor %}
+{% for m in meanings %}<button type="button" data-f="{{ m }}" aria-pressed="true"><i class="k {{ m }}"></i><span class="cap">{{ t("p_" ~ m, 2) if m == "done" else t("p_" ~ m) }}</span></button>
+{% endfor %}
+<button type="button" data-f="text" aria-pressed="false">{{ t("map_texts") }}</button>
+<button type="button" data-f="lists" aria-pressed="false">{{ t("map_lists") }}</button>
+</div>
+{% if drawn_part %}<p class="info part">{{ t("map_part_at" if about or matches else "map_part", points|length, total=total) }}{% if about or matches %} <a href="?">{{ t("map_part_all") }}</a>{% endif %}</p>{% endif %}
+{% if left_out %}<p class="s">{{ t("map_lines", left_out) }}</p>{% endif %}
+<div class="map" data-map="{{ drawn }}">
+<div class="stage" hidden><canvas tabindex="0" role="img" aria-label="{{ t("map_label") }}"></canvas>
+<div class="zoom"><button type="button" data-z="in" aria-label="{{ t("map_closer") }}" title="{{ t("map_closer") }}">+</button><button type="button" data-z="out" aria-label="{{ t("map_farther") }}" title="{{ t("map_farther") }}">–</button><button type="button" data-z="all" aria-label="{{ t("map_whole") }}" title="{{ t("map_whole") }}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 7V2h5M11 2h5v5M16 11v5h-5M7 16H2v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
+<div class="tip" hidden></div><div class="chosen" hidden></div></div>
+<div class="side" id="side">
+{% if about %}<h2>{{ about.title }}</h2><p class="s">{{ about.status }}, {{ about.id }}</p>
+<p><a href="{{ about.href }}">{{ t("map_open") }}</a></p>
+{{ linked(t("map_to"), about.to) }}
+{{ linked(t("map_of"), about.of) }}
+{% elif matches %}<h2>{{ t("map_matches") }} <small>{{ matches|length }}</small></h2>
+{% set found = points|selectattr("id", "in", matches)|list %}{{ files(found[:SHOWN.list], 0, False) }}
+{% if matches|length > SHOWN.list %}<p class="s">{{ t("showing", SHOWN.list, total=matches|length) }}</p>{% endif %}
+{% else %}<h2>{{ t("map_in_view") }} <small>{{ points|length }}</small></h2><p class="s">{{ t("map_in_view_help") }}</p>
+{{ files(most[:SHOWN.list], 0, False) }}
+{% if most|length > SHOWN.list %}<p class="s">{{ t("showing", SHOWN.list, total=most|length) }}</p>{% endif %}{% endif %}
+</div></div>{% endif %}
+</section>
+{% endblock %}
