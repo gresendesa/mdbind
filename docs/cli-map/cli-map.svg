@@ -26,14 +26,15 @@
 <path d="M720 883 C697.5 883 697.5 1049 675 1049" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 1049 C447.5 1049 447.5 1023 430 1023" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 1049 C447.5 1049 447.5 1075 430 1075" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M720 883 C697.5 883 697.5 1197 675 1197" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M465 1197 C447.5 1197 447.5 1145 430 1145" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M465 1197 C447.5 1197 447.5 1197 430 1197" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M465 1197 C447.5 1197 447.5 1249 430 1249" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M720 883 C697.5 883 697.5 1371 675 1371" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M465 1371 C447.5 1371 447.5 1319 430 1319" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M465 1371 C447.5 1371 447.5 1371 430 1371" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M465 1371 C447.5 1371 447.5 1423 430 1423" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M720 883 C697.5 883 697.5 1223 675 1223" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 1223 C447.5 1223 447.5 1145 430 1145" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 1223 C447.5 1223 447.5 1197 430 1197" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 1223 C447.5 1223 447.5 1249 430 1249" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 1223 C447.5 1223 447.5 1301 430 1301" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M720 883 C697.5 883 697.5 1423 675 1423" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 1423 C447.5 1423 447.5 1371 430 1371" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 1423 C447.5 1423 447.5 1423 430 1423" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M465 1423 C447.5 1423 447.5 1475 430 1475" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1005 883 C1052.5 883 1052.5 893 1100 893" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1290 893 C1312.5 893 1312.5 189 1335 189" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 189 C1562.5 189 1562.5 163 1580 163" fill="none" stroke="#b8c2cc" stroke-width="2"/>
@@ -152,8 +153,8 @@
 <text x="42" y="1071" font-size="14" fill="#b3541e" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb metadata unset</text>
 <text x="418" y="1070" font-size="10.5" fill="#b3541e" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes files</text>
 <text x="42" y="1089" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Removes one field</text>
-<rect x="465" y="1178" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
-<text x="570" y="1202" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Start a memory</text>
+<rect x="465" y="1204" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
+<text x="570" y="1228" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Start a memory</text>
 <rect x="30" y="1122" width="400" height="46" rx="8" fill="#ffffff" stroke="#b3541e" stroke-width="1.5"/>
 <text x="42" y="1141" font-size="14" fill="#b3541e" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb init</text>
 <text x="418" y="1140" font-size="10.5" fill="#b3541e" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes files</text>
@@ -166,20 +167,24 @@
 <text x="42" y="1245" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb validate-template</text>
 <text x="418" y="1244" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
 <text x="42" y="1263" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Checks the rules that a template must follow</text>
-<rect x="465" y="1352" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
-<text x="570" y="1376" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Guide AI agents</text>
-<rect x="30" y="1296" width="400" height="46" rx="8" fill="#ffffff" stroke="#b3541e" stroke-width="1.5"/>
-<text x="42" y="1315" font-size="14" fill="#b3541e" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb session-hook inject</text>
-<text x="418" y="1314" font-size="10.5" fill="#b3541e" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes files</text>
-<text x="42" y="1333" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Adds the memory rules to AGENTS.md and similar</text>
+<rect x="30" y="1278" width="400" height="46" rx="8" fill="#ffffff" stroke="#b3541e" stroke-width="1.5"/>
+<text x="42" y="1297" font-size="14" fill="#b3541e" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb laws</text>
+<text x="418" y="1296" font-size="10.5" fill="#b3541e" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes files</text>
+<text x="42" y="1315" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Gives a memory the laws of its template (--code)</text>
+<rect x="465" y="1404" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
+<text x="570" y="1428" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Guide AI agents</text>
 <rect x="30" y="1348" width="400" height="46" rx="8" fill="#ffffff" stroke="#b3541e" stroke-width="1.5"/>
-<text x="42" y="1367" font-size="14" fill="#b3541e" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb session-hook remove</text>
+<text x="42" y="1367" font-size="14" fill="#b3541e" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb session-hook inject</text>
 <text x="418" y="1366" font-size="10.5" fill="#b3541e" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes files</text>
-<text x="42" y="1385" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Takes those rules out</text>
-<rect x="30" y="1400" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
-<text x="42" y="1419" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb check-session-hook</text>
-<text x="418" y="1418" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
-<text x="42" y="1437" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Confirms that the rules are in place</text>
+<text x="42" y="1385" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Adds the memory rules to AGENTS.md and similar</text>
+<rect x="30" y="1400" width="400" height="46" rx="8" fill="#ffffff" stroke="#b3541e" stroke-width="1.5"/>
+<text x="42" y="1419" font-size="14" fill="#b3541e" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb session-hook remove</text>
+<text x="418" y="1418" font-size="10.5" fill="#b3541e" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes files</text>
+<text x="42" y="1437" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Takes those rules out</text>
+<rect x="30" y="1452" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="42" y="1471" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb check-session-hook</text>
+<text x="418" y="1470" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="42" y="1489" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Confirms that the rules are in place</text>
 <rect x="1100" y="861" width="190" height="64" rx="12" fill="#1f2933" stroke="#1f2933" stroke-width="1.5"/>
 <text x="1195" y="889" font-size="17" fill="#ffffff" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Memory Server</text>
 <text x="1195" y="909" font-size="10.5" fill="#dde3e9" font-weight="400" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Shared memory</text>
@@ -308,7 +313,7 @@
 <circle cx="1005" cy="883" r="52" fill="#1f2933"/>
 <text x="1005" y="892" font-size="27" fill="#ffffff" font-weight="700" text-anchor="middle" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb</text>
 <text x="30" y="48" font-size="27" fill="#1f2933" font-weight="700" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">The mdb command line</text>
-<text x="30" y="76" font-size="15" fill="#52606d" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">50 commands, two worlds</text>
+<text x="30" y="76" font-size="15" fill="#52606d" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">51 commands, two worlds</text>
 <rect x="1335" y="34" width="16" height="16" rx="4" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
 <text x="1359" y="47" font-size="13" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
 <rect x="1431" y="34" width="16" height="16" rx="4" fill="#ffffff" stroke="#b3541e" stroke-width="1.5"/>

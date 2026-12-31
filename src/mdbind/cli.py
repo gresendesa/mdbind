@@ -2536,6 +2536,128 @@ def file_apply(
     _change_files(changes, base, message, approved_by, json_output)
 
 
+def _local_laws(root: Path, template: Optional[str], answers: dict, code: Optional[str], approved_by: Optional[str]) -> dict:
+    """The laws for a memory in a local folder; with ``code``, they are written."""
+
+    from datetime import date
+
+    import yaml
+
+    from mdbind.platform.laws import BUILT_IN, built_in_named, origin_name, propose
+    from mdbind.platform.schema import InvalidRequest, validate_parameters
+    from mdbind.template_packages import TemplatePackageError, open_template
+
+    root = root.resolve()
+    if not (root / "CONSTITUTION.md").is_file():
+        raise InvalidRequest(f"{root} has no CONSTITUTION.md: give the folder of the memory in --root")
+    names = ["CONSTITUTION.md", ".mdb/memory.yaml", ".mdb/dashboard/adapter.yaml"]
+    names += [p.relative_to(root).as_posix() for p in sorted((root / "laws").rglob("*")) if p.is_file()]
+    files = {name: (root / name).read_bytes() for name in names if (root / name).is_file()}
+    given = {"project": "local", **answers}
+    validate_parameters("laws.preview", given)
+    if template is None:
+        template = built_in_named(origin_name(files))
+        for folder in (root, root.parent):  # 'mdb init' writes the name of the package beside the memory, or in it
+            try:
+                config = yaml.safe_load((folder / ".mdb" / "config.yaml").read_text(encoding="utf-8"))
+                template = template or built_in_named(str(config["templates"]["package"]))
+            except (OSError, ValueError, KeyError, TypeError, yaml.YAMLError):
+                continue
+    if template is None:
+        raise InvalidRequest("the memory does not say which template it came from: give --template")
+    source = BUILT_IN / template if (BUILT_IN / template / "manifest.yaml").is_file() else Path(template)
+    if not source.exists():
+        raise InvalidRequest(f"unknown template: {template}")
+    try:
+        with open_template(source) as (_folder, package):
+            proposal = propose(files, package, template=template, today=date.today().isoformat(), **answers)
+    except (TemplatePackageError, OSError) as exc:
+        raise InvalidRequest(f"the template {template} cannot be used: {exc}") from exc
+    if code is None:
+        return proposal.data
+    if proposal.data["problems"]:
+        raise InvalidRequest("; ".join(proposal.data["problems"]))
+    if proposal.data["code"] != code:
+        raise InvalidRequest("these are not the laws that were shown, or the constitution or the day changed: run it without --code, and show the text again")
+    for name, content in sorted(proposal.files.items(), key=lambda f: f[0] == "CONSTITUTION.md"):  # the list last, when its links exist
+        (root / name).parent.mkdir(exist_ok=True)
+        (root / name).write_bytes(content)
+    return {"files": sorted(proposal.files), "listed": proposal.data["listed"], "approved_by": approved_by}
+
+
+@app.command("laws")
+def adopt_laws(
+    ctx: typer.Context,
+    language: str = typer.Option(..., "--language", help="Official language of the memory ('en' or 'pt_br'), chosen by the person."),
+    root: Optional[Path] = typer.Option(None, "--root", help="Folder of a local memory; default: the configured Memory Server."),
+    template: Optional[str] = typer.Option(None, "--template", "-t", help="Template that brings the laws; default: the one that the memory came from."),
+    source: Optional[Path] = typer.Option(None, "--from", help="YAML or JSON file with the laws that change: law -> all its articles; - for standard input."),
+    without: Optional[list[str]] = typer.Option(None, "--without", help="A law that the person does not want. Can be repeated."),
+    code: Optional[str] = typer.Option(None, "--code", help="Write the laws: the code of the text that the person approved."),
+    approved_by: Optional[str] = typer.Option(None, "--approved-by", help="Who read the text and said yes. Needed with --code."),
+    json_output: bool = typer.Option(False, "--json", help="Output as JSON, with every article and the guide for agents."),
+):
+    """Show the laws that a memory without laws can receive; with --code, write them."""
+
+    import yaml
+
+    from mdbind.platform.schema import InvalidRequest
+
+    if (code is None) != (approved_by is None) or (approved_by is not None and not approved_by.strip()):
+        typer.echo("Error: --code and --approved-by go together: the code of the text, and who approved it.", err=True)
+        raise typer.Exit(code=1)
+    answers: dict = {"language": language}
+    if source is not None:
+        try:
+            answers["laws"] = yaml.safe_load(_read_input(source))
+        except (yaml.YAMLError, ValueError) as exc:
+            typer.echo(f"Error: {source} is not valid JSON or YAML: {exc}", err=True)
+            raise typer.Exit(code=1)
+    if without:
+        answers["without"] = list(without)
+    server = _server_memory(root)
+    if server is None:
+        _require_root(ctx, root)
+        try:
+            data = _local_laws(root, template, answers, code, approved_by)
+        except (InvalidRequest, OSError) as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=1)
+    else:
+        answers |= {"template": template} if template else {}
+        with _server_errors():
+            if code is None:
+                data = server.read("laws.preview", **answers)
+            else:
+                answer = server.client.send(server.remote.project, "laws.adopt", {**answers, "code": code, "approved_by": approved_by})
+                data = {"commit": answer["new_commit"], "files": [str(f) for f in answer["affected_files"]],
+                        "listed": bool(answer["data"]["listed"]), "approved_by": approved_by}
+    if json_output:
+        typer.echo(_json_dumps(data, indent=2))
+        return
+    with _server_errors():
+        if code is not None:
+            typer.echo(f"The laws entered: {len(data['files'])} file(s)" + (f" in commit {data['commit']}" if "commit" in data else ""))
+            for name in data["files"]:
+                typer.echo(f"  - {name}")
+            if not data["listed"]:
+                typer.echo("Warning: the constitution cannot change, so it does not list them.", err=True)
+            return
+        if data["text"]:
+            typer.echo(f"{data['text']}\n---\n")
+        typer.echo(f"Laws of the template {data['template']} (--json has every article):")
+        for one in data["laws"]:
+            typer.echo(f"  - {one['id']}: {one['title']}. {one['about']}" + (" (changed)" if one["changed"] else ""))
+        if data["already"]:
+            typer.echo(f"The constitution already has rules about: {', '.join(data['already'])}. They stay, and prevail.")
+        for problem in data["problems"]:
+            typer.echo(f"Problem: {problem}", err=True)
+        if data["code"]:
+            typer.echo(f"Nothing was written. After the person says yes: the same command with --code {data['code']} --approved-by NAME")
+    if data["problems"]:
+        raise typer.Exit(code=1)
+
+
 # ---------------------------------------------------------------------------
 # Memory Server (B-065): mdb serve, mdb serve token, mdb index
 # Server modules are imported lazily so the 1.x CLI never loads Starlette.

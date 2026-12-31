@@ -86,6 +86,9 @@ Workflow:
    items, sprints, decisions, and lessons, prefer the artifact tools: they give the ID and keep the dates. Link a new
    document from another one, in the same change, so that people find it. When you move or delete a file, change
    the links to it in the same call. Delete only what the person asked for.
+10. A project may have no laws, the written rules of its method: one made before them, or imported. When the person asks
+   for them, or when a rule is missing in your work, say once that the project can receive them. laws_preview has the
+   'conversation'; call laws_adopt only after the person says yes to the text.
 Results are JSON envelopes: check 'ok', then 'data'; on failure 'error.type'.
 """
 
@@ -123,6 +126,15 @@ _GUIDANCE: dict[str, str] = {
         "action 'edit' for a small change. On error.type 'validation_failed', nothing was written: fix what validation.errors says, such as "
         "links to a file that moved, in the same 'changes'. On 'approval_required', it is a law, or the constitution asks for its process: show the "
         "new text to the person, wait for an explicit yes, and never fill 'approved_by' by yourself."
+    ),
+    "laws.preview": (
+        "Use when a project has no folder 'laws' and the person wants the rules of the method written. data.conversation says how to conduct "
+        "it. With data.problems there is no code: change the laws that they name, and preview again. Before the person chooses the "
+        "'language', use that of the conversation only to read."
+    ),
+    "laws.adopt": (
+        "Use only after the person read data.text of the preview and said yes, with the same parameters. On error.type 'preview_required', "
+        "preview again, show the text again, and wait for a new yes. Never fill 'approved_by' by yourself."
     ),
     "artifact.list": "Use to browse artifacts (filter by type, status, owner, priority) at head.",
     "memory.search": "Use to find artifacts by words when the ID is unknown (FTS5 query syntax).",

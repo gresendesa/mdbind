@@ -50,6 +50,7 @@ Version history:
 - 1.9 (SPR-2026-45, additive): the complementary laws of a project (DEC-028). ``laws`` in the answers of ``template.describe``
   and ``project.preview``, and in ``constitution`` of a new project; ``languages`` and ``id_formats``. Two requests of 1.8 have
   another answer: a new project without ``language`` is refused, and a change of a law needs ``approved_by``.
+  New commands ``laws.preview`` and ``laws.adopt``, for a project that exists.
 """
 
 from __future__ import annotations
@@ -582,6 +583,41 @@ _ARTICLES = {
 }
 _LAW_ARTICLES = copy.deepcopy(_ARTICLES)
 del _LAW_ARTICLES["items"]["properties"]["change"]  # a law always changes with an approval
+_LAWS_OF_A_PROJECT = {
+    "project": _COMMON["project"],
+    "language": {"enum": ["en", "pt_br"], "description": "Official language of this memory, chosen by the person: the laws, and the records from "
+                                                        "now on, are written in it."},
+    "template": {**_TEMPLATE, "description": "Template that brings the laws; default: the one that the project came from."},
+    "laws": {"type": "object", "description": "Only the laws that change: law ID -> all its articles, also the equal ones.",
+             "additionalProperties": _LAW_ARTICLES},
+    "without": {"type": "array", "items": {"type": "string"}, "uniqueItems": True, "description": "IDs of the laws that the person does not want."},
+}
+# 1.9: the laws for a project that exists. See mdbind.platform.laws.
+COMMANDS["laws.preview"] = {
+    "mutating": False,
+    "description": "Show the laws that a project without laws could receive from its template, with a code to adopt them. Nothing is written.",
+    "parameters": {
+        "type": "object",
+        "required": ["project", "language"],
+        "additionalProperties": False,
+        "properties": _LAWS_OF_A_PROJECT,
+    },
+}
+COMMANDS["laws.adopt"] = {
+    "mutating": True,
+    "description": "Write the laws of the preview in a project that exists, and list them in its constitution. No rule is removed.",
+    "parameters": {
+        "type": "object",
+        "required": ["project", "language", "code", "approved_by"],
+        "additionalProperties": False,
+        "properties": {
+            **_LAWS_OF_A_PROJECT, **_COMMON,
+            "code": {"type": "string", "minLength": 1, "maxLength": 100, "description": "data.code of the preview."},
+            "approved_by": {"type": "string", "minLength": 1, "maxLength": 200, "pattern": r"\S",
+                            "description": "Name of the person who read the text of the preview and said yes."},
+        },
+    },
+}
 _CLASS = {
     "type": "object",
     "required": ["class", "reason"],

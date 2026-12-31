@@ -21,6 +21,18 @@ Record relevant changes to components, contracts, and flows.
 
 ## Records
 
+### 2026-12-31 - Laws for a project that exists
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2026-45 (T07) / B-099, DEC-028.
+- Change: `platform/laws.py` builds the laws of a template for the files of a memory. `laws.preview` shows them, and `laws.adopt`
+  writes them; `mdb laws` does the same on the server and in a local folder. `constitution.with_laws` adds the list to the end of a
+  constitution, without changing the numbers of its articles.
+- Contract impact: additive, in the command schema 1.9, which is not released yet: two commands, and two MCP tools.
+- Flow impact: nothing is kept between the two steps. The code is a digest of the files to write, so a change of the constitution,
+  of the answers, or of the day asks for a new preview. The adoption is a write as the others: queue, validation, one commit.
+
 ### 2026-12-31 - Laws in the dashboard
 
 - Status: active

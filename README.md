@@ -209,6 +209,7 @@ a command, edit the YAML and run `python docs/cli-map/render.py`.
 | `mdb context-compose <URI>` | Bounded materialization for LLM consumption |
 | `mdb pack <dir>` | Pack template scaffolding into deterministic signed zip package |
 | `mdb init` | Initialize project workspace/memory from signed zip package |
+| `mdb laws` | Show the [laws](docs/constitution.md#a-project-that-exists) that a memory without laws can receive, and write them after an approval |
 | `mdb check-session-hook` | Verify agent session rules hook configuration and display secret canary phrase |
 | `mdb session-hook` | Command group to inject or remove agent session instruction rules hooks |
 | `mdb remote add/show` | Read from a Memory Server instead of local files (preview) |

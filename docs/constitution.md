@@ -172,6 +172,37 @@ folder of the server. The name of the file is the name of the template (lowercas
 `_`), and it cannot replace one of MdBind. The checksum in a package shows damage, not who made it: add only
 packages that you trust.
 
+## A project that exists
+
+A project made before the laws, or imported, works as before. It receives the laws of its template only when its person
+approves them, in two steps:
+
+1. The preview writes nothing. It returns the `text` for the person, the `laws` with their articles, what the constitution
+   says today about the same subjects (`already`), the formats of the IDs in use (`id_formats`), how an agent should
+   conduct the conversation (`conversation`), and a `code`.
+2. After a yes, the adoption writes the laws and their list in one commit, with the same answers, the `code`, and
+   `approved_by`.
+
+| | Preview | Adoption |
+|---|---|---|
+| MCP | `laws_preview` | `laws_adopt` |
+| HTTP, in `/v1/projects/ID/commands/` | `laws.preview` | `laws.adopt` |
+| `mdb`, on the server or with `--root` | `mdb laws --language en` | the same, with `--code` and `--approved-by` |
+
+- `language` is the official language from now on, and is never assumed. Nothing that exists is translated.
+- `laws` has only the laws that change, each with all its articles; `without` has those that the person does not want.
+- No rule is removed. The constitution receives one title at its end, with the next numbers, so every citation stays right.
+  Where it disagrees with a law, the constitution prevails.
+- An immutable constitution does not change: the laws enter, but it does not list them (`listed: false`). The same happens
+  without a `CONSTITUTION.md` on the server.
+- A law must say the formats of the IDs that the memory uses. While they differ, `problems` says where, and there is no `code`.
+- If the constitution, an answer, or the day (UTC on the server) changed, the code is useless (`preview_required`): preview, and show it again.
+- The template is the one that the project came from; when the memory does not say it, give `template`.
+- It works once. A project that has laws changes them, or receives another, with `file.change`.
+
+The files of the older template stay as they are: its instructions may still say "as the constitution says", and the list in the
+constitution leads from there to the laws.
+
 ## Changing it on the server
 
 `file.change` and `mdb file` change `CONSTITUTION.md` like any other file, but follow its own rules, in the

@@ -620,6 +620,49 @@ def _laws_title(contract: Contract, title: int, number: int, stability: str | No
             *_numbered(article, "constitution", "###", number, _change({}, stability), lang)]
 
 
+def _fields(text: str) -> dict[str, Any]:
+    """The first metadata of a text; empty when it has none that can be read."""
+
+    found = re.search(r"^```yaml\n(.*?)^```", text, re.M | re.S)
+    try:
+        fields = yaml.safe_load(found[1]) if found else None
+    except (yaml.YAMLError, ValueError, RecursionError):
+        fields = None
+    return fields if isinstance(fields, dict) else {}
+
+
+def head_of(text: str) -> dict[str, Any]:
+    """The metadata of a constitution; empty for one written by hand, without them."""
+
+    fields = _fields(text)
+    return fields if fields.get("section") == "constitution" else {}
+
+
+def defined(text: str, subjects: set[str]) -> list[str]:
+    """The titles of a constitution that define one of ``subjects``, such as ``done``, whole."""
+
+    return [part for part in re.split(r"^(?=## )", text, flags=re.M)[1:] if str(_fields(part).get("defines")) in subjects]
+
+
+def with_laws(text: str, contract: Contract, *, lang: str, today: str) -> tuple[str, str]:
+    """``(the constitution with the list of the laws, the new title)``, for a constitution that exists.
+
+    The title goes to the end, with the next numbers: nothing that exists changes, so that every citation stays right.
+    """
+
+    def last(pattern: str) -> int:
+        return max((int(n) for n in re.findall(pattern, text, re.M)), default=0)
+
+    title = last(r"^section: ['\"]?constitution\.title-(\d{1,6})") + 1
+    number = max(last(r"^section: ['\"]?constitution\.art-(\d{1,6})"), last(r"^#+ +Art(?:\.|igo|icle) *(\d{1,6})")) + 1
+    head = head_of(text)
+    stability = head.get("stability") if head.get("stability") in _CHANGE else None
+    added = "\n\n".join(_laws_title(contract, title, number, stability, lang)) + "\n"
+    if "last_updated" in head:
+        text = re.sub(r"^last_updated: .*$", f"last_updated: '{today}'", text, count=1, flags=re.M)
+    return f"{text.rstrip()}\n\n{added}", added
+
+
 def _change(article: Mapping[str, Any], stability: str | None) -> str | None:
     return (article.get("change") or _CHANGE[stability]) if stability else None
 
@@ -748,11 +791,7 @@ def _split(text: str) -> tuple[dict[str, Any], str, dict[str, list[tuple[str, st
             continue
         inside = 0
         found = re.search(r"^```yaml\n(.*?)^```", block, re.M | re.S)
-        try:
-            fields = yaml.safe_load(found[1]) if found else None
-        except (yaml.YAMLError, ValueError, RecursionError):
-            fields = None
-        fields = fields if isinstance(fields, dict) else {}
+        fields = _fields(block)
         name = str(fields.get("section", ""))
         if name == "constitution" and not head:
             head = fields

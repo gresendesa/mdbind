@@ -271,6 +271,8 @@ Initializes a new directory using a signed template `.zip` package from a local 
 * **Interactive and Non-Interactive:** Supports interactive CLI prompt resolution, or non-interactive mode via `--context <file>` or `--var key=value` arguments.
 * **Flags:** `--checksum <hash>` (mandatory for remote templates, optional for local ones), `--no-cache` to force refetching remote templates.
 
+* **Memories that exist:** `mdb laws` gives a memory without laws those of its template, in two steps: without `--code` it only shows them; with `--code` and `--approved-by` it writes what was shown. See `docs/constitution.md`.
+
 ### 8.7. `mdb check-session-hook` (Agent Session Awareness Check)
 
 Validates the setup and active state of agent session rules hooks and retrieves the secret verification phrase.

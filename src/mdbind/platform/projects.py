@@ -36,6 +36,7 @@ from mdbind.templates import TemplateRenderError
 from .auth import CREATE_ROLE, Caller
 from .commands import CommandError, CommandResult, ValidationReport
 from .git import Signature
+from .laws import BUILT_IN
 from .schema import SERVER_COMMANDS, InvalidRequest, validate_parameters
 from .store import LAYOUT_PATH, MAIN_REF, MemoryStore, ProjectExistsError
 
@@ -43,7 +44,6 @@ _log = logging.getLogger(__name__)
 
 TEMPLATES_DIR = "templates"  # under the data folder, for the packages of the administrator
 CONTENT_TRAILER = "Mdb-Content"
-_BUILT_IN = Path(__file__).resolve().parents[1] / "templates"
 _NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,62}")
 # Variables that come from other parameters, or from the server; never a question for the person.
 _FIXED = ("project_name", "owner", "lang", "language", "memory_root", "template_profile", "created_at", "updated_at", "on_server")
@@ -83,6 +83,15 @@ Talk with the person in their language and in plain words. Only they decide the 
    is not a yes. Never answer for the person: if nobody can answer now, stop before creating.
 11. Then tell the person that the project exists, the address in data.dashboard if there is one, and what the first
    piece of work may be. Neither the questions nor the conversation are kept."""
+
+
+def template_sources(store: MemoryStore) -> dict[str, Path]:
+    """Templates by name. A package never takes the name of a template of MdBind."""
+
+    own = store.data_dir / TEMPLATES_DIR
+    found = {p.stem: p for p in sorted(own.glob("*.zip")) if p.is_file() and _NAME.fullmatch(p.stem)} if own.is_dir() else {}
+    found.update({p.name: p for p in sorted(BUILT_IN.iterdir()) if (p / "manifest.yaml").is_file()})
+    return dict(sorted(found.items()))
 
 
 class _Refused(Exception):
@@ -135,12 +144,7 @@ class ProjectCreator:
     # -- templates ------------------------------------------------------------------------------
 
     def _sources(self) -> dict[str, Path]:
-        """Templates by name. A package never takes the name of a template of MdBind."""
-
-        own = self.store.data_dir / TEMPLATES_DIR
-        found = {p.stem: p for p in sorted(own.glob("*.zip")) if p.is_file() and _NAME.fullmatch(p.stem)} if own.is_dir() else {}
-        found.update({p.name: p for p in sorted(_BUILT_IN.iterdir()) if (p / "manifest.yaml").is_file()})
-        return dict(sorted(found.items()))
+        return template_sources(self.store)
 
     def _source(self, name: str) -> Path:
         source = self._sources().get(name)

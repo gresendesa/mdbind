@@ -35,8 +35,10 @@ from typing import Any, Callable, Mapping
 
 import yaml
 
+from mdbind.law_agreement import LAWS_FOLDER
 from mdbind.metadata import MetadataError, read_metadata_text, rewrite_metadata_text
 from mdbind.parser import ParseError
+from mdbind.template_packages import TemplatePackageError, open_template
 
 from .commands import (
     CommandError,
@@ -45,6 +47,7 @@ from .commands import (
     SectionConflict,
     ValidationReport,
 )
+from .dashboard_adapter import CONSTITUTION_PATH
 from .git import (
     CommitMutation,
     GitRepository,
@@ -64,9 +67,11 @@ from .identity import (
     check_id_format,
     is_artifact_id,
 )
+from .laws import Proposal, built_in_named, origin_name, propose
 from .markdown_doc import append_to_section, replace_section, section_map, split_sections
 from .parsed_files import ParsedFileCache
 from .projection_sqlite import ProjectionQueryError, ProjectionRegistry
+from .projects import template_sources
 from .remote import sync_status
 from .request_ids import DIGEST_TRAILER, REQUEST_TRAILER, RequestIndex, request_digest
 from .file_changes import ApprovalRequired, FilesChanged, apply_changes
@@ -87,6 +92,10 @@ class _Conflict(Exception):
     def __init__(self, conflicts: list[SectionConflict]) -> None:
         super().__init__("conflict")
         self.conflicts = conflicts
+
+
+class _NotShown(Exception):
+    """The laws to write are not those of the preview."""
 
 
 MAX_FILE_CHARS = 100_000  # of one answer of file.get; the rest comes with another first_line
@@ -210,6 +219,8 @@ class MemoryCommandService:
             return self._read_graph(request, repo, params)
         if request.name in ("file.list", "file.get"):
             return self._read_files(request, repo, params)
+        if request.name == "laws.preview":
+            return self._preview_laws(request, repo, params)
         if not COMMANDS[request.name]["mutating"]:
             return self._read(request, repo, params)
         if request.author is None:
@@ -445,6 +456,7 @@ class MemoryCommandService:
             "artifact.transition": self._plan_transition,
             "artifact.record_execution": self._plan_record_execution,
             "file.change": self._plan_files,
+            "laws.adopt": self._plan_laws,
         }
         build = builders[request.name]
         request_id = params.get("request_id")
@@ -459,6 +471,8 @@ class MemoryCommandService:
                 plan = build(repo, head, params, request.author)
             except ApprovalRequired as exc:
                 return self._failure(request, project, "approval_required", str(exc), attempts=attempt, previous=head)
+            except _NotShown as exc:
+                return self._failure(request, project, "preview_required", str(exc), attempts=attempt, previous=head)
             except (_Conflict, FilesChanged) as exc:
                 return self._failure(
                     request, project, "conflict",
@@ -551,6 +565,9 @@ class MemoryCommandService:
             _, before = self._load(repo, parent, artifact_id)
             data["previous_status"] = read_metadata_text(before, artifact_id).get("status")
             data["status"] = params["status"]
+        elif request.name == "laws.adopt":
+            paths = repo.changed_paths(parent, done.commit_sha)
+            data |= {"laws": sorted(p[len(LAWS_FOLDER):-3] for p in paths if p.startswith(LAWS_FOLDER)), "listed": CONSTITUTION_PATH in paths}
         return CommandResult(
             command=request.name,
             identities=(self._identity(project, artifact_id),) if artifact_id else (),
@@ -782,6 +799,57 @@ class MemoryCommandService:
         said = " ".join(params.get("message", "").split())
         message = said or f"change {paths[0]}" + (f" and {len(paths) - 1} more" if len(paths) > 1 else "")
         return _Plan(files, None, f"memory: {message}", trailers={"Mdb-Approved-By": who} if approved else {})
+
+    # -- the laws of a project that exists (B-099) ------------------------------------
+
+    def _propose_laws(self, repo: GitRepository, commit: str, params: dict) -> Proposal:
+        files, sources = read_tree(repo, commit), template_sources(self.store)
+        name = params.get("template") or self._template_of(repo, commit, files)
+        if name is None:
+            raise InvalidRequest("the memory does not say which template it came from: give 'template', a name of template.list")
+        if name not in sources:
+            raise InvalidRequest(f"unknown template: {name}; there are: {', '.join(sources)}")
+        try:
+            with open_template(sources[name]) as (_root, package):
+                return propose(files, package, template=name, language=params["language"], today=self._today(),
+                               laws=params.get("laws"), without=params.get("without") or ())
+        except (TemplatePackageError, OSError) as exc:
+            raise InvalidRequest(f"the template {name} cannot be used: {exc}") from exc
+
+    @staticmethod
+    def _template_of(repo: GitRepository, commit: str, files: Mapping[str, bytes]) -> str | None:
+        """The template that created the project, or the one whose dashboard an import brought."""
+
+        first = repo.history(commit)[-1]
+        created = first.trailers.get("Mdb-Template", "").partition("@")[0]
+        return created or built_in_named(origin_name(files))
+
+    def _preview_laws(self, request: CommandRequest, repo: GitRepository, params: dict) -> CommandResult:
+        project = params["project"]
+        commit = repo.resolve_commit(MAIN_REF)
+        try:
+            proposal = self._propose_laws(repo, commit, params)
+        except InvalidRequest as exc:
+            return self._failure(request, project, "invalid_request", str(exc))
+        errors, _all = self.validator.check(repo, commit, {**read_tree(repo, commit), **proposal.files})
+        problems = proposal.data["problems"] + [e for e in errors if not e.startswith("[unreachable_file]")][:50]
+        return CommandResult(
+            command=request.name, identities=(), affected_files=(), previous_commit=None, new_commit=None,
+            validation=ValidationReport(valid=True), project=project, attempts=1,
+            data={"commit": commit, **proposal.data, "problems": problems, "code": None if problems else proposal.data["code"]},
+        )
+
+    def _plan_laws(self, repo, head, params, author) -> _Plan:
+        proposal = self._propose_laws(repo, head, params)
+        if proposal.data["problems"]:
+            raise InvalidRequest("; ".join(proposal.data["problems"]))
+        if proposal.data["code"] != params["code"]:
+            raise _NotShown("these are not the laws that were shown, or the constitution or the day changed since then: call laws.preview "
+                            "again, show the text to the person, and use the new code")
+        who = " ".join(params["approved_by"].split())
+        return _Plan(dict(proposal.files), None, "memory: adopt the laws of the project",
+                     data={"laws": sorted(w["id"] for w in proposal.data["laws"]), "listed": proposal.data["listed"]},
+                     trailers={"Mdb-Approved-By": who})
 
     # -- helpers --------------------------------------------------------------------
 

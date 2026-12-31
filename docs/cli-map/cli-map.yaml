@@ -13,7 +13,7 @@
 # --help exists everywhere and is not listed.
 
 title: mdb
-subtitle: 50 commands, two worlds
+subtitle: 51 commands, two worlds
 concepts:
   - "Section: a heading with a YAML block. Its address is file.md#id."
   - "Links between sections: @ref (mentions) and @include (embeds)."
@@ -61,6 +61,7 @@ areas:
           - {command: init, does: "Creates a memory from a template", effect: writes-files, needs: [], options: [--template, --root, --force, --memory-root, --profile, --context, --var, --checksum, --no-cache, --hook-placement, --hook-secret, --lang, --constitution]}
           - {command: pack, does: "Turns a folder into a template (.zip)", effect: writes-files, needs: [DIRECTORY, --output], options: [--force]}
           - {command: validate-template, does: "Checks the rules that a template must follow", effect: reads, needs: [], options: [--root, --json]}
+          - {command: laws, does: "Gives a memory the laws of its template (--code)", effect: writes-files, needs: [--language], options: [--root, --template, --from, --without, --code, --approved-by, --json]}
       - name: Guide AI agents
         commands:
           - {command: session-hook inject, does: "Adds the memory rules to AGENTS.md and similar", effect: writes-files, needs: [], options: [--root, --file, --placement, --secret]}

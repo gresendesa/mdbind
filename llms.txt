@@ -273,6 +273,16 @@ mdb init -t scrum_template.zip -r my_new_project/ --var project_name="My New App
 mdb init -t https://example.com/scrum.zip --checksum sha256:d8f2a...f7c22 -r my_new_project/ --var project_name="My New App"
 ```
 
+### mdb laws
+
+Gives a memory made before the laws, local or on a server, the laws of its template. Without `--code` it writes nothing: show the text to the person. `--json` has every article and a guide for the conversation. Write only after an explicit yes. It removes no rule.
+
+```
+mdb laws --root scrum/ --language en --json
+mdb laws --root scrum/ --language en --from changed-laws.yaml --without sessions
+mdb laws --root scrum/ --language en --from changed-laws.yaml --without sessions --code <code> --approved-by "Ana"
+```
+
 ### mdb check-session-hook
 
 Verifies that the agent instruction files (e.g. `AGENTS.md` and `.github/copilot-instructions.md`) contain the required MdBind hooks and displays the secret 5-word verification phrase. Returns exit code 0 if all active hooks are valid; exit code 1 if any hook is missing or invalid.
