@@ -275,3 +275,53 @@ def test_an_adapter_that_is_not_valid_leaves_the_documents(site, raw):
     assert site.client.get("/p/lab", headers=EN).status_code == 200
     assert "Trial" not in site.text("/p/lab/constitution", EN)
     assert site.client.get("/").status_code == 200 and time.monotonic() - start < 5
+
+
+# -- pages of SPR-2026-44 --------------------------------------------------------------------------
+
+
+def test_metadata_is_the_same_without_reading_the_inside_of_paragraphs():
+    from markdown_it import MarkdownIt
+
+    from mdbind import metadata
+
+    pieces = ["# A\n", "## B `x`\n", "Title\n===\n", "> # q\n", "```yaml\nsection: a\n```\n", "~~~yaml\nsection: b\n~~~\n", "    ```yaml\n",
+              "- x\n  ```yaml\n  section: a\n  ```\n", "[r]: http://x\n", "[r]: <\n", "```yaml\n", "```\n", "<div>\n", "\n", "**b\n", "| a |\n|---|\n", "#\n", "`\n"]
+    chance, found = random.Random(3), 0
+
+    def read(text):
+        try:
+            return metadata._find_metadata_block(text, "a")
+        except (metadata.MetadataError, metadata.ParseError) as exc:
+            return type(exc), str(exc)
+
+    quick = metadata._BLOCKS
+    for _ in range(1500):
+        text = "".join(chance.choices(pieces, k=chance.randint(1, 12)))
+        try:
+            metadata._BLOCKS = MarkdownIt()
+            whole = read(text)
+        finally:
+            metadata._BLOCKS = quick
+        assert read(text) == whole, text
+        found += not isinstance(whole, tuple)
+    assert found > 50
+
+
+@pytest.mark.parametrize("name", ["everything cites everything", "ids", "links", "cycle", "decisions", "names"])
+def test_memories_made_to_be_slow_or_strange_in_the_new_pages(site, name):
+    site.template("default")
+    every = " ".join(f"B-{n:03d}" for n in range(1, 151))
+    item = lambda n, meta="", body="": f"# B-{n:03d} - T\n\n```yaml\nsection: B-{n:03d}\nstatus: todo\n{meta}\n```\n\n{body}\n".encode()  # noqa: E731
+    files = {
+        "everything cites everything": {f"backlog/B-{n:03d}.md": item(n, body=every) for n in range(1, 151)},
+        "ids": {"docs/x.md": b"# x\n\n" + b"B-001 " * 150_000}, "links": {"docs/x.md": b"# x\n\n" + b"[a](../backlog/B-001.md) " * 40_000},
+        "cycle": {f"backlog/B-{n:03d}.md": item(n, f"dependencies: [B-{n % 90 + 1:03d}]") for n in range(1, 91)},
+        "decisions": {"decisions.md": b"# D\n\n" + b"".join(b"- ID: DEC-%04d\n- Decision: x DEC-%04d B-001\n\n" % (n, n // 2) for n in range(1500))},
+        "names": {"docs/__proto__.md": b"# {title} {n}\nB-001\n", 'docs/a"b<c>&#.md': b"\xff\xfe B-001\n", "docs/%2e%2e%2f.md": b"# p\n"},
+    }[name]
+    site.commit("default", {"backlog/B-001.md": item(1), **files})
+    for page in ("overview", "finished", "map", "map?at=B-001", "map?q=B", "item/B-001", "decisions"):
+        start = time.monotonic()
+        assert site.client.get(f"/p/default/{page}", headers=EN).status_code == 200, page
+        assert time.monotonic() - start < 10, page

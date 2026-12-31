@@ -273,14 +273,16 @@ def test_hostile_text_is_only_text(site):
         "evil.md": ("# T\n\n" + HOSTILE).encode(),
     })
     paths = ["/", *(f"/p/kanban/{p}" for p in PAGES["kanban"]), "/p/kanban/constitution", "/p/kanban/documents",
-             "/p/kanban/item/C-001", "/p/kanban/item/C-002", "/p/kanban/doc/evil.md"]
+             "/p/kanban/item/C-001", "/p/kanban/item/C-002", "/p/kanban/doc/evil.md", "/p/kanban/overview", "/p/kanban/finished",
+             "/p/kanban/finished?q=%22%3E%3Cscript%3E", "/p/kanban/map", "/p/kanban/map?at=C-001", "/p/kanban/map?q=%22%3E%3Cimg%20src=x%3E"]
     for path in paths:
         answer = site.client.get(path)
         assert answer.status_code == 200, path
         tags = Tags(answer.text).found
         assert [a for t, a in tags if t == "script"] == [a for t, a in tags if t == "script" and a.get("src", "").startswith("/_dashboard/")]
-        assert sum(t == "script" for t, _ in tags) == 1, path
-        assert not {t for t, _ in tags} & {"img", "iframe", "object", "embed", "form", "style", "base"}, path
+        assert sum(t == "script" for t, _ in tags) == 1 + ("/map" in path), path
+        assert not {t for t, _ in tags} & {"img", "iframe", "object", "embed", "style", "base"}, path
+        assert not [a for t, a in tags if t == "form" and (a.get("method") != "get" or "action" in a)], path
         for tag, attributes in tags:
             assert not [n for n in attributes if n.startswith("on") or n == "style"], (path, tag, attributes)
             href = attributes.get("href")

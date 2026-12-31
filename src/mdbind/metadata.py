@@ -185,9 +185,12 @@ def _rewrite_metadata_file(file_path: str | Path, section_id: str, mutator) -> d
     return metadata
 
 
+# Finds headings and fences. What is inside a paragraph, such as links, is not read: it takes most of the time.
+_BLOCKS = MarkdownIt().disable(["inline", "text_join"])
+
+
 def _find_metadata_block(text: str, section_id: str) -> MetadataBlock:
-    md = MarkdownIt()
-    tokens = md.parse(text)
+    tokens = _BLOCKS.parse(text)
     raws = _discover_sections(tokens)
 
     for raw in raws:

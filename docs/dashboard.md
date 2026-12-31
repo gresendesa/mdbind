@@ -20,8 +20,20 @@ when the server restarts. A removed member or a revoked token loses access in th
 
 ## What it shows
 
-Every project has its **constitution**, whole, and its **documents**. The other pages belong to the
-template of the project:
+Every project has these pages:
+
+| Page | What it answers |
+| --- | --- |
+| Overview | How much is finished, what is missing, what can start now, and what unlocks more work |
+| Constitution | The rules of the project, whole |
+| Finished | What ended and what left the plan, with search, type, and month |
+| Map | How the files are linked |
+| Documents | The other texts of the memory |
+
+"Overview" and "Finished" need the statuses that the template describes. A project without a template does not
+have them. "Overview" also shows priority, risk, and dependencies when the template uses them; Kanban does not.
+
+The other pages belong to the template of the project:
 
 | Template | Pages |
 | --- | --- |
@@ -30,6 +42,25 @@ template of the project:
 
 The pages are in English or Portuguese, by the language of the browser or by the link at the top.
 They update by themselves, work on a phone, and work without JavaScript.
+
+### What points here
+
+The page of each record and document, and each decision and lesson, lists what points to it: first the ones that name it
+in a field, such as "Depends on", then the ones with a link, and then the ones that cite its ID in the text. It
+shows 10, and the others on demand. Lists that cite almost everything, such as `backlog.md`, come apart, at the end.
+
+### Map of the files
+
+Each point is a file. The shape is its type, the color is its status, and the size is how many files point to it.
+
+- **Move and zoom:** drag, and use the wheel, two fingers, or the buttons. With the keyboard, choose the map with Tab;
+  then use the arrows, `+`, `-`, and `0` to see everything. `Esc` clears the choice.
+- **Find a file:** search by title or ID. A decision or lesson leads to the file where it is.
+- **Choose a point:** the map shows its neighbors, and the list beside it has the same links. "See in the map", in the
+  other pages, opens the map at that file.
+- **Filters:** by type and status. Citations in the text (dashed lines) and general lists start hidden.
+- **Large memories:** the map holds 600 files. It starts with the most cited ones; a search brings the files closest to
+  what you look for.
 
 ## Give a project its pages
 
@@ -44,10 +75,11 @@ They update by themselves, work on a phone, and work without JavaScript.
 
   `--constitution` is for a constitution kept outside `--path`.
 - **Project that is already on a server:** there is no command yet to add the pages to it. It shows its
-  constitution and its documents.
+  constitution, its documents, and the map.
 
 The pages are described in `.mdb/dashboard/adapter.yaml`, inside the memory. It is a
-description, never code. The project keeps its copy when the template changes.
+description, never code. The project keeps its copy when the template changes. A page of the adapter with the
+name `overview`, `finished`, `map`, or `documents` takes the place of the common one.
 
 ## Why a number may look wrong
 
@@ -56,7 +88,10 @@ description, never code. The project keeps its copy when the template changes.
   the status in the YAML block of the record.
 - **Finished, but in no week:** the dates come from the history of the memory. Work that was already
   finished when it entered, or when its status was first written, has no known date.
+- **"About" a date, in Finished:** the history does not tell the day, so the date of the sprint is used.
+- **More or fewer citations in the map than in "What points here":** the map counts files, and the list also counts each
+  decision or lesson inside a file.
 - **"Shown without formatting":** the text has more than 100,000 characters.
 
 The first visit to a project after a restart reads its history, and can take some seconds when there
-are thousands of commits.
+are thousands of files or commits.
