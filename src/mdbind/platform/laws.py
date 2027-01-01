@@ -117,7 +117,10 @@ def propose(
     listed = bool(before) and head.get("stability") != "immutable"
     title = ""
     if listed:
-        after, title = law.with_laws(before, contract, lang=language, today=today)
+        try:
+            after, title = law.with_laws(before, contract, lang=language, today=today)
+        except law.ConstitutionError as exc:
+            raise InvalidRequest("; ".join(exc.problems)) from exc
         written[CONSTITUTION_PATH] = after
 
     problems: list[str] = []

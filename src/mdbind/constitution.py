@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, replace
+from datetime import date
 from pathlib import PurePosixPath
 from typing import Any, Iterable, Mapping
 
@@ -130,7 +131,11 @@ _WORDS = {
 }
 
 _NAME = re.compile(r"[a-z][a-z0-9_]{0,39}")
-_CONTROL = re.compile(r"[\x00-\x1f\x7f\x85\u2028\u2029\u202a-\u202e\u2066-\u2069]")
+_CONTROL = re.compile(r"[\x00-\x1f\x7f\x85\u2028\u2029]")
+# Characters that nobody sees in the text that they approve, and that an agent still reads.
+_HIDDEN = re.compile("[\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\ud800-\udfff\U000e0000-\U000e007f]")
+# The metadata, in every form that the parser of MdBind reads: other fences, and spaces around the name.
+_METADATA = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*yaml[ \t]*\n(.*?)^ {0,3}\1[`~]*[ \t]*$", re.M | re.S)
 _BLOCK = re.compile(r"(#|<|>|\||=|\[[^\]]*\]:|~~~|:::|[-*+](\s|$)|[-*_](\s*[-*_]){2,}\s*$|\d+[.)](\s|$))")
 _INSIDE = ("```", "[@", "{{", "{%", "{#", "<!--")
 
@@ -362,11 +367,19 @@ def text_problem(text: Any) -> str | None:
         return f"has more than {MAX_TEXT} characters"
     if _CONTROL.search(text):
         return "must be one line, without control characters"
+    if hidden(text):
+        return "has characters that nobody can see"
     if _BLOCK.match(text.strip()):
         return "must not start with a Markdown mark, such as '#', '-' or '1.'"
     if mark := next((m for m in _INSIDE if m in text), None):
         return f"must not contain '{mark}'"
     return None
+
+
+def hidden(text: str) -> bool:
+    """Whether the text has characters that a person does not see when reading it."""
+
+    return bool(_HIDDEN.search(text.removeprefix("\ufeff")))  # the mark at the start of a file is not text
 
 
 def missing(contract: Contract, values: Mapping[str, Any]) -> list[str]:
@@ -621,14 +634,28 @@ def _laws_title(contract: Contract, title: int, number: int, stability: str | No
 
 
 def _fields(text: str) -> dict[str, Any]:
-    """The first metadata of a text; empty when it has none that can be read."""
+    """The simple values of the first metadata of a text; empty when it has none that can be read.
 
-    found = re.search(r"^```yaml\n(.*?)^```", text, re.M | re.S)
+    This runs before the validation. Lists, mappings, and numbers stay out: with YAML aliases, or thousands of digits, they
+    could take the server to be written, and no rule about a constitution uses them.
+    """
+
+    found = _METADATA.search(_lines(text))
+    return _simple(found[2]) if found else {}
+
+
+def _simple(block: str) -> dict[str, Any]:
     try:
-        fields = yaml.safe_load(found[1]) if found else None
+        fields = yaml.safe_load(block)
     except (yaml.YAMLError, ValueError, RecursionError):
         fields = None
-    return fields if isinstance(fields, dict) else {}
+    return {k: v for k, v in fields.items() if isinstance(v, (str, bool, date))} if isinstance(fields, dict) else {}
+
+
+def _lines(text: str) -> str:
+    """The text with the line breaks of Unix, as the parser reads it."""
+
+    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def head_of(text: str) -> dict[str, Any]:
@@ -641,7 +668,7 @@ def head_of(text: str) -> dict[str, Any]:
 def defined(text: str, subjects: set[str]) -> list[str]:
     """The titles of a constitution that define one of ``subjects``, such as ``done``, whole."""
 
-    return [part for part in re.split(r"^(?=## )", text, flags=re.M)[1:] if str(_fields(part).get("defines")) in subjects]
+    return [part for part in re.split(r"^(?=## )", _lines(text), flags=re.M)[1:] if str(_fields(part).get("defines")) in subjects]
 
 
 def with_laws(text: str, contract: Contract, *, lang: str, today: str) -> tuple[str, str]:
@@ -659,8 +686,14 @@ def with_laws(text: str, contract: Contract, *, lang: str, today: str) -> tuple[
     stability = head.get("stability") if head.get("stability") in _CHANGE else None
     added = "\n\n".join(_laws_title(contract, title, number, stability, lang)) + "\n"
     if "last_updated" in head:
-        text = re.sub(r"^last_updated: .*$", f"last_updated: '{today}'", text, count=1, flags=re.M)
-    return f"{text.rstrip()}\n\n{added}", added
+        text = re.sub(r"^last_updated: [^\r\n]*", f"last_updated: '{today}'", text, count=1, flags=re.M)
+    new = f"{text.rstrip()}\n\n" + added
+    if not _split(new)[3] or new.rfind("<!--") > new.rfind("-->"):
+        raise ConstitutionError(["the constitution ends inside a block of code or a comment that was not closed, and the list of the laws "
+                                 "would be part of it: close it first"])
+    if "\r\n" in text:
+        new = f"{text.rstrip()}\r\n\r\n" + added.replace("\n", "\r\n")
+    return new, added
 
 
 def _change(article: Mapping[str, Any], stability: str | None) -> str | None:
@@ -681,9 +714,10 @@ def reading_text(files: Iterable[str], lang: str) -> str:
 
     parts = []
     for text in files:
-        blocks = [yaml.safe_load(block) for block in re.findall(r"```yaml\n(.*?)```", text, flags=re.S)]
+        text = _lines(text)
+        blocks = [_simple(m[2]) for m in _METADATA.finditer(text)]
         differ = len({b["change"] for b in blocks if "change" in b}) > 1  # when equal, the stability already says it
-        text = re.sub(r"```yaml\n(.*?)```", lambda m: _in_words(yaml.safe_load(m[1]), lang, differ), text, flags=re.S)
+        text = _METADATA.sub(lambda m: _in_words(f, lang, differ) if "section" in (f := _simple(m[2])) else m[0], text)
         text = re.sub(r"\[@ref: ([^\]]*)\]\([^)]*\)", r"\1", text)
         parts.append(re.sub(r"\n{3,}", "\n\n", text).strip())
     return "\n\n---\n\n".join(parts) + "\n"
@@ -768,7 +802,7 @@ def _split(text: str) -> tuple[dict[str, Any], str, dict[str, list[tuple[str, st
 
     blocks: list[tuple[int, list[str]]] = [(0, [])]
     fence = ""
-    for line in text.splitlines(keepends=True):
+    for line in _lines(text).splitlines(keepends=True):
         if marker := _FENCE_LINE.match(line):
             if not fence:
                 fence = marker[1]
@@ -790,7 +824,7 @@ def _split(text: str) -> tuple[dict[str, Any], str, dict[str, list[tuple[str, st
             listed += block if defines == LAWS else ""
             continue
         inside = 0
-        found = re.search(r"^```yaml\n(.*?)^```", block, re.M | re.S)
+        found = _METADATA.search(block)
         fields = _fields(block)
         name = str(fields.get("section", ""))
         if name == "constitution" and not head:

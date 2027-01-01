@@ -23,7 +23,7 @@ from typing import Any, Callable, Mapping, Sequence
 
 import yaml
 
-from mdbind.constitution import is_law, protected_changes
+from mdbind.constitution import hidden, is_law, protected_changes
 from mdbind.law_agreement import LAWS_FOLDER, disagreements
 
 from .commands import SectionConflict
@@ -212,13 +212,22 @@ def _check_server_files(now: Mapping[str, bytes], changed: set[str]) -> None:
         raise InvalidRequest(f"{ADAPTER_PATH}: {'; '.join(problems)[:1000]}")
 
 
+def _check_hidden(path: str, before: str, after: str) -> None:
+    """A person approves what they see: a rule has no character that only an agent reads."""
+
+    if hidden(after) and not hidden(before):
+        raise InvalidRequest(f"{path}: the new text has characters that nobody can see; write it without them")
+
+
 def _check_constitution(head: Mapping[str, bytes], now: Mapping[str, bytes], approved_by: str | None) -> bool:
     """Whether the change needed an approval. Refuses what never changes."""
 
     before, after = head.get(CONSTITUTION_PATH), now.get(CONSTITUTION_PATH)
     if before is None or before == after:
         return False
-    never, process = protected_changes(before.decode("utf-8", "replace"), (after or b"").decode("utf-8", "replace"))
+    old, new = before.decode("utf-8", "replace"), (after or b"").decode("utf-8", "replace")
+    _check_hidden(CONSTITUTION_PATH, old, new)
+    never, process = protected_changes(old, new)
     if never:
         raise InvalidRequest(
             f"{CONSTITUTION_PATH}: {', '.join(never)[:500]} never changes, by the rule of the constitution itself; nothing was written")
@@ -235,6 +244,8 @@ def _check_laws(head: Mapping[str, bytes], now: Mapping[str, bytes], changed: se
     touched = []
     for path in sorted(p for p in changed if p.startswith(LAWS_FOLDER)):
         before, after = (files.get(path, b"").decode("utf-8", "replace") for files in (head, now))
+        if is_law(before) or is_law(after):
+            _check_hidden(path, before, after)
         if not is_law(before):
             touched += [f"{path} (new law)"] if is_law(after) else []
             continue

@@ -7,7 +7,7 @@ record_type: experience-log
 status: active
 owner: gresendesa
 created: "2026-04-08"
-last_updated: "2026-12-27"
+last_updated: "2026-12-31"
 ```
 
 [@ref: schema-backed memory backlog](backlog/B-037.md#B-037)
@@ -16,7 +16,7 @@ last_updated: "2026-12-27"
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-12-27
+Last updated: 2026-12-31
 
 ## Purpose
 
@@ -36,6 +36,23 @@ Record observed problems in the development process, their causes, and how to pr
 - Owner:
 
 ## Records
+
+---
+
+- ID: EXP-012
+- Date: 2026-12-31
+- Context: SPR-2026-45 / B-099 (S45-T08)
+- Problem: The rules of change of a constitution were read before the validation, with a reader of their own. One change with YAML
+  aliases that grow kept a thread of the server busy without end, and a constitution with the line breaks of Windows had no
+  protection.
+- Impact: In 1.6.0, whoever writes to a project can stop the server, and an imported constitution may change without an approval.
+  No case is known to have happened.
+- Root cause: The reader accepted only one way of writing the metadata, and turned any value into text. The limits of EXP-011 were
+  in the validation, which came later.
+- Corrective action: The rules read only simple values, in every form that the parser accepts (version 1.7.0).
+- Preventive action: `tests/test_platform_laws_hostile.py`. Code that reads a file before the validation needs hostile cases of its own.
+- Status: resolved in 1.7.0
+- Owner: gresendesa
 
 ---
 

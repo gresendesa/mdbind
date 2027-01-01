@@ -16,7 +16,7 @@ LAWS_FOLDER = "laws/"
 LAYOUT_FILE = ".mdb/memory.yaml"
 _FORMAT = re.compile(r"(?<![\w-])([A-Z][A-Z0-9]*)((?:-(?:YYYY|AAAA|MM|[0-9]+))*)-(N{1,9})(?![\w-])")
 _NUMBER = re.compile(r"\{n(?::0?([1-9])d)?\}")
-_YAML = re.compile(r"^```yaml\n(.*?)^```", re.M | re.S)
+_YAML = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*yaml[ \t]*\n(.*?)^ {0,3}\1", re.M | re.S)
 _RULE = re.compile(r"official language|idioma oficial", re.I)
 _LANGUAGE_WORDS = {"en": re.compile(r"\b(english|inglês)\b", re.I), "pt_br": re.compile(r"\b(portuguese|português)\b", re.I)}
 
@@ -83,7 +83,7 @@ def layout_for_laws(raw: bytes, texts: Iterable[str], default: Iterable[str]) ->
 def disagreements(files: Mapping[str, bytes]) -> set[str]:
     """Where the laws of a memory and what programs read say different things."""
 
-    laws = {path: data.decode("utf-8", "replace") for path, data in files.items() if path.startswith(LAWS_FOLDER) and path.endswith(".md")}
+    laws = {path: data.decode("utf-8", "replace").replace("\r\n", "\n") for path, data in files.items() if path.startswith(LAWS_FOLDER) and path.endswith(".md")}
     if not laws:
         return set()
     problems = set()
@@ -104,7 +104,7 @@ def disagreements(files: Mapping[str, bytes]) -> set[str]:
 def _language_problems(path: str, text: str) -> set[str]:
     try:
         block = _YAML.search(text)
-        fields = yaml.safe_load(block[1]) if block else None
+        fields = yaml.safe_load(block[2]) if block else None
     except (yaml.YAMLError, ValueError, RecursionError):
         return set()
     language = fields.get("language") if isinstance(fields, dict) else None

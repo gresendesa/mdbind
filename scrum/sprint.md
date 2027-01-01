@@ -3,7 +3,7 @@
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-12-29
+Last updated: 2027-01-01
 
 ## Purpose
 
@@ -426,8 +426,9 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 
 ### SPR-2026-45
 
-- Status: doing
+- Status: done
 - Focus: The laws of a project - B-099
 - PO Priority of items: B-099 = 1
 - Sprint risk: medium (weighted average 2.25)
+- Result: 8/8 tasks done, 1,560 tests passing; PO accepted
 - Detailed file: scrum/sprint/SPR-2026-45.md

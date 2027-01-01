@@ -120,7 +120,7 @@ because nothing can be corrected later. The [server](#changing-it-on-the-server)
 only a record.
 
 A value is always one line of plain text. Markdown marks at the start of the line, links of MdBind,
-and template marks are refused.
+template marks, and characters that nobody can see are refused.
 
 ## `mdb init`
 
@@ -198,6 +198,7 @@ approves them, in two steps:
 - A law must say the formats of the IDs that the memory uses. While they differ, `problems` says where, and there is no `code`.
 - If the constitution, an answer, or the day (UTC on the server) changed, the code is useless (`preview_required`): preview, and show it again.
 - The template is the one that the project came from; when the memory does not say it, give `template`.
+- A constitution that ends inside a block of code or a comment that was not closed cannot list the laws: close it first.
 - It works once. A project that has laws changes them, or receives another, with `file.change`.
 
 The files of the older template stay as they are: its instructions may still say "as the constitution says", and the list in the
@@ -222,6 +223,9 @@ A new article of the constitution, and the text around the articles, count as `p
 immutable constitution does not change at all. The name goes to the history; the server cannot know
 whether the person really approved. In a local folder nothing stops the change, and a constitution
 without these marks is free on the server too.
+
+A person approves what they see: a change that adds characters that nobody can see to a law, or to the constitution, is
+refused.
 
 ## The templates of MdBind
 

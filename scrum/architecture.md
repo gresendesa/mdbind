@@ -32,6 +32,8 @@ Record relevant changes to components, contracts, and flows.
 - Contract impact: additive, in the command schema 1.9, which is not released yet: two commands, and two MCP tools.
 - Flow impact: nothing is kept between the two steps. The code is a digest of the files to write, so a change of the constitution,
   of the answers, or of the day asks for a new preview. The adoption is a write as the others: queue, validation, one commit.
+- Update (T08): the rules of change read a constitution or a law before the validation, so they take only simple values of the
+  metadata, in every form of fence and line break that the parser accepts. New characters that nobody can see are refused there.
 
 ### 2026-12-31 - Laws in the dashboard
 
