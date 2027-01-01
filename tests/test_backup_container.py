@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from mdbind.platform.backup import backup_status
 from mdbind.platform.git import Signature
 from mdbind.platform.store import MemoryStore
 
@@ -30,8 +31,8 @@ esac
 
 @pytest.fixture()
 def box(tmp_path):
-    for name in ("bin", "work", "fake", "restore"):
-        (tmp_path / name).mkdir()
+    for name in ("bin", "work", "fake", "restore", "data/backup"):
+        (tmp_path / name).mkdir(parents=True)
     (tmp_path / "bin" / "restic").write_text(RESTIC)
     (tmp_path / "bin" / "restic").chmod(0o755)
     import sys
@@ -45,7 +46,7 @@ def box(tmp_path):
 
 def environment(box, **extra):
     return {**os.environ, "PATH": f"{box / 'bin'}:{os.environ['PATH']}", "FAKE": str(box / "fake"),
-            "DATA_DIR": str(box / "data"), "WORK_DIR": str(box / "work"), "RESTORE_DIR": str(box / "restore"),
+            "DATA_DIR": str(box / "data"), "WORK_DIR": str(box / "work"), "RESTORE_DIR": str(box / "restore"), "STATUS_DIR": str(box / "data" / "backup"),
             "RESTIC_REPOSITORY": "/repository", "RESTIC_PASSWORD_FILE": str(box / "password"), "BACKUP_ENVIRONMENT": "test", **extra}
 
 
@@ -65,6 +66,7 @@ def test_one_copy_and_its_restoration(box):
     assert f"backup --host mdbind-test --tag mdbind {box}/work/copy" in text
     assert f"forget --host mdbind-test --tag mdbind --path {box}/work/copy --keep-hourly 24 --keep-daily 7 --keep-weekly 4 --keep-monthly 12" in text
     assert not (box / "work" / "copy").exists()  # not encrypted: does not stay
+    assert backup_status(box / "data")["state"] == "ok" and not backup_status(box / "data")["last_attempt_failed"]
     assert script(box, "once").returncode == 0
     assert calls(box)[5:] == ["unlock", "backup", "forget"]  # the space is freed once a day
 
@@ -87,6 +89,7 @@ def test_a_bad_copy_is_never_sent(box):
 def test_every_step_that_fails_is_a_failure(box, step):
     result = script(box, "once", FAIL=step)
     assert result.returncode != 0 and "copy finished" not in result.stdout
+    assert backup_status(box / "data")["state"] == "none" and backup_status(box / "data")["last_attempt_failed"]
     assert calls(box)[-1] == step and not (box / "work" / "copy").exists() and not (box / "work" / "last-prune").exists()
 
 

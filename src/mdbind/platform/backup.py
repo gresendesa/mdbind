@@ -23,7 +23,7 @@ import shlex
 import shutil
 import tempfile
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -44,7 +44,10 @@ OPTIONS_FILE = "server.json"  # how the server was started; written by ``mdb ser
 FORMAT = "mdbind-backup"
 FORMAT_VERSION = 1
 
-_REBUILT = {"projections", "tmp"}
+STATUS_DIR = "backup"  # when the last copies were made, written by the program that sends them
+WARNING_HOURS = 6
+
+_REBUILT = {"projections", "tmp", STATUS_DIR}
 _UNFINISHED = (".members", ".tokens-", ".tmp-")  # locks and files being written
 _GIT_PARTS = {"HEAD", "branches", "config", "description", "hooks", "info", "logs", "objects", "packed-refs", "refs"}
 _ATTEMPTS = 3
@@ -63,6 +66,37 @@ class BackupReport:
 
     def to_dict(self) -> dict[str, Any]:
         return {"path": str(self.path), **self.manifest}
+
+
+def backup_status(data_dir: str | Path, hours: int = WARNING_HOURS, *, now: datetime | None = None) -> dict[str, Any]:
+    """Age of the last copy that was made and sent, from ``<data>/backup/last-success``.
+
+    ``state``: ``ok``, ``old`` (more than ``hours``), or ``none`` (no copy, or a moment that makes no sense).
+    """
+
+    now = now or datetime.now(timezone.utc)
+    success = _read_moment(Path(data_dir) / STATUS_DIR / "last-success")
+    failure = _read_moment(Path(data_dir) / STATUS_DIR / "last-failure")
+    if success is None or success > now + timedelta(minutes=5):
+        state, success = "none", None
+    else:
+        state = "old" if now - success > timedelta(hours=hours) else "ok"
+    return {
+        "state": state, "hours": hours,
+        "last_success": success.isoformat() if success else None,
+        "last_failure": failure.isoformat() if failure else None,
+        "last_attempt_failed": failure is not None and (success is None or failure > success),
+    }
+
+
+def _read_moment(path: Path) -> datetime | None:
+    """A moment as ``date -u +%FT%TZ`` writes it."""
+
+    try:
+        with open(path, encoding="ascii") as file:
+            return datetime.strptime(file.read(40).strip(), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except (OSError, ValueError):
+        return None
 
 
 def record_options(config: ServerConfig, version: str) -> None:
@@ -353,7 +387,7 @@ def _start_command(data: Path) -> str | None:
         words = ["mdb", "serve", "--data", str(data)]
         words += [flag for name, flag in (("team", "--team"),) if options.get(name)]
         words += ["--no-dashboard"] if options.get("dashboard") is False else []
-        for name in ("host", "port", "identity", "max_body", "public_url", "oauth_issuer", "dashboard_client_id", "member_projects"):
+        for name in ("host", "port", "identity", "max_body", "public_url", "oauth_issuer", "dashboard_client_id", "member_projects", "backup_warning"):
             if options.get(name) is not None:
                 words += ["--" + name.replace("_", "-"), str(options[name])]
         return shlex.join(words)

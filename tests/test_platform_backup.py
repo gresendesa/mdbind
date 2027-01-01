@@ -53,7 +53,7 @@ def test_copy_has_projects_people_and_configuration(store, tmp_path):
     RemoteStore(data).set("demo", RemoteConfig("https://example.com/m.git", token_file="/secret/token"))
     (data / "templates" / "mine").mkdir(parents=True)
     (data / "templates" / "mine" / "manifest.yaml").write_text("name: mine\n")
-    for rebuilt in ("projections", "tmp"):
+    for rebuilt in ("projections", "tmp", "backup"):
         (data / rebuilt).mkdir(exist_ok=True)
         (data / rebuilt / "x").write_text("x")
 
@@ -413,7 +413,7 @@ def test_start_command_has_every_option_of_serve(tmp_path):
     import typer
 
     (tmp_path / "server.json").write_text(json.dumps({"options": dict.fromkeys((
-        "team", "host", "port", "identity", "max_body", "public_url", "oauth_issuer", "dashboard_client_id", "member_projects"), 1)}))
+        "team", "host", "port", "identity", "max_body", "public_url", "oauth_issuer", "dashboard_client_id", "member_projects", "backup_warning"), 1)}))
     command = backup._start_command(tmp_path)
     serve = typer.main.get_command(app).commands["serve"]
     assert {p.opts[0] for p in serve.params} - {"--help", "--dashboard"} == {w for w in command.split() if w.startswith("--")}

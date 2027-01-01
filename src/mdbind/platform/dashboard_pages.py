@@ -14,7 +14,7 @@ import re
 import threading
 from collections import OrderedDict
 from datetime import datetime, timezone
-from typing import Any, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 from urllib.parse import quote
 
 import jinja2
@@ -473,8 +473,10 @@ class ProjectView:
 class Dashboard:
     """Makes the pages. Every method returns ``(status, HTML)``."""
 
-    def __init__(self, memory: ReadOnlyMemory, version: str) -> None:
+    def __init__(self, memory: ReadOnlyMemory, version: str, *,
+                 backup: Callable[[Language], Mapping[str, Any] | None] = lambda language: None) -> None:
         self.memory = memory
+        self._backup = backup
         self.version = version
         self._metadata = MetadataCache()
         self._histories = HistoryCache(self._metadata)
@@ -485,6 +487,7 @@ class Dashboard:
             loader=jinja2.PackageLoader("mdbind.platform", "dashboard/templates"), autoescape=True,
             undefined=jinja2.StrictUndefined, trim_blocks=True, lstrip_blocks=True,
         )
+        self._jinja.filters["moment"] = lambda text: int(datetime.fromisoformat(text).timestamp())
         self._jinja.globals.update(MEANINGS=MEANINGS, SHOWN=_SHOWN, MAX_ENTRY_POINTERS=MAX_ENTRY_POINTERS, version=version, item_address=item_address)
 
     # -- reading ------------------------------------------------------------------------------
@@ -528,6 +531,7 @@ class Dashboard:
 
     def _render(self, template: str, language: Language, **values: Any) -> str:
         defaults = {"view": None, "tab": None, "lead": None, "signing_in": template == "signin.html"}
+        defaults["backup"] = None if defaults["signing_in"] else self._backup(language)
         return self._jinja.get_template(template).render(t=language, **{**defaults, **values})
 
     def projects(self, language: Language) -> tuple[int, str]:

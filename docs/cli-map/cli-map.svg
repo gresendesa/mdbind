@@ -1,45 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2010 2212" width="2010" height="2212">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2010 2264" width="2010" height="2264">
 <title>Mind map of the mdb command line</title>
 <!-- Generated from cli-map.yaml by render.py. Do not edit. -->
-<rect width="2010" height="2212" fill="#ffffff"/>
-<path d="M1005 970 C957.5 970 957.5 970 910 970" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M720 970 C697.5 970 697.5 205 675 205" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<rect width="2010" height="2264" fill="#ffffff"/>
+<path d="M1005 996 C957.5 996 957.5 996 910 996" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M720 996 C697.5 996 697.5 205 675 205" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 205 C447.5 205 447.5 153 430 153" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 205 C447.5 205 447.5 205 430 205" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 205 C447.5 205 447.5 257 430 257" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M720 970 C697.5 970 697.5 431 675 431" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M720 996 C697.5 996 697.5 431 675 431" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 431 C447.5 431 447.5 327 430 327" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 431 C447.5 431 447.5 379 430 379" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 431 C447.5 431 447.5 431 430 431" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 431 C447.5 431 447.5 483 430 483" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 431 C447.5 431 447.5 535 430 535" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M720 970 C697.5 970 697.5 631 675 631" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M720 996 C697.5 996 697.5 631 675 631" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 631 C447.5 631 447.5 605 430 605" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 631 C447.5 631 447.5 657 430 657" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M720 970 C697.5 970 697.5 753 675 753" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M720 996 C697.5 996 697.5 753 675 753" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 753 C447.5 753 447.5 727 430 727" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 753 C447.5 753 447.5 779 430 779" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M720 970 C697.5 970 697.5 901 675 901" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M720 996 C697.5 996 697.5 901 675 901" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 901 C447.5 901 447.5 849 430 849" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 901 C447.5 901 447.5 901 430 901" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 901 C447.5 901 447.5 953 430 953" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M720 970 C697.5 970 697.5 1049 675 1049" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M720 996 C697.5 996 697.5 1049 675 1049" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 1049 C447.5 1049 447.5 1023 430 1023" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 1049 C447.5 1049 447.5 1075 430 1075" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M720 970 C697.5 970 697.5 1223 675 1223" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M720 996 C697.5 996 697.5 1223 675 1223" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 1223 C447.5 1223 447.5 1145 430 1145" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 1223 C447.5 1223 447.5 1197 430 1197" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 1223 C447.5 1223 447.5 1249 430 1249" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 1223 C447.5 1223 447.5 1301 430 1301" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M720 970 C697.5 970 697.5 1423 675 1423" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M720 996 C697.5 996 697.5 1423 675 1423" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 1423 C447.5 1423 447.5 1371 430 1371" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 1423 C447.5 1423 447.5 1423 430 1423" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M465 1423 C447.5 1423 447.5 1475 430 1475" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M1005 970 C1052.5 970 1052.5 980 1100 980" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M1290 980 C1312.5 980 1312.5 189 1335 189" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1005 996 C1052.5 996 1052.5 1006 1100 1006" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1290 1006 C1312.5 1006 1312.5 189 1335 189" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 189 C1562.5 189 1562.5 163 1580 163" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 189 C1562.5 189 1562.5 215 1580 215" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M1290 980 C1312.5 980 1312.5 467 1335 467" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1290 1006 C1312.5 1006 1312.5 467 1335 467" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 467 C1562.5 467 1562.5 285 1580 285" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 467 C1562.5 467 1562.5 337 1580 337" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 467 C1562.5 467 1562.5 389 1580 389" fill="none" stroke="#b8c2cc" stroke-width="2"/>
@@ -48,12 +48,12 @@
 <path d="M1545 467 C1562.5 467 1562.5 545 1580 545" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 467 C1562.5 467 1562.5 597 1580 597" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 467 C1562.5 467 1562.5 649 1580 649" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M1290 980 C1312.5 980 1312.5 719 1335 719" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1290 1006 C1312.5 1006 1312.5 719 1335 719" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 719 C1562.5 719 1562.5 719 1580 719" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M1290 980 C1312.5 980 1312.5 815 1335 815" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1290 1006 C1312.5 1006 1312.5 815 1335 815" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 815 C1562.5 815 1562.5 789 1580 789" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 815 C1562.5 815 1562.5 841 1580 841" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M1290 980 C1312.5 980 1312.5 1093 1335 1093" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1290 1006 C1312.5 1006 1312.5 1093 1335 1093" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 1093 C1562.5 1093 1562.5 911 1580 911" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 1093 C1562.5 1093 1562.5 963 1580 963" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 1093 C1562.5 1093 1562.5 1015 1580 1015" fill="none" stroke="#b8c2cc" stroke-width="2"/>
@@ -62,21 +62,22 @@
 <path d="M1545 1093 C1562.5 1093 1562.5 1171 1580 1171" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 1093 C1562.5 1093 1562.5 1223 1580 1223" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 1093 C1562.5 1093 1562.5 1275 1580 1275" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M1290 980 C1312.5 980 1312.5 1423 1335 1423" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1290 1006 C1312.5 1006 1312.5 1423 1335 1423" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 1423 C1562.5 1423 1562.5 1345 1580 1345" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 1423 C1562.5 1423 1562.5 1397 1580 1397" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 1423 C1562.5 1423 1562.5 1449 1580 1449" fill="none" stroke="#b8c2cc" stroke-width="2"/>
 <path d="M1545 1423 C1562.5 1423 1562.5 1501 1580 1501" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M1290 980 C1312.5 980 1312.5 1623 1335 1623" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M1545 1623 C1562.5 1623 1562.5 1571 1580 1571" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M1545 1623 C1562.5 1623 1562.5 1623 1580 1623" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M1545 1623 C1562.5 1623 1562.5 1675 1580 1675" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M1290 980 C1312.5 980 1312.5 1771 1335 1771" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M1545 1771 C1562.5 1771 1562.5 1745 1580 1745" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<path d="M1545 1771 C1562.5 1771 1562.5 1797 1580 1797" fill="none" stroke="#b8c2cc" stroke-width="2"/>
-<rect x="720" y="938" width="190" height="64" rx="12" fill="#1f2933" stroke="#1f2933" stroke-width="1.5"/>
-<text x="815" y="966" font-size="17" fill="#ffffff" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Memory files</text>
-<text x="815" y="986" font-size="10.5" fill="#dde3e9" font-weight="400" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Markdown in a local folder</text>
+<path d="M1290 1006 C1312.5 1006 1312.5 1649 1335 1649" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1545 1649 C1562.5 1649 1562.5 1571 1580 1571" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1545 1649 C1562.5 1649 1562.5 1623 1580 1623" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1545 1649 C1562.5 1649 1562.5 1675 1580 1675" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1545 1649 C1562.5 1649 1562.5 1727 1580 1727" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1290 1006 C1312.5 1006 1312.5 1823 1335 1823" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1545 1823 C1562.5 1823 1562.5 1797 1580 1797" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<path d="M1545 1823 C1562.5 1823 1562.5 1849 1580 1849" fill="none" stroke="#b8c2cc" stroke-width="2"/>
+<rect x="720" y="964" width="190" height="64" rx="12" fill="#1f2933" stroke="#1f2933" stroke-width="1.5"/>
+<text x="815" y="992" font-size="17" fill="#ffffff" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Memory files</text>
+<text x="815" y="1012" font-size="10.5" fill="#dde3e9" font-weight="400" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Markdown in a local folder</text>
 <rect x="465" y="186" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
 <text x="570" y="210" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Read one section</text>
 <rect x="30" y="130" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
@@ -189,9 +190,9 @@
 <text x="42" y="1471" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb check-session-hook</text>
 <text x="418" y="1470" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
 <text x="42" y="1489" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Confirms that the rules are in place</text>
-<rect x="1100" y="948" width="190" height="64" rx="12" fill="#1f2933" stroke="#1f2933" stroke-width="1.5"/>
-<text x="1195" y="976" font-size="17" fill="#ffffff" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Memory Server</text>
-<text x="1195" y="996" font-size="10.5" fill="#dde3e9" font-weight="400" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Shared memory</text>
+<rect x="1100" y="974" width="190" height="64" rx="12" fill="#1f2933" stroke="#1f2933" stroke-width="1.5"/>
+<text x="1195" y="1002" font-size="17" fill="#ffffff" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Memory Server</text>
+<text x="1195" y="1022" font-size="10.5" fill="#dde3e9" font-weight="400" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Shared memory</text>
 <rect x="1335" y="170" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
 <text x="1440" y="194" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Connect mdb to it</text>
 <rect x="1580" y="140" width="400" height="46" rx="8" fill="#ffffff" stroke="#b3541e" stroke-width="1.5"/>
@@ -304,8 +305,8 @@
 <text x="1592" y="1497" font-size="14" fill="#7b3fa0" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb serve remote clone</text>
 <text x="1968" y="1496" font-size="10.5" fill="#7b3fa0" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes on the server</text>
 <text x="1592" y="1515" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Recreates a project from that repository</text>
-<rect x="1335" y="1604" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
-<text x="1440" y="1628" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Backup of the whole server</text>
+<rect x="1335" y="1630" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
+<text x="1440" y="1654" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Backup of the whole server</text>
 <rect x="1580" y="1548" width="400" height="46" rx="8" fill="#ffffff" stroke="#b3541e" stroke-width="1.5"/>
 <text x="1592" y="1567" font-size="14" fill="#b3541e" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb serve backup create</text>
 <text x="1968" y="1566" font-size="10.5" fill="#b3541e" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes files</text>
@@ -314,24 +315,28 @@
 <text x="1592" y="1619" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb serve backup check</text>
 <text x="1968" y="1618" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
 <text x="1592" y="1637" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Can this copy be restored?</text>
-<rect x="1580" y="1652" width="400" height="46" rx="8" fill="#ffffff" stroke="#7b3fa0" stroke-width="1.5"/>
-<text x="1592" y="1671" font-size="14" fill="#7b3fa0" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb serve backup restore</text>
-<text x="1968" y="1670" font-size="10.5" fill="#7b3fa0" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes on the server</text>
-<text x="1592" y="1689" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Copy to an empty folder, for a new server</text>
-<rect x="1335" y="1752" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
-<text x="1440" y="1776" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Repair the search index</text>
-<rect x="1580" y="1722" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
-<text x="1592" y="1741" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb index status</text>
-<text x="1968" y="1740" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
-<text x="1592" y="1759" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Is the index up to date?</text>
-<rect x="1580" y="1774" width="400" height="46" rx="8" fill="#ffffff" stroke="#7b3fa0" stroke-width="1.5"/>
-<text x="1592" y="1793" font-size="14" fill="#7b3fa0" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb index rebuild</text>
-<text x="1968" y="1792" font-size="10.5" fill="#7b3fa0" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes on the server</text>
-<text x="1592" y="1811" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Builds it again from the memory</text>
-<circle cx="1005" cy="970" r="52" fill="#1f2933"/>
-<text x="1005" y="979" font-size="27" fill="#ffffff" font-weight="700" text-anchor="middle" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb</text>
+<rect x="1580" y="1652" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="1592" y="1671" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb serve backup status</text>
+<text x="1968" y="1670" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="1592" y="1689" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Is the last copy recent?</text>
+<rect x="1580" y="1704" width="400" height="46" rx="8" fill="#ffffff" stroke="#7b3fa0" stroke-width="1.5"/>
+<text x="1592" y="1723" font-size="14" fill="#7b3fa0" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb serve backup restore</text>
+<text x="1968" y="1722" font-size="10.5" fill="#7b3fa0" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes on the server</text>
+<text x="1592" y="1741" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Copy to an empty folder, for a new server</text>
+<rect x="1335" y="1804" width="210" height="38" rx="19" fill="#eef2f6" stroke="#8b98a5" stroke-width="1.5"/>
+<text x="1440" y="1828" font-size="14" fill="#1f2933" font-weight="700" text-anchor="middle" font-family="'DejaVu Sans', Verdana, sans-serif">Repair the search index</text>
+<rect x="1580" y="1774" width="400" height="46" rx="8" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
+<text x="1592" y="1793" font-size="14" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb index status</text>
+<text x="1968" y="1792" font-size="10.5" fill="#1d6fa5" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
+<text x="1592" y="1811" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Is the index up to date?</text>
+<rect x="1580" y="1826" width="400" height="46" rx="8" fill="#ffffff" stroke="#7b3fa0" stroke-width="1.5"/>
+<text x="1592" y="1845" font-size="14" fill="#7b3fa0" font-weight="700" text-anchor="start" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb index rebuild</text>
+<text x="1968" y="1844" font-size="10.5" fill="#7b3fa0" font-weight="400" text-anchor="end" font-family="'DejaVu Sans', Verdana, sans-serif">writes on the server</text>
+<text x="1592" y="1863" font-size="12.5" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Builds it again from the memory</text>
+<circle cx="1005" cy="996" r="52" fill="#1f2933"/>
+<text x="1005" y="1005" font-size="27" fill="#ffffff" font-weight="700" text-anchor="middle" font-family="ui-monospace, 'DejaVu Sans Mono', Consolas, monospace">mdb</text>
 <text x="30" y="48" font-size="27" fill="#1f2933" font-weight="700" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">The mdb command line</text>
-<text x="30" y="76" font-size="15" fill="#52606d" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">54 commands, two worlds</text>
+<text x="30" y="76" font-size="15" fill="#52606d" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">55 commands, two worlds</text>
 <rect x="1335" y="34" width="16" height="16" rx="4" fill="#ffffff" stroke="#1d6fa5" stroke-width="1.5"/>
 <text x="1359" y="47" font-size="13" fill="#1d6fa5" font-weight="700" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">reads</text>
 <rect x="1431" y="34" width="16" height="16" rx="4" fill="#ffffff" stroke="#b3541e" stroke-width="1.5"/>
@@ -340,16 +345,16 @@
 <text x="1615.4" y="47" font-size="13" fill="#7b3fa0" font-weight="700" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">writes on the server</text>
 <rect x="1825.4" y="34" width="16" height="16" rx="4" fill="#ffffff" stroke="#2e7d4f" stroke-width="1.5"/>
 <text x="1849.4" y="47" font-size="13" fill="#2e7d4f" font-weight="700" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">keeps running</text>
-<text x="1335" y="1882" font-size="17" fill="#1f2933" font-weight="700" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Good to know</text>
-<text x="1335" y="1910" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• Section: a heading with a YAML block. Its address is file.md#id.</text>
-<text x="1335" y="1936" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• Links between sections: @ref (mentions) and @include (embeds).</text>
-<text x="1335" y="1962" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• --root is the folder of the memory. Without it, most link commands see only</text>
-<text x="1349" y="1982" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">the folder of the file.</text>
-<text x="1335" y="2008" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• After mdb remote add, the commands to read, follow links, find, and build</text>
-<text x="1349" y="2028" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">documents, and diff, use the Memory Server; --root always means local files.</text>
-<text x="1335" y="2054" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• query, search, and diff need --root when no server is configured.</text>
-<text x="1335" y="2080" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• --data is the folder where a Memory Server keeps its projects. These commands</text>
-<text x="1349" y="2100" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">run on that machine.</text>
-<text x="1335" y="2126" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• mdb file changes any file of the memory on the server. Items also have their</text>
-<text x="1349" y="2146" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">own tools: agents use MCP, programs use HTTP.</text>
+<text x="1335" y="1934" font-size="17" fill="#1f2933" font-weight="700" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">Good to know</text>
+<text x="1335" y="1962" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• Section: a heading with a YAML block. Its address is file.md#id.</text>
+<text x="1335" y="1988" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• Links between sections: @ref (mentions) and @include (embeds).</text>
+<text x="1335" y="2014" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• --root is the folder of the memory. Without it, most link commands see only</text>
+<text x="1349" y="2034" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">the folder of the file.</text>
+<text x="1335" y="2060" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• After mdb remote add, the commands to read, follow links, find, and build</text>
+<text x="1349" y="2080" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">documents, and diff, use the Memory Server; --root always means local files.</text>
+<text x="1335" y="2106" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• query, search, and diff need --root when no server is configured.</text>
+<text x="1335" y="2132" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• --data is the folder where a Memory Server keeps its projects. These commands</text>
+<text x="1349" y="2152" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">run on that machine.</text>
+<text x="1335" y="2178" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">• mdb file changes any file of the memory on the server. Items also have their</text>
+<text x="1349" y="2198" font-size="13" fill="#1f2933" font-weight="400" text-anchor="start" font-family="'DejaVu Sans', Verdana, sans-serif">own tools: agents use MCP, programs use HTTP.</text>
 </svg>

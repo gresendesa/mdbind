@@ -13,7 +13,7 @@
 # --help exists everywhere and is not listed.
 
 title: mdb
-subtitle: 54 commands, two worlds
+subtitle: 55 commands, two worlds
 concepts:
   - "Section: a heading with a YAML block. Its address is file.md#id."
   - "Links between sections: @ref (mentions) and @include (embeds)."
@@ -87,7 +87,7 @@ areas:
           - {command: file apply, does: "Several changes at once, all or none", effect: writes-server, needs: [SOURCE], options: [--base, --message, --approved-by, --json]}
       - name: Run it
         commands:
-          - {command: serve, does: "Starts the server: HTTP, MCP, and dashboard", effect: runs, needs: [], options: [--data, --host, --port, --team, --identity, --max-body, --public-url, --oauth-issuer, --dashboard, --dashboard-client-id, --member-projects]}
+          - {command: serve, does: "Starts the server: HTTP, MCP, and dashboard", effect: runs, needs: [], options: [--data, --host, --port, --team, --identity, --max-body, --public-url, --oauth-issuer, --dashboard, --dashboard-client-id, --member-projects, --backup-warning]}
       - name: Move a memory
         commands:
           - {command: import, does: "Folder of a Git repository to the server", effect: writes-server, needs: [--data, --project, --source, --path], options: [--layout, --template, --constitution, --ref, --repo-name, --identity, --json]}
@@ -112,6 +112,7 @@ areas:
         commands:
           - {command: serve backup create, does: "Copies all projects, people, and options", effect: writes-files, needs: [--data, --out], options: [--json]}
           - {command: serve backup check, does: "Can this copy be restored?", effect: reads, needs: [COPY], options: [--json]}
+          - {command: serve backup status, does: "Is the last copy recent?", effect: reads, needs: [--data], options: [--hours, --json]}
           - {command: serve backup restore, does: "Copy to an empty folder, for a new server", effect: writes-server, needs: [COPY, --data], options: [--json]}
       - name: Repair the search index
         commands:

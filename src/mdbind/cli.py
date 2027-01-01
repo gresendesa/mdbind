@@ -2714,6 +2714,9 @@ def serve(
     member_projects: Optional[int] = typer.Option(
         None, "--member-projects", min=0, help="Limit of projects that each member who signs in with OAuth may create (default: no limit)."
     ),
+    backup_warning: int = typer.Option(
+        6, "--backup-warning", min=0, help="Hours without a backup until the dashboard warns (0: never warn)."
+    ),
 ):
     """Start the Memory Server: HTTP/JSON API under /v1."""
 
@@ -2746,7 +2749,7 @@ def serve(
     config = ServerConfig(
         data_dir=data.resolve(), host=host, port=port, team=team,
         max_body=max_body or DEFAULT_MAX_BODY, public_url=public_url, oauth_issuer=oauth_issuer,
-        dashboard=dashboard, dashboard_client_id=dashboard_client_id, member_projects=member_projects, **kwargs,
+        dashboard=dashboard, dashboard_client_id=dashboard_client_id, member_projects=member_projects, backup_warning=backup_warning, **kwargs,
     )
     config.data_dir.mkdir(parents=True, exist_ok=True)
     try:
@@ -2756,9 +2759,10 @@ def serve(
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1)
     try:
-        from mdbind.platform.backup import record_options
+        from mdbind.platform.backup import STATUS_DIR, record_options
 
         record_options(config, server.version)
+        (config.data_dir / STATUS_DIR).mkdir(mode=0o700, exist_ok=True)  # for the program that makes the copies
     except OSError as exc:  # the server works without it; only a backup needs it
         typer.echo(f"Warning: the options of the server were not recorded for its backup: {exc}", err=True)
     typer.echo(
@@ -3110,6 +3114,27 @@ def backup_check(
         return
     typer.echo(f"Good copy of {len(report.manifest['projects'])} project(s), made on {report.manifest['created']} "
                f"by mdb {report.manifest['mdbind_version']}")
+
+
+@backup_app.command("status")
+def backup_status_cmd(
+    data: Path = _DATA_OPTION,
+    hours: int = typer.Option(6, "--hours", min=1, help="Age from which the last copy is old."),
+    json_output: bool = typer.Option(False, "--json", help="Output JSON."),
+):
+    """When the last copy was made. Ends with 1 when it is old or there is none."""
+
+    from mdbind.platform.backup import backup_status
+
+    status = backup_status(data, hours)
+    if json_output:
+        typer.echo(_json_dumps(status, indent=2))
+    else:
+        typer.echo(f"state:        {status['state']}")
+        typer.echo(f"last copy:    {status['last_success'] or '-'}")
+        typer.echo(f"last failure: {status['last_failure'] or '-'}")
+    if status["state"] != "ok":
+        raise typer.Exit(code=1)
 
 
 @backup_app.command("restore")

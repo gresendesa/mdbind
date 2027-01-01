@@ -33,6 +33,8 @@
 {% block band %}{% endblock %}
 </div></header>
 <main id="main" class="w" tabindex="-1">
+{% if backup %}<div class="warn server" role="note"><p><b>{% if backup.last_success %}{{ t("backup_old") }} {{ t.ago(backup.last_success|moment) }}.{% else %}{{ t("backup_none") }}{% endif %}</b> {{ t("backup_tell") }}</p></div>
+{% endif %}
 {% block main %}{% endblock %}
 </main>
 <footer><div class="w">{% if not signing_in %}{{ t("data_from") }} <time datetime="{{ t.now.isoformat() }}" data-moment>{{ t.moment(t.now) }}</time>. {% endif %}

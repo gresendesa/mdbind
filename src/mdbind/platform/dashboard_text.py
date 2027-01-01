@@ -28,6 +28,10 @@ _MONTHS = {
 # key: (English, Portuguese); a pair holds the forms for one and for more
 _WORDS: dict[str, tuple[Any, Any]] = {
     "projects": ("Projects", "Projetos"),
+    "backup_old": ("The last backup of this server was made", "A última cópia de segurança deste servidor foi feita"),
+    "backup_none": ("This server has no backup.", "Este servidor não tem cópia de segurança."),
+    "backup_tell": ("If you do not take care of the server, tell the person who does.",
+                    "Se não é você quem cuida do servidor, avise essa pessoa."),
     "projects_n": (("{n} project", "{n} projects"), ("{n} projeto", "{n} projetos")),
     "projects_recent": ("{recent} changed in the last 2 days.", "{recent} com mudanças nos últimos 2 dias."),
     "no_projects": ("No project yet", "Nenhum projeto ainda"),

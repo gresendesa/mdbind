@@ -48,7 +48,7 @@ import logging
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping
 
 import anyio
 import anyio.to_thread
@@ -62,6 +62,7 @@ from starlette.routing import Route
 from .auth import Rejected as _Reject
 from .auth import WRITE_ROLE, Caller, authenticate, bearer_value
 from .auth import parse_identity  # noqa: F401 - parse_identity is public here
+from .backup import WARNING_HOURS, backup_status
 from .commands import CommandError, CommandRequest, CommandResult, ValidationReport
 from .git import NotFoundError, Signature
 from .members import MemberStore
@@ -82,6 +83,9 @@ from .snapshots import (
 from .store import MemoryStore, ProjectExistsError, validate_project_id
 from .tokens import TOKEN_PREFIX, TokenStore
 from .write_queue import DEFAULT_WRITE_QUEUE_LIMIT, WriteQueue, WriteQueueFull
+
+if TYPE_CHECKING:
+    from .dashboard_text import Language
 
 _log = logging.getLogger("mdbind.server")
 
@@ -137,6 +141,7 @@ class ServerConfig:
     oauth_issuer: str | None = None  # sign-in provider; team mode only
     dashboard: bool = True  # pages for people at /
     dashboard_client_id: str | None = None  # client of the sign-in provider, to enter the dashboard with an account
+    backup_warning: int = WARNING_HOURS  # hours without a copy until the dashboard warns; 0: never
     member_projects: int | None = None  # how many each OAuth member may create; None: no limit
 
     @property
@@ -308,12 +313,23 @@ class MemoryServer:
             lifespan=self._lifespan,
         )
 
+    def _backup_problem(self, language: Language) -> dict[str, Any] | None:
+        """What the pages warn about the backup. Without a sign-in to see them, only who entered is told."""
+
+        hours = self.config.backup_warning
+        if not hours or (self.config.team and language.user is None):
+            return None
+        status = backup_status(self.config.data_dir, hours, now=language.now)
+        if status["state"] == "ok" or (status["state"] == "none" and not self.config.team):
+            return None  # a server of one person, on their computer, may have no backup of its own
+        return status
+
     def _dashboard_routes(self) -> list[Route]:
         from .dashboard_pages import Dashboard, ReadOnlyMemory
         from .dashboard_session import AccountSignIn, Sessions
         from .dashboard_web import DashboardRoutes
 
-        dashboard = Dashboard(ReadOnlyMemory(self.store), self.version)
+        dashboard = Dashboard(ReadOnlyMemory(self.store), self.version, backup=self._backup_problem)
         try:
             public_url = parse_public_url(self.config.public_url) if self.config.public_url else None
         except ValueError:

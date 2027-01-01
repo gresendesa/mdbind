@@ -24,6 +24,7 @@ services:
     tmpfs: ["/tmp:rw,noexec,nosuid,size=64m"]
     volumes:
       - "${MDBIND_DATA:?the data folder of the server}:/data:ro"
+      - "${MDBIND_DATA}/backup:/status"
       - "./secrets:/run/secrets:ro"
       - "work:/work"
     stop_grace_period: 1m

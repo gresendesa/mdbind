@@ -18,6 +18,7 @@ USAGE
 DATA_DIR="${DATA_DIR:-/data}"
 WORK_DIR="${WORK_DIR:-/work}"
 RESTORE_DIR="${RESTORE_DIR:-/restore}"
+STATUS_DIR="${STATUS_DIR:-/status}"  # the folder backup/ of the data: the dashboard reads it
 COPY="$WORK_DIR/copy"  # always the same path: restic groups the copies by machine and path
 MACHINE="mdbind-${BACKUP_ENVIRONMENT:-server}"  # and never the name of the container, which changes
 export RESTIC_CACHE_DIR="${RESTIC_CACHE_DIR:-$WORK_DIR/cache}"
@@ -37,9 +38,26 @@ settings() {
   mkdir -p "$RESTIC_CACHE_DIR"
 }
 
-once() {
+mark() {  # NAME [MOMENT]
+  if [[ -w "$STATUS_DIR" ]]; then
+    echo "${2:-$(date -u +%FT%TZ)}" > "$STATUS_DIR/.$1" && mv "$STATUS_DIR/.$1" "$STATUS_DIR/$1"
+  else
+    log "warning: $STATUS_DIR cannot be written: the dashboard will not know about this copy" >&2
+  fi
+}
+
+end_once() {
+  local code=$?
   clean
-  trap clean EXIT
+  [[ $code -eq 0 ]] || mark last-failure
+}
+
+once() {
+  # The age of a copy counts from its start. It is a success only when every step is, the check included.
+  local started
+  started="$(date -u +%FT%TZ)"
+  clean
+  trap end_once EXIT
   log "copying the server"
   mdb serve backup create --data "$DATA_DIR" --out "$COPY"
   restic unlock  # only locks left by a run that was killed
@@ -56,6 +74,7 @@ once() {
     restic check
     echo "$today" > "$last"
   fi
+  mark last-success "$started"
   log "copy finished"
 }
 
