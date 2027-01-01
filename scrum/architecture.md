@@ -32,6 +32,8 @@ Record relevant changes to components, contracts, and flows.
 - Contract impact: additive. New command `mdb serve backup create`, format `mdbind-backup` version 1, and new file
   `<data>/server.json`, written by `mdb serve`. The command schema does not change.
 - Update (T02): `mdb serve backup check` and `restore`. The restoration checks the data that it wrote, and never replaces data.
+- Update (T03): `deploy/backup/` has a container that calls `mdb serve backup` each hour and sends the copy with restic. The server does
+  not depend on it. The name of the machine and the path of the copy are fixed, because restic groups the copies by them.
 - Flow impact: no lock and no pause of the server. The branch is read before the objects. What is not known stays out, with a warning.
 
 ### 2026-12-31 - Laws for a project that exists

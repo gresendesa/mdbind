@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Backup of an MdBind Memory Server with restic.
+set -Eeuo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage: mdbind-backup COMMAND
+
+  run                 copy now and then at each interval (default)
+  once                make one copy
+  init                create the restic repository, one time only
+  list [OPTIONS]      list the copies (options of `restic snapshots`)
+  check               read the repository and the last copy, without changing anything
+  restore [SNAPSHOT]  write a copy (default: latest) to the empty folder /restore
+USAGE
+}
+
+DATA_DIR="${DATA_DIR:-/data}"
+WORK_DIR="${WORK_DIR:-/work}"
+RESTORE_DIR="${RESTORE_DIR:-/restore}"
+COPY="$WORK_DIR/copy"  # always the same path: restic groups the copies by machine and path
+MACHINE="mdbind-${BACKUP_ENVIRONMENT:-server}"  # and never the name of the container, which changes
+export RESTIC_CACHE_DIR="${RESTIC_CACHE_DIR:-$WORK_DIR/cache}"
+
+log() { echo "[$(date -u +%FT%TZ)] $*"; }
+fail() { log "error: $*" >&2; exit 1; }
+
+# The copy in /work is not encrypted: it exists only while it is used.
+clean() { rm -rf "$COPY" "$WORK_DIR/check"; }
+
+settings() {
+  [[ -n "${RESTIC_REPOSITORY:-}" ]] || fail "RESTIC_REPOSITORY is not set"
+  [[ -r "${RESTIC_PASSWORD_FILE:-}" ]] || fail "RESTIC_PASSWORD_FILE cannot be read"
+  if [[ "$RESTIC_REPOSITORY" == s3:* ]]; then
+    [[ -r "${AWS_SHARED_CREDENTIALS_FILE:-}" ]] || fail "AWS_SHARED_CREDENTIALS_FILE cannot be read"
+  fi
+  mkdir -p "$RESTIC_CACHE_DIR"
+}
+
+once() {
+  clean
+  trap clean EXIT
+  log "copying the server"
+  mdb serve backup create --data "$DATA_DIR" --out "$COPY"
+  restic unlock  # only locks left by a run that was killed
+  restic backup --host "$MACHINE" --tag mdbind "$COPY"
+  clean
+  restic forget --host "$MACHINE" --tag mdbind --path "$COPY" \
+    --keep-hourly "${RESTIC_KEEP_HOURLY:-24}" --keep-daily "${RESTIC_KEEP_DAILY:-7}" \
+    --keep-weekly "${RESTIC_KEEP_WEEKLY:-4}" --keep-monthly "${RESTIC_KEEP_MONTHLY:-12}"
+  # Freeing the space reads and writes more: once a day, together with a check of the repository.
+  local today last="$WORK_DIR/last-prune"
+  today="$(date -u +%F)"
+  if [[ "$(cat "$last" 2>/dev/null || true)" != "$today" ]]; then
+    restic prune
+    restic check
+    echo "$today" > "$last"
+  fi
+  log "copy finished"
+}
+
+run() {
+  # Never creates the repository: with a wrong address, that would hide the loss of every copy.
+  restic cat config >/dev/null || fail "the repository does not open; if it is new, run: mdbind-backup init"
+  trap 'log "stopping"; kill $(jobs -p) 2>/dev/null; wait; exit 0' TERM INT
+  local pause
+  while true; do
+    # A process of its own: an error in the middle ends that copy, and not the routine.
+    "$0" once &
+    if wait $!; then
+      pause="${BACKUP_INTERVAL_SECONDS:-3600}"
+    else
+      pause="${BACKUP_RETRY_SECONDS:-300}"
+      log "error: the copy failed; trying again in ${pause}s" >&2
+    fi
+    sleep "$pause" &
+    wait $!
+  done
+}
+
+check() {
+  clean
+  trap clean EXIT
+  restic check --no-lock
+  restic restore --no-lock --host "$MACHINE" --tag mdbind "latest:$COPY" --target "$WORK_DIR/check"
+  mdb serve backup check "$WORK_DIR/check"
+}
+
+restore() {
+  [[ -d "$RESTORE_DIR" ]] || fail "$RESTORE_DIR is not mounted"
+  [[ -z "$(ls -A "$RESTORE_DIR")" ]] || fail "$RESTORE_DIR is not empty"
+  clean
+  trap clean EXIT
+  restic restore --no-lock --host "$MACHINE" --tag mdbind "${1:-latest}:$COPY" --target "$WORK_DIR/check"
+  mdb serve backup restore "$WORK_DIR/check" --data "$RESTORE_DIR"
+  log "$RESTORE_DIR is the name inside the container: start the server with the folder of this machine"
+}
+
+command="${1:-run}"
+[[ $# -eq 0 ]] || shift
+case "$command" in
+  run | once | check) settings; "$command" ;;
+  init) settings; restic init ;;
+  list) settings; restic snapshots --no-lock --host "$MACHINE" --tag mdbind "$@" ;;
+  restore) settings; restore "$@" ;;
+  -h | --help | help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

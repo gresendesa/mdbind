@@ -1,0 +1,31 @@
+# docker compose -f deploy/backup/docker-compose.yml up -d --build
+name: mdbind-backup
+services:
+  backup:
+    build:
+      context: ../..
+      dockerfile: deploy/backup/Dockerfile
+      network: "${BACKUP_BUILD_NETWORK:-default}"
+    image: mdbind-backup:latest
+    restart: unless-stopped
+    # Must be the owner of the data. With rootless Docker, 0 is the person who runs Docker.
+    # With the usual Docker, write the numbers of the owner, such as 1000:1000.
+    user: "${BACKUP_USER:-0:0}"
+    env_file: .env
+    environment:
+      RESTIC_PASSWORD_FILE: /run/secrets/restic-password
+      AWS_SHARED_CREDENTIALS_FILE: /run/secrets/aws-credentials
+    # It opens no port; it only needs to reach the storage.
+    network_mode: "${BACKUP_NETWORK:-bridge}"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=64m"]
+    volumes:
+      - "${MDBIND_DATA:?the data folder of the server}:/data:ro"
+      - "./secrets:/run/secrets:ro"
+      - "work:/work"
+    stop_grace_period: 1m
+volumes:
+  work:

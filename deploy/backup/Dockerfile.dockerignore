@@ -1,0 +1,11 @@
+# Only what the image needs leaves the folder: credentials and memories never enter the build.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!MANIFEST.in
+!llms.txt
+!src
+!deploy/backup/mdbind-backup
+**/__pycache__
+**/*.egg-info
