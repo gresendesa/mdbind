@@ -139,6 +139,7 @@ def test_the_records_of_the_server_follow_the_schemas_of_the_scrum_memory(site):
 def test_decisions_and_lessons_are_recorded_and_shown(site, template, lesson, page):
     """Each has its file, made with the same tools as an item; those written in one file are still shown."""
 
+    site.server.service.clock = lambda: 1_802_250_000  # February 2027: in January the first ID is that of the example
     assert site.create(but(template=template))["ok"]
     for kind, title in (("DEC", "Usar regas curtas"), (lesson, "A bomba parou")):
         made = site.client.post("/v1/projects/horta/commands/artifact.create", headers=ANA,

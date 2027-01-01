@@ -2,12 +2,13 @@
 
 import re
 import time
-from datetime import date
+from datetime import date, datetime, timezone
 from html import unescape
 
 import pytest
 
 pytest.importorskip("starlette")
+from mdbind.platform import dashboard_web  # noqa: E402
 from mdbind.platform.dashboard_overview import MONTHS, months  # noqa: E402
 
 from .test_platform_dashboard_finished import BASE, commit, item  # noqa: E402
@@ -64,7 +65,8 @@ def test_what_is_missing_opens_the_records(site):
         assert "<h3" not in site.html(f"/overview?at={wrong}")
 
 
-def test_months(site):
+def test_months(site, monkeypatch):
+    monkeypatch.setattr(dashboard_web, "now", lambda: datetime(2026, 12, 31, tzinfo=timezone.utc))  # only 12 months are shown
     chart = section(site.html("/overview"), "Criados e concluídos por mês")
     assert "Janeiro de 2026: 1 criados, 0 concluídos" in chart and "Fevereiro de 2026: 2 criados" in chart
     assert "1 terminou em dia não conhecido" in chart

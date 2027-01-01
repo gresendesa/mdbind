@@ -8,6 +8,7 @@ adapter retries until a deadline and then raises :class:`RefLockedError`.
 
 from __future__ import annotations
 
+import hashlib
 import re
 import stat
 import threading
@@ -19,7 +20,7 @@ from typing import Callable, Sequence
 from dulwich.errors import NotTreeError
 from dulwich.file import FileLocked
 from dulwich.objects import Blob as DulwichBlob
-from dulwich.objects import Commit, Tree
+from dulwich.objects import Commit, ShaFile, Tree
 from dulwich.object_store import commit_tree_changes, iter_tree_contents, tree_lookup_path
 from dulwich.repo import Repo
 
@@ -302,6 +303,38 @@ class DulwichGitRepository:
                 seen.add(sha)
                 stack.extend(p.decode() for p in self._commit(sha).parents)
         return False
+
+    def check_history(self, commit_sha: str) -> int:
+        """Read every object of the history of a commit; return the number of commits.
+
+        ``ValueError`` when one is missing, damaged, or is not what its name says.
+        """
+
+        commits, seen, stack = 0, set(), [(commit_sha.encode(), Commit)]
+        while stack:
+            sha, kind = stack.pop()
+            if sha in seen:
+                continue
+            seen.add(sha)
+            try:
+                number, raw = self._repo.object_store.get_raw(sha)
+                header = b"%s %d\0" % (kind.type_name, len(raw))
+                if number != kind.type_num or hashlib.sha1(header + raw).hexdigest().encode() != sha:
+                    raise ValueError("its content is another")
+                obj = ShaFile.from_raw_string(number, raw)
+                if isinstance(obj, Commit):
+                    commits += 1
+                    stack.append((obj.tree, Tree))
+                    stack.extend((parent, Commit) for parent in obj.parents)
+                elif isinstance(obj, Tree):
+                    for item in obj.iteritems():
+                        if item.mode != 0o160000:  # a submodule is in another repository
+                            stack.append((item.sha, Tree if stat.S_ISDIR(item.mode) else DulwichBlob))
+            except KeyError as exc:
+                raise ValueError(f"object {sha.decode()} is missing") from exc
+            except Exception as exc:  # zlib, format, and disk errors: all mean that it cannot be read
+                raise ValueError(f"object {sha.decode()} is damaged: {exc}") from exc
+        return commits
 
     # -- transport (used by mdbind.platform.remote) ---------------------------
 

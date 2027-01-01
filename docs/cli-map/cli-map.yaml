@@ -13,7 +13,7 @@
 # --help exists everywhere and is not listed.
 
 title: mdb
-subtitle: 51 commands, two worlds
+subtitle: 52 commands, two worlds
 concepts:
   - "Section: a heading with a YAML block. Its address is file.md#id."
   - "Links between sections: @ref (mentions) and @include (embeds)."
@@ -108,6 +108,9 @@ areas:
           - {command: serve remote status, does: "Is the copy up to date?", effect: reads, needs: [--data, --project], options: [--json]}
           - {command: serve remote remove, does: "Stops publishing; deletes nothing", effect: writes-server, needs: [--data, --project], options: []}
           - {command: serve remote clone, does: "Recreates a project from that repository", effect: writes-server, needs: [--data, --project, --url], options: [--branch, --ssh-key, --known-hosts, --token-file, --token-env, --username]}
+      - name: Backup of the whole server
+        commands:
+          - {command: serve backup create, does: "Copies all projects, people, and options", effect: writes-files, needs: [--data, --out], options: [--json]}
       - name: Repair the search index
         commands:
           - {command: index status, does: "Is the index up to date?", effect: reads, needs: [--data, --project], options: [--json]}

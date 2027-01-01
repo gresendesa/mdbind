@@ -7,19 +7,31 @@ record_type: architecture-log
 status: active
 owner: gresendesa
 created: "2026-06-09"
-last_updated: "2026-12-31"
+last_updated: "2027-01-01"
 ```
 
 Document status: active
 Owner: gresendesa
 Creation date: 2026-06-09
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 ## Purpose
 
 Record relevant changes to components, contracts, and flows.
 
 ## Records
+
+### 2027-01-01 - Copy of a whole server
+
+- Status: active
+- Owner: gresendesa
+- Context: SPR-2027-01-001 (T01) / B-097.
+- Change: `platform/backup.py` copies the projects, creators, people, tokens (hashes), remotes, templates of the administrator, and
+  options of a server to a folder with `manifest.json` and `data/`, which has the form of a data folder. `check_history`, in
+  `git_dulwich.py`, reads every object of a history.
+- Contract impact: additive. New command `mdb serve backup create`, format `mdbind-backup` version 1, and new file
+  `<data>/server.json`, written by `mdb serve`. The command schema does not change.
+- Flow impact: no lock and no pause of the server. The branch is read before the objects. What is not known stays out, with a warning.
 
 ### 2026-12-31 - Laws for a project that exists
 

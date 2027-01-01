@@ -2678,6 +2678,8 @@ remote_app = typer.Typer(
     help="Publish project memories to remote Git repositories. (To connect mdb to a server: mdb remote.)"
 )
 serve_app.add_typer(remote_app, name="remote")
+backup_app = typer.Typer(help="Copy everything a server needs to start again on another machine.")
+serve_app.add_typer(backup_app, name="backup")
 index_app = typer.Typer(help="Inspect and rebuild the disposable SQLite projection of a project.")
 app.add_typer(index_app, name="index")
 
@@ -2753,6 +2755,12 @@ def serve(
     except ServerConfigError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1)
+    try:
+        from mdbind.platform.backup import record_options
+
+        record_options(config, server.version)
+    except OSError as exc:  # the server works without it; only a backup needs it
+        typer.echo(f"Warning: the options of the server were not recorded for its backup: {exc}", err=True)
     typer.echo(
         f"mdb serve: {config.mode} mode on http://{host}:{port} (data: {config.data_dir})", err=True
     )
@@ -3053,6 +3061,34 @@ def remote_clone(
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1)
     typer.echo(f"Created project '{project}' with {report['commits']} commit(s), head {report['head']}")
+
+
+@backup_app.command("create")
+def backup_create(
+    data: Path = _DATA_OPTION,
+    out: Path = typer.Option(..., "--out", help="Folder of the copy (must be empty or absent)."),
+    json_output: bool = typer.Option(False, "--json", help="Output JSON."),
+):
+    """Copy the projects, people, and configuration of a server, also while it is in use.
+
+    The copy has no credential, but has names, emails, and every memory: keep it private.
+    """
+
+    from mdbind.platform.backup import BackupError, create_backup
+
+    try:
+        report = create_backup(data, out)
+    except BackupError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1)
+    for warning in report.manifest["warnings"]:
+        typer.echo(f"Warning: {warning}", err=True)
+    if json_output:
+        typer.echo(_json_dumps(report.to_dict(), indent=2))
+        return
+    typer.echo(f"Copied {len(report.manifest['projects'])} project(s) to {report.path}")
+    for project, found in report.manifest["projects"].items():
+        typer.echo(f"{project}  {found['commits']} commit(s)  head {found['head']}")
 
 
 def _projection_for(data: Path, project: str):
