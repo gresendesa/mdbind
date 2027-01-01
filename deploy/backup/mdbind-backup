@@ -81,7 +81,7 @@ once() {
 run() {
   # Never creates the repository: with a wrong address, that would hide the loss of every copy.
   restic cat config >/dev/null || fail "the repository does not open; if it is new, run: mdbind-backup init"
-  trap 'log "stopping"; kill $(jobs -p) 2>/dev/null; wait; exit 0' TERM INT
+  trap 'log "stopping"; kill $(jobs -p) 2>/dev/null || true; wait || true; exit 0' TERM INT
   local pause
   while true; do
     # A process of its own: an error in the middle ends that copy, and not the routine.
@@ -107,7 +107,7 @@ check() {
 
 restore() {
   [[ -d "$RESTORE_DIR" ]] || fail "$RESTORE_DIR is not mounted"
-  [[ -z "$(ls -A "$RESTORE_DIR")" ]] || fail "$RESTORE_DIR is not empty"
+  [[ -z "$(ls -A "$RESTORE_DIR" | grep -vx backup)" ]] || fail "$RESTORE_DIR is not empty"
   clean
   trap clean EXIT
   restic restore --no-lock --host "$MACHINE" --tag mdbind "${1:-latest}:$COPY" --target "$WORK_DIR/check"

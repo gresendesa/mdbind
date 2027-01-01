@@ -71,6 +71,7 @@ def test_one_copy_and_its_restoration(box):
     assert calls(box)[5:] == ["unlock", "backup", "forget"]  # the space is freed once a day
 
     assert script(box, "check").returncode == 0
+    (box / "restore" / "backup").mkdir()  # as Docker does
     result = script(box, "restore")
     assert result.returncode == 0, result.stderr
     assert MemoryStore(box / "restore").list_projects() == ["demo"]

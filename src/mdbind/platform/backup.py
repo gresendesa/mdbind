@@ -93,6 +93,8 @@ def _read_moment(path: Path) -> datetime | None:
     """A moment as ``date -u +%FT%TZ`` writes it."""
 
     try:
+        if not path.is_file():  # opening a pipe would wait forever
+            return None
         with open(path, encoding="ascii") as file:
             return datetime.strptime(file.read(40).strip(), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
     except (OSError, ValueError):
@@ -280,7 +282,7 @@ def restore_backup(copy: str | Path, data_dir: str | Path) -> RestoreReport:
     manifest = _read_manifest(copy)
     if data == copy or copy in data.parents or data in copy.parents:
         raise BackupError("the copy and the data of the server cannot be one inside the other")
-    if data.exists() and (not data.is_dir() or any(data.iterdir())):
+    if data.exists() and (not data.is_dir() or _occupied(data)):
         raise BackupError(f"{data} is not empty; a restoration never replaces the data of a server")
     created = not data.exists()
     mine: list[Path] = []  # what to remove if something fails; never what another program put there
@@ -289,6 +291,8 @@ def restore_backup(copy: str | Path, data_dir: str | Path) -> RestoreReport:
         # Inside the folder, and not beside it: the folder may be a disk or a volume of its own.
         work = Path(tempfile.mkdtemp(prefix=".restore-", dir=data))
         mine.append(work)
+        if _occupied(data, work):  # another restoration, or a server, came at the same time
+            raise BackupError(f"{data} is being used by another program")
         source = copy / DATA_DIR
         _refuse_links(source)
         for folder, folders, files in os.walk(source):
@@ -315,12 +319,18 @@ def restore_backup(copy: str | Path, data_dir: str | Path) -> RestoreReport:
     return RestoreReport(data, manifest, _missing_credentials(data), _start_command(data))
 
 
+def _occupied(data: Path, mine: Path | None = None) -> bool:
+    """The folder of the moments of the copies does not count: Docker creates it before the restoration."""
+
+    return any(item != mine and not (item.name == STATUS_DIR and item.is_dir()) for item in data.iterdir())
+
+
 def _read_manifest(copy: Path) -> dict[str, Any]:
     try:
         manifest = json.loads((copy / MANIFEST_FILE).read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise BackupError(f"{copy} is not a copy of a server: it has no {MANIFEST_FILE}") from None
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, RecursionError) as exc:
         raise BackupError(f"{copy / MANIFEST_FILE} cannot be read: {exc}") from exc
     if not isinstance(manifest, dict) or manifest.get("format") != FORMAT:
         raise BackupError(f"{copy} is not a copy of a server")
@@ -370,7 +380,11 @@ def _refuse_links(data: Path) -> None:
 def _missing_credentials(data: Path) -> list[str]:
     remotes, missing = RemoteStore(data), []
     for project in remotes.projects():
-        config = remotes.get(project)
+        try:
+            config = remotes.get(project)
+        except ValueError:  # it was already so on the old server; the rest of the restoration is good
+            missing.append(f"{project}: the configuration of its remote cannot be read")
+            continue
         for label, path in (("SSH key", config.ssh_key), ("known_hosts file", config.known_hosts), ("token file", config.token_file)):
             if path and not Path(path).is_file():
                 missing.append(f"{project}: {label} {path}")

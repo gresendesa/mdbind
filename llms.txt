@@ -57,6 +57,8 @@ With `.mdb/remote.yaml` in the Git repository, `get`, `metadata get`, `context`,
 
 MCP clients can sign in to a server with OAuth (`mdb serve --team --public-url URL --oauth-issuer URL`, members with `mdb serve member add|list|remove`). A member reads every project. If a write returns `error.type` = `forbidden`, the account lacks the role named in the message (`mdbind:write:<project>`): tell the user, do not retry. Setup: `docs/oauth-setup.md`.
 
+**Backup of a server** (administrators, on its machine): `mdb serve backup create|check|restore|status`. A restoration writes only to an empty folder. Guide: `docs/backup.md`.
+
 **Read-only copy of the memory.** To show the memory to a person as files, or to compare versions, download the whole memory at one commit. With MCP, call `memory_snapshot`. Without MCP, ask over HTTP with the bearer token (`mdb` has no command for this yet):
 
 ```
