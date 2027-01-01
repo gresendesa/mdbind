@@ -435,8 +435,9 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 
 ### SPR-2027-01-001
 
-- Status: doing
+- Status: done
 - Focus: Backup of a Memory Server - B-097
 - PO Priority of items: B-097 = 1 (critical)
 - Sprint risk: medium (weighted average 2.17)
+- Result: 6/6 tasks done, 1,659 tests; PO accepted; version 1.8.0
 - Detailed file: scrum/sprint/SPR-2027-01-001.md

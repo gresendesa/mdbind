@@ -7,7 +7,7 @@ record_type: experience-log
 status: active
 owner: gresendesa
 created: "2026-04-08"
-last_updated: "2026-12-31"
+last_updated: "2027-01-01"
 ```
 
 [@ref: schema-backed memory backlog](backlog/B-037.md#B-037)
@@ -16,7 +16,7 @@ last_updated: "2026-12-31"
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 ## Purpose
 
@@ -36,6 +36,19 @@ Record observed problems in the development process, their causes, and how to pr
 - Owner:
 
 ## Records
+
+---
+
+- ID: EXP-013
+- Date: 2027-01-01
+- Context: SPR-2027-01-001 / B-097 (T01)
+- Problem: Three tests failed on the first day of 2027, without any change in the code.
+- Impact: None for users. The suite was red until the tests were corrected.
+- Root cause: The tests compared pages with fixed dates, but the pages used the real day.
+- Corrective action: The day is fixed in those tests.
+- Preventive action: A test with dates in its data also fixes the day of the server.
+- Status: resolved
+- Owner: gresendesa
 
 ---
 

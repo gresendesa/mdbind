@@ -7,7 +7,7 @@ record_type: decision-log
 status: active
 owner: gresendesa
 created: "2026-04-08"
-last_updated: "2026-12-31"
+last_updated: "2027-01-01"
 ```
 
 [@ref: architecture log](architecture.md#project-architecture)
@@ -15,7 +15,7 @@ last_updated: "2026-12-31"
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 ## Purpose
 
@@ -33,6 +33,23 @@ Record the history of decisions about memory architecture and process governance
 - Future review:
 
 ## History
+
+---
+
+- ID: DEC-029
+- Date: 2027-01-01
+- Status: approved
+- Context: The memories of a server existed only on the disk of its machine (B-097).
+- Decision:
+  1. `mdb` makes, checks, and restores the copy of a whole server. A container only calls it and sends the result, encrypted, to S3 with
+     restic. Whoever uses another storage needs only `mdb`.
+  2. A copy is complete or does not exist, and has no credential. What is not known stays out, with a warning.
+  3. One copy each hour; 24 hourly, 7 daily, 4 weekly, and 12 monthly stay. The dashboard warns after 6 hours without a good copy.
+  4. Each server has its own bucket, user, and password. The administrator profile of AWS only creates them.
+  5. A restoration writes only to an empty folder.
+- Impact: new commands `mdb serve backup`, `deploy/backup/`, and two additions to the data folder (`server.json` and `backup/`).
+- Files affected: `scrum/backlog/B-097.md`, `scrum/architecture.md`, `docs/backup.md`.
+- Future review: with the first restoration of real projects (B-098).
 
 ---
 
