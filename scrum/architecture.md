@@ -31,6 +31,7 @@ Record relevant changes to components, contracts, and flows.
   `git_dulwich.py`, reads every object of a history.
 - Contract impact: additive. New command `mdb serve backup create`, format `mdbind-backup` version 1, and new file
   `<data>/server.json`, written by `mdb serve`. The command schema does not change.
+- Update (T02): `mdb serve backup check` and `restore`. The restoration checks the data that it wrote, and never replaces data.
 - Flow impact: no lock and no pause of the server. The branch is read before the objects. What is not known stays out, with a warning.
 
 ### 2026-12-31 - Laws for a project that exists

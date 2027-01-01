@@ -8,14 +8,18 @@ alphabetical one of most programs that copy folders, loses objects.
 
 Only what is known enters. What can be rebuilt (``projections/``, ``tmp/``) stays out, and
 anything else stays out with a warning, because it could be a credential.
+
+``restore_backup`` writes only to an empty folder, and checks what it wrote, not only what it read.
 """
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import tempfile
 from dataclasses import asdict, dataclass
@@ -44,10 +48,12 @@ _REBUILT = {"projections", "tmp"}
 _UNFINISHED = (".members", ".tokens-", ".tmp-")  # locks and files being written
 _GIT_PARTS = {"HEAD", "branches", "config", "description", "hooks", "info", "logs", "objects", "packed-refs", "refs"}
 _ATTEMPTS = 3
+# Any other file in objects/ is not an object, such as "info/alternates", which makes Git look in other folders.
+_OBJECT = re.compile(r"projects/[^/]+\.git/objects/([0-9a-f]{2}/[0-9a-f]{38}|pack/pack-[^/]+\.(pack|idx))")
 
 
 class BackupError(Exception):
-    """The copy was not made. Nothing was left in the destination."""
+    """The copy or the restoration was not made, or the copy is not good. Nothing was left in the destination."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -213,13 +219,155 @@ def _copy_tree(source: Path, target: Path, shown: str, warnings: list[str]) -> N
             shutil.copy2(item, target / item.name)
 
 
+def check_backup(copy: str | Path) -> BackupReport:
+    """Read the whole copy and compare it with its manifest. Changes nothing."""
+
+    copy = Path(copy).resolve()
+    manifest = _read_manifest(copy)
+    _check_data(copy / DATA_DIR, manifest)
+    return BackupReport(copy, manifest)
+
+
+@dataclass(frozen=True, slots=True)
+class RestoreReport:
+    data_dir: Path
+    manifest: dict[str, Any]
+    missing: list[str]  # credentials that the remotes use and that are not on this machine
+    command: str | None  # how the server was started, with the new folder
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"data": str(self.data_dir), "missing_credentials": self.missing, "command": self.command, **self.manifest}
+
+
+def restore_backup(copy: str | Path, data_dir: str | Path) -> RestoreReport:
+    """Write the data of a copy to a folder that is empty or absent, and check what was written."""
+
+    copy, data = Path(copy).resolve(), Path(data_dir).resolve()
+    manifest = _read_manifest(copy)
+    if data == copy or copy in data.parents or data in copy.parents:
+        raise BackupError("the copy and the data of the server cannot be one inside the other")
+    if data.exists() and (not data.is_dir() or any(data.iterdir())):
+        raise BackupError(f"{data} is not empty; a restoration never replaces the data of a server")
+    created = not data.exists()
+    mine: list[Path] = []  # what to remove if something fails; never what another program put there
+    try:
+        data.mkdir(parents=True, exist_ok=True, mode=0o700)
+        # Inside the folder, and not beside it: the folder may be a disk or a volume of its own.
+        work = Path(tempfile.mkdtemp(prefix=".restore-", dir=data))
+        mine.append(work)
+        source = copy / DATA_DIR
+        _refuse_links(source)
+        for folder, folders, files in os.walk(source):
+            target = work / Path(folder).relative_to(source)
+            for name in folders:
+                (target / name).mkdir(mode=0o700)
+            for name in files:
+                shutil.copyfile(Path(folder, name), target / name)
+                os.chmod(target / name, 0o600)
+        _check_data(work, manifest)
+        for item in sorted(work.iterdir(), key=lambda p: p.name == "projects"):  # without it, this is not a server
+            os.rename(item, data / item.name)
+            mine.append(data / item.name)
+        work.rmdir()
+        mine, created = [], False
+    except OSError as exc:
+        raise BackupError(f"the copy was not restored: {exc}") from exc
+    finally:
+        for path in mine:
+            shutil.rmtree(path, ignore_errors=True) if path.is_dir() else path.unlink(missing_ok=True)
+        if created:
+            with contextlib.suppress(OSError):  # absent, or no longer empty
+                data.rmdir()
+    return RestoreReport(data, manifest, _missing_credentials(data), _start_command(data))
+
+
+def _read_manifest(copy: Path) -> dict[str, Any]:
+    try:
+        manifest = json.loads((copy / MANIFEST_FILE).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise BackupError(f"{copy} is not a copy of a server: it has no {MANIFEST_FILE}") from None
+    except (OSError, ValueError) as exc:
+        raise BackupError(f"{copy / MANIFEST_FILE} cannot be read: {exc}") from exc
+    if not isinstance(manifest, dict) or manifest.get("format") != FORMAT:
+        raise BackupError(f"{copy} is not a copy of a server")
+    if manifest.get("format_version") != FORMAT_VERSION:
+        raise BackupError(f"this copy has the format {manifest.get('format_version')}, and this version of mdb reads "
+                          f"{FORMAT_VERSION}; it was made by mdb {manifest.get('mdbind_version')}")
+    if not isinstance(manifest.get("files"), dict) or not isinstance(manifest.get("projects"), dict):
+        raise BackupError(f"{copy / MANIFEST_FILE} is not complete")
+    return manifest
+
+
+def _check_data(data: Path, manifest: dict[str, Any]) -> None:
+    if not (data / "projects").is_dir():
+        raise BackupError(f"the copy is not complete: {DATA_DIR}/projects is missing")
+    _refuse_links(data)
+    found, expected = _digests(data), manifest["files"]
+    for name in sorted(expected.keys() | found.keys()):
+        if name not in found:
+            raise BackupError(f"the copy is not complete: {name} is missing")
+        if name not in expected:
+            raise BackupError(f"{name} is not in the manifest of the copy")
+        if found[name] != expected[name]:
+            raise BackupError(f"{name} changed after the copy was made")
+    store = MemoryStore(data)
+    if (projects := {p.name.removesuffix(".git") for p in (data / "projects").iterdir()}) != set(manifest["projects"]):
+        raise BackupError(f"the projects are not those of the manifest: {', '.join(sorted(projects ^ set(manifest['projects'])))}")
+    for project, expected_project in manifest["projects"].items():
+        try:
+            repo = store.open_project(project)
+            head = repo.head(MAIN_REF)
+            if head is None:
+                raise ValueError("it has no branch 'main'")
+            if {"head": head, "commits": repo.check_history(head)} != expected_project:
+                raise ValueError("its history is not that of the manifest")
+        except (NotFoundError, ValueError) as exc:
+            raise BackupError(f"project '{project}' is not good: {exc}") from exc
+
+
+def _refuse_links(data: Path) -> None:
+    for folder, folders, files in os.walk(data):
+        for name in (*folders, *files):
+            path = Path(folder, name)
+            if path.is_symlink() or not (path.is_dir() or path.is_file()):
+                raise BackupError(f"{path.relative_to(data)} is a link or a special file, which a copy never has")
+
+
+def _missing_credentials(data: Path) -> list[str]:
+    remotes, missing = RemoteStore(data), []
+    for project in remotes.projects():
+        config = remotes.get(project)
+        for label, path in (("SSH key", config.ssh_key), ("known_hosts file", config.known_hosts), ("token file", config.token_file)):
+            if path and not Path(path).is_file():
+                missing.append(f"{project}: {label} {path}")
+        if config.token_env and not os.environ.get(config.token_env):
+            missing.append(f"{project}: environment variable {config.token_env}")
+    return missing
+
+
+def _start_command(data: Path) -> str | None:
+    """The command that starts the server as it was, from ``server.json``."""
+
+    try:
+        options = json.loads((data / OPTIONS_FILE).read_text(encoding="utf-8"))["options"]
+        words = ["mdb", "serve", "--data", str(data)]
+        words += [flag for name, flag in (("team", "--team"),) if options.get(name)]
+        words += ["--no-dashboard"] if options.get("dashboard") is False else []
+        for name in ("host", "port", "identity", "max_body", "public_url", "oauth_issuer", "dashboard_client_id", "member_projects"):
+            if options.get(name) is not None:
+                words += ["--" + name.replace("_", "-"), str(options[name])]
+        return shlex.join(words)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def _digests(target: Path) -> dict[str, dict[str, Any]]:
     """SHA-256 of each file, except the Git objects: the name of an object is already its digest."""
 
     found = {}
     for path in sorted(target.rglob("*")):
         relative = path.relative_to(target)
-        if path.is_file() and not (relative.parts[0] == "projects" and relative.parts[2] == "objects"):
+        if path.is_file() and not _OBJECT.fullmatch(relative.as_posix()):
             content = path.read_bytes()
             found[relative.as_posix()] = {"sha256": hashlib.sha256(content).hexdigest(), "size": len(content)}
     return found

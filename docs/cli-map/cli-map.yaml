@@ -13,7 +13,7 @@
 # --help exists everywhere and is not listed.
 
 title: mdb
-subtitle: 52 commands, two worlds
+subtitle: 54 commands, two worlds
 concepts:
   - "Section: a heading with a YAML block. Its address is file.md#id."
   - "Links between sections: @ref (mentions) and @include (embeds)."
@@ -111,6 +111,8 @@ areas:
       - name: Backup of the whole server
         commands:
           - {command: serve backup create, does: "Copies all projects, people, and options", effect: writes-files, needs: [--data, --out], options: [--json]}
+          - {command: serve backup check, does: "Can this copy be restored?", effect: reads, needs: [COPY], options: [--json]}
+          - {command: serve backup restore, does: "Copy to an empty folder, for a new server", effect: writes-server, needs: [COPY, --data], options: [--json]}
       - name: Repair the search index
         commands:
           - {command: index status, does: "Is the index up to date?", effect: reads, needs: [--data, --project], options: [--json]}

@@ -3091,6 +3091,54 @@ def backup_create(
         typer.echo(f"{project}  {found['commits']} commit(s)  head {found['head']}")
 
 
+@backup_app.command("check")
+def backup_check(
+    copy: Path = typer.Argument(..., help="Folder of the copy."),
+    json_output: bool = typer.Option(False, "--json", help="Output JSON."),
+):
+    """Read a whole copy and say whether it can be restored. Changes nothing."""
+
+    from mdbind.platform.backup import BackupError, check_backup
+
+    try:
+        report = check_backup(copy)
+    except BackupError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1)
+    if json_output:
+        typer.echo(_json_dumps(report.to_dict(), indent=2))
+        return
+    typer.echo(f"Good copy of {len(report.manifest['projects'])} project(s), made on {report.manifest['created']} "
+               f"by mdb {report.manifest['mdbind_version']}")
+
+
+@backup_app.command("restore")
+def backup_restore(
+    copy: Path = typer.Argument(..., help="Folder of the copy."),
+    data: Path = typer.Option(..., "--data", help="Data directory of the new server (must be empty or absent)."),
+    json_output: bool = typer.Option(False, "--json", help="Output JSON."),
+):
+    """Write a copy to the data directory of a new server, and check it."""
+
+    from mdbind.platform.backup import BackupError, restore_backup
+
+    try:
+        report = restore_backup(copy, data)
+    except BackupError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1)
+    for name in report.missing:
+        typer.echo(f"Warning: credential not on this machine: {name}", err=True)
+    if json_output:
+        typer.echo(_json_dumps(report.to_dict(), indent=2))
+        return
+    typer.echo(f"Restored {len(report.manifest['projects'])} project(s) to {report.data_dir}, as they were on {report.manifest['created']}")
+    if report.command:
+        typer.echo(f"The server was started with:\n  {report.command}")
+    else:
+        typer.echo("The copy does not say how the server was started.")
+
+
 def _projection_for(data: Path, project: str):
     from mdbind.platform.git import NotFoundError
     from mdbind.platform.projection_sqlite import ProjectionRegistry
