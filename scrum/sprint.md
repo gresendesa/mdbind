@@ -13,8 +13,8 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 
 ## Convention
 
-- Sprint: SPR-YYYY-NN
-- Detailed file: scrum/sprint/SPR-YYYY-NN.md
+- Sprint: SPR-YYYY-MM-NNN (until 2026: SPR-YYYY-NN)
+- Detailed file: scrum/sprint/<ID of the sprint>.md
 
 ## Registered sprints
 
@@ -432,3 +432,11 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 - Sprint risk: medium (weighted average 2.25)
 - Result: 8/8 tasks done, 1,560 tests passing; PO accepted
 - Detailed file: scrum/sprint/SPR-2026-45.md
+
+### SPR-2027-01-001
+
+- Status: doing
+- Focus: Backup of a Memory Server - B-097
+- PO Priority of items: B-097 = 1 (critical)
+- Sprint risk: medium (weighted average 2.17)
+- Detailed file: scrum/sprint/SPR-2027-01-001.md
