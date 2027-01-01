@@ -441,3 +441,11 @@ Full details for each sprint are in dedicated files under scrum/sprint/.
 - Sprint risk: medium (weighted average 2.17)
 - Result: 6/6 tasks done, 1,659 tests; PO accepted; version 1.8.0
 - Detailed file: scrum/sprint/SPR-2027-01-001.md
+
+### SPR-2027-01-002
+
+- Status: doing
+- Focus: The memory of MdBind on the Memory Server - B-098
+- PO Priority of items: B-098 = 1 (critical)
+- Sprint risk: high (weighted average 2.33)
+- Detailed file: scrum/sprint/SPR-2027-01-002.md

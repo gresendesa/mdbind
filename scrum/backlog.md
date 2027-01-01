@@ -115,7 +115,7 @@ Full details for each item are in dedicated files under scrum/backlog/.
 | B-095 | Dashboard: map of the files | 1 | 3 (high) | done | [B-095](backlog/B-095.md) |
 | B-096 | Dashboard: overview of the project, and what is finished | 1 | 2 (medium) | done | [B-096](backlog/B-096.md) |
 | B-097 | Backup routine of a Memory Server | 1 | 2 (medium) | done | [B-097](backlog/B-097.md) |
-| B-098 | Move the memory of MdBind out of the code repository | 2 (proposed) | 3 (high) | todo | [B-098](backlog/B-098.md) |
+| B-098 | Move the memory of MdBind out of the code repository | 1 | 3 (high) | doing | [B-098](backlog/B-098.md) |
 | B-099 | Complementary laws and official language of a project | 1 | 3 (high) | done | [B-099](backlog/B-099.md) |
 
 ### Obsolete

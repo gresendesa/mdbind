@@ -21,7 +21,7 @@ from mdbind.platform.dashboard_data import (
 from mdbind.platform.git import CommitMutation, Signature
 from mdbind.platform.store import LAYOUT_PATH, MAIN_REF, MemoryStore
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+MEMORY = Path(__file__).resolve().parent / "fixtures" / "memory"
 ANA, RUI = Signature("Ana", "ana@example.com"), Signature("Rui", "rui@example.com")
 TODAY = date(2026, 12, 29)  # a Tuesday
 LAYOUT = {"layout_version": 1, "artifact_types": {
@@ -377,11 +377,11 @@ def test_metadata_that_grows_and_broken_files_are_shown(memory):
     assert time.monotonic() - start < 3
 
 
-# -- the real memory of this project ---------------------------------------------------------------
+# -- a whole memory ---------------------------------------------------------------
 
 
 def test_numbers_equal_a_direct_count_over_the_files(tmp_path):
-    folder = REPO_ROOT / "scrum"
+    folder = MEMORY
     files = {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file() and p.suffix in (".md", ".json")}
     direct: dict[str, int] = {}
     for path in (folder / "backlog").glob("B-*.md"):

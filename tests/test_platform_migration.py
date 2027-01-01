@@ -19,7 +19,7 @@ from mdbind.platform.store import ID_COUNTERS_PATH, LAYOUT_PATH, MAIN_REF, Memor
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git CLI needed to build source repositories")
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+MEMORY = Path(__file__).resolve().parent / "fixtures" / "memory"
 IMPORTER = Signature("Importer", "import@example.com")
 runner = CliRunner()
 
@@ -246,22 +246,42 @@ def test_cli_import_export(tmp_path, source):
     assert diff.returncode == 0, diff.stdout
 
 
-# -- acceptance: this repository's own scrum/ --------------------------------------------------
+# -- acceptance: a whole memory, with a long history ---------------------------------------------
 
 
-@pytest.mark.skipif(not (REPO_ROOT / ".git").exists(), reason="needs the mdbind Git checkout")
-def test_acceptance_import_this_repository_scrum(tmp_path):
-    report = import_memory(tmp_path / "data", "mdbind", REPO_ROOT, "scrum", IMPORTER, repo_name="mdbind")
-    assert len(report.commits) == len(source_log(REPO_ROOT, "scrum"))
+@pytest.fixture()
+def long_history(tmp_path):
+    """A code repository that received the files of a memory little by little, with edits and code between them."""
+
+    repo = tmp_path / "long"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    files = sorted(p for p in MEMORY.rglob("*") if p.is_file())
+    for n in range(0, len(files), 4):
+        for path in files[n:n + 4]:
+            write(repo, f"scrum/{path.relative_to(MEMORY)}", path.read_text(encoding="utf-8"))
+        if n:
+            earlier = repo / "scrum" / files[n // 2].relative_to(MEMORY)
+            earlier.write_text(earlier.read_text(encoding="utf-8") + f"\nEdit {n}.\n", encoding="utf-8")
+        commit(repo, f"scrum: step {n}")
+        if n % 3 == 0:
+            write(repo, "src/app.py", f"print({n})\n")
+            commit(repo, f"code: step {n}")
+    return repo
+
+
+def test_acceptance_import_a_whole_memory(tmp_path, long_history):
+    report = import_memory(tmp_path / "data", "tools", long_history, "scrum", IMPORTER, repo_name="tools")
+    assert len(report.commits) == len(source_log(long_history, "scrum")) > 20
 
     out = tmp_path / "export"
-    export_memory(tmp_path / "data", "mdbind", out)
+    export_memory(tmp_path / "data", "tools", out)
     on_disk = {str(p.relative_to(out)): p.read_bytes() for p in out.rglob("*") if p.is_file()}
-    assert on_disk == head_files(REPO_ROOT, "scrum")
+    assert on_disk == head_files(long_history, "scrum")
 
     for rel in sorted(on_disk):
-        mem = memory_git(tmp_path, "mdbind", "log", "--format=%H", "main", "--", rel).split()
-        assert len(mem) == len(source_log(REPO_ROOT, f"scrum/{rel}")), rel
+        mem = memory_git(tmp_path, "tools", "log", "--format=%H", "main", "--", rel).split()
+        assert len(mem) == len(source_log(long_history, f"scrum/{rel}")), rel
 
 
 # -- acceptance findings of SPR-2026-34 --------------------------------------------------------

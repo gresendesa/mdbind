@@ -125,10 +125,10 @@ def test_ten_first_and_the_rest_on_demand(tmp_path):
 
 
 def test_the_links_are_those_of_mdb(tmp_path):
-    """On the real memory of this project, every link that ``mdb backlinks`` knows is here."""
+    """On a whole memory, every link that ``mdb backlinks`` knows is here."""
 
-    scrum = Path(__file__).resolve().parents[1] / "scrum"
-    files = {p.relative_to(scrum).as_posix(): p.read_bytes() for p in scrum.rglob("*.md")}
+    memory = Path(__file__).resolve().parent / "fixtures" / "memory"
+    files = {p.relative_to(memory).as_posix(): p.read_bytes() for p in memory.rglob("*.md")}
     layout = {"layout_version": 1, "artifact_types": {"B": {"directory": "backlog"}, "SPR": {"directory": "sprint"}}}
     server = MemoryServer(ServerConfig(data_dir=tmp_path / "data", mcp=False))
     server.store.create_project("demo", Signature("L", "l@example.com"), layout=layout, files={**files, ".mdb/dashboard/adapter.yaml": ADAPTER})

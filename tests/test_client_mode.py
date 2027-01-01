@@ -25,7 +25,7 @@ from mdbind.index import index_repository  # noqa: E402
 from mdbind.platform.git import CommitMutation, Signature  # noqa: E402
 from mdbind.platform.server import MemoryServer, ServerConfig  # noqa: E402
 
-SCRUM = Path(__file__).parents[1] / "scrum"
+MEMORY = Path(__file__).parent / "fixtures" / "memory"  # an invented project, in the form of a real one
 ALICE = Signature("Alice", "alice@example.com")
 LAYOUT = {"layout_version": 1, "artifact_types": {"B": {"directory": "backlog", "id_format": "B-{n:03d}"}}}
 runner = CliRunner()
@@ -80,8 +80,8 @@ def grid(layers=18):
     return files
 
 
-def scrum_files():
-    return {str(p.relative_to(SCRUM)): p.read_bytes() for p in sorted(SCRUM.rglob("*")) if p.is_file()}
+def memory_files():
+    return {str(p.relative_to(MEMORY)): p.read_bytes() for p in sorted(MEMORY.rglob("*")) if p.is_file()}
 
 
 class Live:
@@ -117,7 +117,7 @@ class Live:
 def local(tmp_path_factory):
     live = Live(tmp_path_factory.mktemp("local"))
     store = live.memory.store
-    store.create_project("scrum", ALICE, layout=LAYOUT, files=scrum_files())
+    store.create_project("tools", ALICE, layout=LAYOUT, files=memory_files())
     store.create_project("odd", ALICE, layout=LAYOUT, files={"odd.md": ODD.encode(), "sub/b.md": B.encode()})
     store.create_project("grid", ALICE, layout=LAYOUT, files=grid())
     yield live
@@ -209,18 +209,18 @@ def compare(repo, live, project, folder):
 
 
 @pytest.mark.parametrize("part", range(4))
-def test_every_section_of_a_real_memory(repo, local, tmp_path, part, monkeypatch):
+def test_every_section_of_a_memory(repo, local, tmp_path, part, monkeypatch):
     folder = tmp_path / "export"
-    shutil.copytree(SCRUM, folder)
+    shutil.copytree(MEMORY, folder)
     everything = index_repository(folder)
     wanted = sorted(everything.index.sections)[part::4]
-    configure(repo, local.url, "scrum")
+    configure(repo, local.url, "tools")
     good("tree", "B-067")  # the server, in this same process, builds its own graph before the patch
     # the graph of the export is the same for every call: index it once
     monkeypatch.setattr("mdbind.index.index_repository", lambda root, **kw: everything)
     monkeypatch.setitem(globals(), "index_repository", lambda root: type("G", (), {
         "index": type("I", (), {"sections": wanted})}))
-    assert len(compare(repo, local, "scrum", folder)) > 15
+    assert len(compare(repo, local, "tools", folder)) > 15
 
 
 def test_dates_cycles_missing_targets_and_line_breaks(repo, local, tmp_path):
@@ -238,14 +238,14 @@ def test_dates_cycles_missing_targets_and_line_breaks(repo, local, tmp_path):
 
 
 @pytest.mark.parametrize("project, expression", [
-    ("scrum", "status=done"), ("scrum", "tag:api OR title~=server AND NOT status=done"),
-    ("scrum", "section~=/^B-0(6|7)\\d$/"), ("scrum", "path~=backlog/ AND heading~=mdb"), ("scrum", "section=nothing"),
+    ("tools", "status=done"), ("tools", "tag:api OR title~=server AND NOT status=done"),
+    ("tools", "section~=/^B-0(6|7)\\d$/"), ("tools", "path~=backlog/ AND heading~=lend"), ("tools", "section=nothing"),
     ("odd", "section~=/./"), ("odd", "moment~=10:20"), ("odd", ""),
 ])
 def test_query(repo, local, tmp_path, project, expression):
     folder = tmp_path / "export"
-    if project == "scrum":
-        shutil.copytree(SCRUM, folder)
+    if project == "tools":
+        shutil.copytree(MEMORY, folder)
     else:
         (folder / "sub").mkdir(parents=True)
         (folder / "odd.md").write_bytes(ODD.encode())
@@ -257,12 +257,12 @@ def test_query(repo, local, tmp_path, project, expression):
 
 
 @pytest.mark.parametrize("predicate", [
-    "status=done", "title~=Memory Server", "title=`mdb` 2.0: writes through the server", "section=B-067", "path~=backlog",
-    "id~=/B/", "nothing", "", "created~=2026-12", "tag:a", "a AND b=c",
+    "status=done", "title~=Lending Server", "title=`lend` 2.0: loans through the server", "section=B-067", "path~=backlog",
+    "id~=/B/", "nothing", "", "created~=2026-11", "tag:a", "a AND b=c",
 ])
 def test_search(repo, local, tmp_path, predicate):
-    shutil.copytree(SCRUM, tmp_path / "export")
-    configure(repo, local.url, "scrum")
+    shutil.copytree(MEMORY, tmp_path / "export")
+    configure(repo, local.url, "tools")
     for extra in ((), ("--json",)):
         expected = good("search", predicate, "--root", tmp_path / "export", *extra)
         assert good("search", predicate, *extra) == expected.replace(f"{(tmp_path / 'export').resolve()}/", "")
@@ -270,9 +270,9 @@ def test_search(repo, local, tmp_path, predicate):
 
 def test_explain_every_section(repo, local, tmp_path, monkeypatch):
     folder = tmp_path / "export"
-    shutil.copytree(SCRUM, folder)
+    shutil.copytree(MEMORY, folder)
     everything = index_repository(folder)
-    configure(repo, local.url, "scrum")
+    configure(repo, local.url, "tools")
     good("tree", "B-067")
     monkeypatch.setattr("mdbind.index.index_repository", lambda root, **kw: everything)
     prefix, uris, found = f"{folder.resolve()}/", sorted(everything.index.sections), 0
@@ -337,7 +337,7 @@ def commit(store, project, files):
 
 
 def test_diff(repo, local, tmp_path):
-    first = {k: v for k, v in scrum_files().items() if k.startswith(("backlog/B-0", "decisions"))}
+    first = {k: v for k, v in memory_files().items() if k.startswith(("backlog/B-0", "decisions"))}
     first = dict(list(first.items())[-30:]) | {name: first[name] for name in ("backlog/B-001.md", "backlog/B-067.md")}
     second = {k: v for k, v in first.items() if k != "backlog/B-001.md"}
     second["backlog/B-067.md"] = first["backlog/B-067.md"].replace(b"section: B-067", b"section: B-967")
@@ -390,7 +390,7 @@ def test_diff(repo, local, tmp_path):
 
 
 def test_short_address_of_an_artifact(repo, local):
-    configure(repo, local.url, "scrum")
+    configure(repo, local.url, "tools")
     for command in ("get", "context", "tree", "impact", "backlinks", "compose", "context-compose", "neighbors"):
         assert good(command, "B-067", "--json") == good(command, "backlog/B-067.md#B-067", "--json")
     assert json.loads(good("get", "B-067", "--json"))["file_path"] == "backlog/B-067.md"
@@ -448,7 +448,7 @@ def test_add_local_server(repo, local, monkeypatch):
     status = json.loads(good("remote", "show", "--json"))
     assert (status["project"], status["mode"], status["token_stored"], status["error"]) == ("odd", "local", False, None)
     assert "state:   ok" in good("remote", "show")
-    good("remote", "add", local.url, "--project", "scrum")  # replaces
+    good("remote", "add", local.url, "--project", "tools")  # replaces
     assert "B-067" in good("get", "B-067")
 
 

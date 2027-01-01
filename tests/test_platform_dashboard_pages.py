@@ -169,8 +169,8 @@ def test_project_without_an_adapter_shows_documents_and_the_constitution(site):
     assert words <= set(re.findall(r"\w+", re.sub(r"<[^>]+>", " ", html)))
 
 
-def test_the_constitution_of_this_project_is_whole(site):
-    law = (Path(__file__).parents[1] / "CONSTITUTION.md").read_text(encoding="utf-8")
+def test_a_constitution_written_by_hand_is_whole(site):
+    law = (Path(__file__).parent / "fixtures/memory/CONSTITUTION.md").read_text(encoding="utf-8")
     site.store.create_project("mdbind", LIA, files={"CONSTITUTION.md": law.encode()})
     article = re.search(r"<article.*</article>", site.client.get("/p/mdbind/constitution").text, re.S).group()
     assert set(re.findall(r"\w+", law)) <= set(re.findall(r"\w+", re.sub(r"<[^>]+>", " ", article)))

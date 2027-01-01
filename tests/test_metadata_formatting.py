@@ -8,7 +8,7 @@ import yaml
 
 from mdbind.metadata import MetadataError, read_metadata_text, rewrite_metadata_text
 
-SCRUM = Path(__file__).resolve().parent.parent / "scrum"
+MEMORY = Path(__file__).resolve().parent / "fixtures" / "memory"
 BLOCK = '''# comment on top
 section: X-001
 title: Old title  # keep me
@@ -104,7 +104,7 @@ def test_a_value_that_would_break_the_block_is_refused():
 
 
 def _artifacts():
-    for path in sorted([*SCRUM.glob("backlog/*.md"), *SCRUM.glob("sprint/*.md")]):
+    for path in sorted([*MEMORY.glob("backlog/*.md"), *MEMORY.glob("sprint/*.md")]):
         try:
             meta = read_metadata_text(path.read_text(encoding="utf-8"), path.stem)
         except MetadataError:
@@ -112,7 +112,7 @@ def _artifacts():
         yield path, meta
 
 
-def test_every_project_artifact_keeps_the_other_lines():
+def test_every_artifact_of_a_memory_keeps_the_other_lines():
     count = 0
     for path, meta in _artifacts():
         text = path.read_text(encoding="utf-8")
