@@ -162,14 +162,16 @@ def _missing_parameter() -> type:
 def _declared_artifacts(memory: Path) -> list[Path]:
     """Artifact files of the types that the template declares in ``.mdb/memory.yaml`` (B-070)."""
 
+    import yaml
+
     from mdbind.platform.identity import artifact_file_pattern
 
     try:
         types = yaml.safe_load((memory / ".mdb" / "memory.yaml").read_text(encoding="utf-8"))["artifact_types"]
-        rules = [(memory / str(cfg["directory"]), artifact_file_pattern(str(name))) for name, cfg in types.items()]
+        rules = [(memory / cfg["directory"].strip("/"), artifact_file_pattern(name)) for name, cfg in types.items()]
+        return [p for folder, pattern in rules if folder.is_dir() for p in folder.iterdir() if pattern.fullmatch(p.name)]
     except Exception:  # noqa: BLE001 - no layout, or one that declares nothing usable
         return []
-    return [p for folder, pattern in rules if folder.is_dir() for p in folder.iterdir() if pattern.fullmatch(p.name)]
 
 
 def _reachable_files(graph, constitution_path: Path, extra_roots: Iterable[Path] = ()) -> set[Path]:

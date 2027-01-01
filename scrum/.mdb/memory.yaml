@@ -1,0 +1,14 @@
+# Types of record of this memory: one file for each item and each sprint.
+# Decisions and lessons are entries of decisions.md and experience.md.
+layout_version: 1
+artifact_types:
+  B:
+    directory: backlog
+    id_format: "B-{year}-{month}-{n:03d}"
+    record_type: backlog-item
+    initial_status: todo
+  SPR:
+    directory: sprint
+    id_format: "SPR-{year}-{month}-{n:03d}"
+    record_type: sprint
+    initial_status: todo

@@ -561,10 +561,10 @@ with Git. Deleting it is always safe: `mdb index rebuild --data DIR --project
 ID` (or the next read) recreates it. Writes validate the whole memory and can
 take a few seconds under contention; use a client timeout of at least 30 s.
 
-**Artifacts and the constitution.** On the server, artifacts of the types in
+**Artifacts and the constitution.** Artifacts of the types in
 `.mdb/memory.yaml` need no link from `CONSTITUTION.md`; every other file does.
-`mdb validate` on an exported or downloaded copy still reports artifacts
-without a link.
+`mdb validate` follows the same rule on a copy that has this file (`mdb export
+--include-meta`); without it, artifacts also need a link.
 
 ## Context Anchoring
 

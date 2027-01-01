@@ -1,5 +1,14 @@
 # Backlog - Consolidator
 
+```yaml
+section: project-backlog
+record_type: backlog-consolidator
+status: active
+owner: gresendesa
+created: "2026-04-08"
+last_updated: "2027-01-01"
+```
+
 Document status: active
 Owner: gresendesa
 Creation date: 2026-04-08

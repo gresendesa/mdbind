@@ -36,6 +36,21 @@ Record the history of decisions about memory architecture and process governance
 
 ---
 
+- ID: DEC-030
+- Date: 2027-01-01
+- Status: approved
+- Context: The constitution said that the memory is the folder `scrum/` of the code repository, and was outside that folder (B-098).
+- Decision:
+  1. The constitution is part of the memory, moves with it, and links its documents. Version 1.3 takes effect with the import.
+  2. The project `mdbind` of the Memory Server is the memory. The server is the only writer, and a copy is only for reading.
+  3. If the server is not available, the work that needs the memory waits.
+  4. The rules about commits of the sprint are about the code. In the memory, each write is a commit of the server.
+- Impact: `CONSTITUTION.md` is now `scrum/CONSTITUTION.md`. Its history before the move stays only in the code repository.
+- Files affected: `scrum/CONSTITUTION.md`, `scrum/.mdb/memory.yaml`, `scrum/backlog.md`, `scrum/sprint.md`, `AGENTS.md`.
+- Future review: with the analysis of the constitution from the practice (B-090).
+
+---
+
 - ID: DEC-029
 - Date: 2027-01-01
 - Status: approved

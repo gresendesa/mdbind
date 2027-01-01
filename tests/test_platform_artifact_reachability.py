@@ -130,11 +130,37 @@ def test_update_that_removes_the_only_link_to_a_document_is_refused(tmp_path):
     assert result.validation.errors[0].startswith("[unreachable_file] docs/x.md")
 
 
-def test_1x_validate_still_reports_an_artifact_without_a_link(tmp_path):
-    for path, data in memory(**{"backlog/B-002.md": section("B-002").encode()}).items():
-        target = tmp_path / path
+def validate_copy(files, folder):
+    for path, data in files.items():
+        target = folder / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
-    result = runner.invoke(app, ["validate", "--root", str(tmp_path)])
+    return runner.invoke(app, ["validate", "--root", str(folder)])
+
+
+@pytest.mark.parametrize("directory", [b"backlog", b"/backlog/"])
+def test_validate_of_a_copy_accepts_artifacts_without_a_link(tmp_path, directory):
+    files = memory(**{LAYOUT_PATH: b"artifact_types: {B: {directory: " + directory + b"}}\n",
+                      "backlog/B-002.md": section("B-002").encode()})
+    result = validate_copy(files, tmp_path)
+    assert result.exit_code == 0, result.output
+
+
+def test_validate_of_a_copy_still_reports_other_files(tmp_path):
+    files = memory(**{"backlog/B-002.md": section("B-002").encode(), "backlog/notes.md": section("notes").encode()})
+    result = validate_copy(files, tmp_path)
     assert result.exit_code == 1
-    assert "ERROR [unreachable_file] backlog/B-002.md" in result.output
+    assert "[unreachable_file] backlog/notes.md" in result.output
+    assert "B-002" not in result.output
+
+
+@pytest.mark.parametrize("layout", [None, b"", b"{a: [", b"artifact_types: {B: {directory: 7}}"])
+def test_validate_of_a_copy_without_a_valid_layout_exempts_nothing(tmp_path, layout):
+    files = memory(**{"backlog/B-002.md": section("B-002").encode()})
+    if layout is None:
+        del files[LAYOUT_PATH]
+    else:
+        files[LAYOUT_PATH] = layout
+    result = validate_copy(files, tmp_path)
+    assert result.exit_code == 1
+    assert "[unreachable_file] backlog/B-002.md" in result.output

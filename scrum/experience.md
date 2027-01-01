@@ -39,6 +39,21 @@ Record observed problems in the development process, their causes, and how to pr
 
 ---
 
+- ID: EXP-014
+- Date: 2027-01-01
+- Context: SPR-2027-01-002 / B-098 (T02)
+- Problem: `mdb validate` reported items and sprints without a link from the constitution, although `.mdb/memory.yaml` declares them. The
+  release notes of 1.4.0 say that it accepts them.
+- Impact: False errors (143 in this memory) in every copy with a layout. The Memory Server was not affected.
+- Root cause: The function used `yaml` without importing it, and `except Exception` hid the error as "no layout". A test from before
+  the feature still expected the old result, so the suite was green.
+- Corrective action: The import was added, and the old test was replaced by tests of the promised behavior.
+- Preventive action: A function that ignores errors needs a test of its success, not only of its failures.
+- Status: resolved
+- Owner: gresendesa
+
+---
+
 - ID: EXP-013
 - Date: 2027-01-01
 - Context: SPR-2027-01-001 / B-097 (T01)

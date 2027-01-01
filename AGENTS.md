@@ -20,7 +20,7 @@ source file.
 
 ## Objetivo do agente em novas sessoes
 
-1. Respeitar a constituicao em CONSTITUTION.md.
+1. Respeitar a constituicao em scrum/CONSTITUTION.md.
 2. Conduzir sprint planning com participacao do owner (PO).
 3. Perguntar prioridade PO dos itens de backlog antes de recortar sprint.
 4. Atualizar os arquivos de memoria em scrum/ de forma disciplinada.
@@ -30,7 +30,7 @@ source file.
 ## Regras obrigatorias de processo
 
 1. Antes de qualquer implementacao relevante:
-- ler CONSTITUTION.md
+- ler scrum/CONSTITUTION.md
 - ler scrum/backlog.md
 - ler scrum/backlog/<ID do item>.md dos itens em doing e da sprint ativa
 - ler scrum/sprint.md
