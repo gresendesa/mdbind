@@ -1,105 +1,62 @@
-# AGENTS Instructions - MDBind
+# Instructions for agents - MdBind
 
-## Living Memory MVP workspace boundary
+MdBind is project memory shared by people and AI agents, in Markdown and Git:
+the `mdb` CLI, the Memory Server, its MCP connector, the web dashboard, and the
+memory templates. This repository holds the code. It is public.
 
-When the workspace contains both repositories, `mdbind/` is the primary,
-writable implementation repository and the authoritative source of project
-memory. `Backlog.md/` is a sibling reference implementation and selective
-source donor; keep it unmodified unless the PO explicitly places a change to
-that repository in scope.
+## Project memory
 
-All durable Living Memory Platform changes must be represented in MdBind-native
-Markdown and Git. Do not run Backlog.md as an independent writer for MdBind
-files, do not make SQLite authoritative, and do not import Backlog.md as a
-runtime dependency. Preserve its MIT attribution in every copied or derived
-source file.
+The memory of this project (constitution, laws, backlog, sprints, decisions,
+and lessons) is the project `mdbind` of the Memory Server. It is private, and it
+is not in this repository.
 
-## Contexto deste repositorio
+- Read and write it with the MdBind MCP tools, or with `mdb` connected to the
+  server. Only the server writes: a downloaded copy is read-only.
+- Until it is removed, `scrum/` in this repository is an old, frozen copy. Do
+  not read it as the memory, and do not change it.
+- If you cannot reach the server or the project, tell the person. Work that
+  needs the memory waits. Never write the records anywhere else.
 
+## Before you start
 
+Read, in the project `mdbind`:
 
-## Objetivo do agente em novas sessoes
+1. `CONSTITUTION.md` and the laws that it lists, in `laws/`.
+2. `instructions/LLM.md`: how an agent works with this memory.
+3. The active sprint, in `sprints/`, and the item you will work on, in
+   `backlog/`.
+4. The titles of the decisions in force and of the lessons, and the full text of
+   those related to the item.
 
-1. Respeitar a constituicao em scrum/CONSTITUTION.md.
-2. Conduzir sprint planning com participacao do owner (PO).
-3. Perguntar prioridade PO dos itens de backlog antes de recortar sprint.
-4. Atualizar os arquivos de memoria em scrum/ de forma disciplinada.
-5. Evitar mudancas de contrato sem versionamento.
-6. Preservar historico de decisoes (nao apagar historico, apenas marcar obsolete quando necessario).
+The constitution and the laws define planning, IDs, records, tests, acceptance,
+and commits. They are not repeated here. If this file contradicts them, they
+prevail: tell the PO.
 
-## Regras obrigatorias de processo
+## Rules for the code
 
-1. Antes de qualquer implementacao relevante:
-- ler scrum/CONSTITUTION.md
-- ler scrum/backlog.md
-- ler scrum/backlog/<ID do item>.md dos itens em doing e da sprint ativa
-- ler scrum/sprint.md
-- ler scrum/sprint/<ID da sprint>.md da sprint ativa
-- ler scrum/experience.md
-- ler scrum/decisions.md
+- Migrations must be reversible. A structural change includes the migration of
+  the existing data.
+- Do not break an API contract without versioning it.
+- Write documentation, code comments, and commit messages in English. The
+  memory is written in Brazilian Portuguese.
+- Never put the address of the server, credentials, or private data in this
+  repository. Search the staged changes for them before each commit.
+- Commit a task only after the PO explicitly accepts it.
 
-2.1 Se a sprint estiver pausada por dependencia externa:
-- nao continuar implementacao de codigo
-- registrar status de pausa nos arquivos de sprint/backlog
-- preparar somente artefatos de suporte (runbook, checklists, docs)
+## Working with the PO
 
-3. Em todo planning:
-- perguntar ao PO a Prioridade PO dos itens candidatos
-- registrar Prioridade PO no backlog
-- recortar sprint com base nessa prioridade
-- decompor tarefas tecnicas
-- calcular risco por tarefa e risco da sprint
+- The owner of the project is the PO, and decides priorities and scope.
+- When scope is disputed, ask for the priority. Offer a few short options, with
+  clear trade-offs.
 
-4. Definition of Done (DoD):
-- teste manual documentado
-- checklist de regressao executado
-- memoria atualizada nos arquivos scrum/
+## Backlog.md
 
-5. Regras de arquitetura e dados:
-- migracoes devem ser reversiveis
-- migracoes de dados sao obrigatorias em mudancas estruturais
-- contratos de API nao devem quebrar sem versionamento
+`Backlog.md/`, when it is beside this repository, is a reference implementation
+and a selective source donor.
 
-## Convencoes de identificacao
-
-- Backlog: B-YYYY-MM-NNN (ex. B-2027-01-001)
-- Sprint: SPR-YYYY-MM-NNN (ex. SPR-2027-01-001)
-- Tarefas da sprint: TXX, citada com o ID da sprint
-- A numeracao recomeca a cada mes. Vale para registros criados a partir de janeiro de 2027;
-  os anteriores (B-XXX, SPR-YYYY-NN, S{N}-TXX) mantem os seus IDs.
-
-Nenhum item deve entrar em doing sem ID e Prioridade PO.
-
-## Gestao da memoria do projeto
-
-Atualizar sempre que houver mudanca:
-
-- scrum/backlog.md:
-  - manter somente consolidado sintetico dos itens
-
-- scrum/backlog/<ID do item>.md:
-  - manter detalhes completos por item
-  - atualizar escopo, criterios, dependencias, owner, risco e data
-
-- scrum/sprint.md:
-  - manter somente consolidado sintetico das sprints
-
-- scrum/sprint/<ID da sprint>.md:
-  - no inicio: escopo, owners, risco e ordem
-  - no fim: concluidos, pendencias e resumo
-
-- scrum/architecture.md:
-  - registrar mudancas de componentes, contratos e fluxos
-
-- scrum/experience.md:
-  - registrar retrospectivas, incidentes, causa raiz e prevencao
-
-- scrum/decisions.md:
-  - registrar decisoes de arquitetura da memoria e governanca
-
-## Estilo de colaboracao com o owner
-
-- Tratar o owner como PO no planejamento.
-- Perguntar prioridade quando houver disputa de escopo.
-- Propor opcoes curtas com trade-offs claros.
-- Executar e atualizar documentacao na mesma sessao.
+- Keep it unmodified, unless the PO explicitly puts a change to it in scope.
+- Do not run it as a writer of MdBind files, and do not import it as a runtime
+  dependency.
+- Preserve its MIT attribution in every copied or derived source file.
+- Durable changes to the memory stay in MdBind-native Markdown and Git. SQLite
+  is never authoritative.

@@ -12,6 +12,9 @@ build/
 # mdgraph cache
 .mdgraph/
 
+# Connection to a Memory Server: its address is private
+/.mdb/
+
 # Python
 __pycache__/
 *.py[cod]
